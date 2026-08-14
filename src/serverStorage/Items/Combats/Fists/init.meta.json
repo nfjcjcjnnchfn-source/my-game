@@ -1,0 +1,8 @@
+{
+  "properties": {
+    "CanBeDropped": false,
+    "RequiresHandle": false,
+    "TextureContent": "rbxassetid://15617324760"
+  },
+  "className": "Tool"
+}

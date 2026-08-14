@@ -1,0 +1,551 @@
+local ServerScriptService = game:GetService("ServerScriptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Players = game:GetService("Players")
+
+local Network = {};
+
+local Services = ServerScriptService:WaitForChild("Services")
+local Utils = ServerScriptService:WaitForChild("Utils")
+local Misc = ServerScriptService:WaitForChild("Misc")
+local ForHuntUtils = Utils:WaitForChild("ForHunt")
+local Remotes = ReplicatedStorage:WaitForChild("Events")
+local ToolsUtils = Utils:WaitForChild("Tools")
+local StageUtils = Utils:WaitForChild("Stages")
+local Events = ReplicatedStorage:WaitForChild("Events")
+local HuntEvents = Events:WaitForChild("Hunt")
+local DnaUtils = Utils:WaitForChild("Dna")
+local RebornUtils = Utils:WaitForChild("Reborns")
+local SuperRebirthUtils = Utils:WaitForChild("SuperRebirths")
+local TransformUtils = Utils:WaitForChild("Transformation")
+
+local DataManager = require(Services:WaitForChild("DataManager"))
+local ResizePlr = require(Utils:WaitForChild("ResizePlr"))
+
+local RemoteEvent = ReplicatedStorage:WaitForChild("RemoteEvent")
+local RemoteFunction = ReplicatedStorage:WaitForChild("RemoteFunction")
+local ShopRemote = Remotes:WaitForChild("Shop")
+local AutoFunc = Events:WaitForChild("Auto")
+local HuntRequest = HuntEvents:WaitForChild("Request")
+local SettingsEvents = Events:WaitForChild("Settings")
+local RebornEvents = Events:WaitForChild("Reborns")
+local DATA = ServerScriptService:WaitForChild("Data")
+local F2PEvents = Events:WaitForChild("F2P")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Public = Shared:WaitForChild("Public")
+local SavedCharacters = ServerStorage:WaitForChild("SavedCharacters")
+local ShopRebornEvent = RebornEvents:WaitForChild("Shop")
+
+local EquipFunc = require(ToolsUtils:WaitForChild("EquipTool"))
+local PurchaseWeightFunc = require(ToolsUtils:WaitForChild("PurchaseTool"))
+local EquipStageFunc = require(StageUtils:WaitForChild("EquipStage"))
+local PurchaseStageFunc = require(StageUtils:WaitForChild("PurchaseStage"))
+local ClientDataStorage_Module = require(ReplicatedStorage:WaitForChild("ClientModuleStorage"):WaitForChild("ClientDataStorage_Module"))
+local HuntPlayerByUserName = require(ForHuntUtils:WaitForChild("HuntPlayerByUserName"))
+local PurchaseDna = require(DnaUtils:WaitForChild("PurchaseDna"))
+local EquipDna = require(DnaUtils:WaitForChild("EquipDna"))
+local EquipTransformFunc = require(TransformUtils:WaitForChild("EquipTransformFunc"))
+local PurchaseReborn = require(RebornUtils:WaitForChild("PurchaseNext"))
+local PurchaseSuperReborn = require(SuperRebirthUtils:WaitForChild("PurchaseNext"))
+local HealthsData = require(DATA:WaitForChild("HealthsData"))
+local GetMaxDamage = require(Utils:WaitForChild("HealthAndDamage"):WaitForChild("GetMaxDamage"))
+local Config = require(Public:WaitForChild("Configuration"))
+local TransformModule = require(TransformUtils:WaitForChild("Transform"))
+local TransformToRigModule = require(TransformUtils:WaitForChild("TransformToRig"))
+local BoostSystem = require(ServerScriptService:WaitForChild("Game"):WaitForChild("BoostSystem"))
+local RebornShopData = require(Public:WaitForChild("RebornShop"))
+local ReedemCode = require(Misc:WaitForChild("ReedemCode"))
+
+local WarinngNow = {};
+local NetworkSpammers = {};
+local SafePlrs = {};
+
+local function SellMuscle(plr : Player)
+	local SellResult = false
+	DataManager:UpdatePlayerData(plr, function(dt)
+		if dt.Stats.CurrentMuscle <= 0 then
+			SellResult = false
+			return
+		end
+		local TotalBoost = 1 * Config.Boosts.Coins
+		if dt.Gamepasses["DoubleCoin"] then
+			TotalBoost *= 2
+		end
+		local current_reborn = dt.Stats.Reborns
+		if current_reborn > 0 then
+			local rbrn_data = ClientDataStorage_Module.Reborns[current_reborn]
+			if rbrn_data then
+				TotalBoost *= rbrn_data.CoinBoost
+			end
+		end
+		local current_super_reborn = dt.Stats.SuperRebirths
+		if current_super_reborn > 0 then
+			local sr_data = ClientDataStorage_Module.SuperRebirths[current_super_reborn]
+			if sr_data then
+				TotalBoost *= sr_data.CoinBoost
+			end
+		end
+		if dt.Equipments.RebornShopData["More Coins"] then
+			if dt.Equipments.RebornShopData["More Coins"] > 1 then
+				for _, RebornItemData in RebornShopData do
+					if RebornItemData.ItmTitle == "More Coins" then
+						TotalBoost *= RebornItemData.Levels[dt.Equipments.RebornShopData["More Coins"]-1].Boost
+					end
+				end
+			elseif dt.Equipments.RebornShopData["More Coins"] == 1 then
+				for _, RebornItemData in RebornShopData do
+					if RebornItemData.ItmTitle == "More Coins" then
+						TotalBoost *= RebornItemData.Boost
+					end
+				end
+			end
+		end
+		local Selling = dt.Stats.CurrentMuscle * TotalBoost
+		dt.Stats.Coins += Selling
+		dt.Stats.CurrentMuscle = 0
+		dt.leaderstats.Muscle = 0
+		SellResult = Selling
+		RemoteEvent:FireClient(plr, "UpdateBar", "Coins", dt.Stats.Coins)
+		RemoteEvent:FireClient(plr, "UpdateBar", "Muscle", 0)
+		RemoteEvent:FireClient(plr, "UpdateLocalData", dt)
+		ResizePlr(plr, 0)
+		local current_stage = dt.Equipments.CurrentStage
+		local StageData = ClientDataStorage_Module.Stage_Item[current_stage+1]
+		local now_hp = (100*StageData.Multiplier) * (dt.Gamepasses["DoubleHealth"] and 2 or 1)
+		local damage = GetMaxDamage(dt)
+		HealthsData[plr.UserId]._max_health = now_hp
+		HealthsData[plr.UserId]._health = now_hp
+		HealthsData[plr.UserId]:Update()
+		plr:SetAttribute("MaxHealth", now_hp)
+		plr:SetAttribute("Damage", damage)
+	end)
+	return SellResult
+end
+
+local function SpawnSafe(Char: Model, plr)
+	local PlrHpData = HealthsData[plr.UserId]
+	PlrHpData._god_mode = true
+	if Char:FindFirstChildOfClass("ForceField") then
+		Char:FindFirstChildOfClass("ForceField"):Destroy()
+	end	
+	local ff = Instance.new("ForceField", Char)
+	return ff
+end
+
+function EnterSell(Plr: Player)
+	local SellModel = workspace:FindFirstChild("SellShop"):FindFirstChild("Mark01"):FindFirstChild("Detector")
+	local ovrlp = OverlapParams.new()
+	ovrlp.FilterType = Enum.RaycastFilterType.Exclude
+	ovrlp.FilterDescendantsInstances = {Plr.Character}
+	local PartsIn = workspace:GetPartsInPart(SellModel, ovrlp)
+	if #PartsIn > 0 then
+		if SafePlrs[Plr.UserId] then
+			if Plr.Character then
+				if Plr.Character:FindFirstChildOfClass("ForceField") then
+					Plr.Character:FindFirstChildOfClass("ForceField"):Destroy()
+				end
+				SpawnSafe(Plr.Character, Plr)
+			end
+			return
+		end
+		SafePlrs[Plr.UserId] = true
+		if Plr.Character then
+			SpawnSafe(Plr.Character, Plr)
+		end
+	end
+	return true
+end
+
+function StopSell(Plr: Player)
+	local PlrHpData = HealthsData[Plr.UserId]
+	PlrHpData._god_mode = false
+	if SafePlrs[Plr.UserId] then
+		SafePlrs[Plr.UserId] = nil
+		if Plr.Character then
+			if Plr.Character:FindFirstChildOfClass("ForceField") then
+				Plr.Character:FindFirstChildOfClass("ForceField"):Destroy()
+			end
+		end
+	end
+	return true
+end
+
+local function AutoClickerInjected(plr : Player)
+	if WarinngNow[plr.UserId] then
+		return
+	end
+	WarinngNow[plr.UserId] = true
+	task.delay(3, function()
+		WarinngNow[plr.UserId] = nil
+	end)
+	DataManager:UpdatePlayerData(plr, function ( dt)
+		dt.Warns += 1
+		local CurrentWarns = dt.Warns
+		if CurrentWarns == 2 then
+			dt.BanData.BanTime = os.time() + 86400
+			dt.BanData.BanReason = "Auto Clicker Script."
+		elseif CurrentWarns == 3 then
+			dt.BanData.BanTime = os.time() + 604800
+			dt.BanData.BanReason = "Auto Clicker Script."
+		elseif CurrentWarns == 4 then
+			dt.BanData.BanTime = -1
+			dt.BanData.BanReason = "Auto Clicker Script."
+		end
+	end)
+	local dt = DataManager:GetPlayerData(plr)
+	local CurrentWarns = dt.Warns
+	plr:Kick("Auto Clicker Detected! Your warns: " .. CurrentWarns .. ". If you recive 2 warns you got banned for 1 day. 3 - week. 4 - permanently.")
+end
+
+local function ChangeConceal(plr : Player)
+	local Result = false
+	DataManager:UpdatePlayerData(plr, function (dt)
+		if not plr.Character or not dt.Gamepasses["ConcealPower"] then
+			return dt.Settings.Conceal
+		end
+		dt.Settings.Conceal = not dt.Settings.Conceal
+		Result = dt.Settings.Conceal
+		local CurrentConcealSize = dt.Settings.ConcealPower
+		local CurrentPower = dt.Stats.CurrentMuscle
+		local CurrentConcealSpeed = dt.Settings.ConcealSpeed
+		local CurrentStageData = ClientDataStorage_Module.Stage_Item[dt.Equipments.CurrentStage + 1]
+		local CurrentSpeed = CurrentStageData.WalkSpeed
+		if dt.Gamepasses["FastRunner"] then
+			CurrentSpeed *= 2
+		end
+		if Result then
+			if plr.Character and plr.Character:FindFirstChildOfClass("Humanoid") then
+				ResizePlr(plr, CurrentConcealSize)
+				plr.Character.Humanoid.WalkSpeed = CurrentConcealSpeed
+			end
+			dt.leaderstats.Muscle = CurrentPower
+		else
+			if plr.Character and plr.Character:FindFirstChildOfClass("Humanoid") then
+				ResizePlr(plr, CurrentPower)
+				plr.Character.Humanoid.WalkSpeed = CurrentSpeed
+			end
+			dt.leaderstats.Muscle = CurrentPower
+		end
+	end)
+	return Result
+end
+
+function Network:Init()
+	RemoteFunction.OnServerInvoke = function(Plr : Player, Tp : string, ...)
+		--[[if not NetworkSpammers[Plr.UserId] then
+			NetworkSpammers[Plr.UserId] = 0
+		else
+			if NetworkSpammers[Plr.UserId] >= 6 then
+				return
+			end
+		end
+		NetworkSpammers[Plr.UserId] += 1
+		task.delay(.1, function()
+			NetworkSpammers[Plr.UserId] -= 1
+		end)]]
+		if Tp == "SellMuscle" then
+			return SellMuscle(Plr)
+		elseif Tp == "ChangeConceal" then
+			return ChangeConceal(Plr)
+		elseif Tp == "EnterSell" then
+			return EnterSell(Plr)
+		elseif Tp == "StopSell" then
+			return StopSell(Plr)
+		end
+	end
+	AutoFunc.OnServerInvoke = function(plr : Player)
+		if plr:GetAttribute("HasAutoClicker") then
+			local Result = false
+			DataManager:UpdatePlayerData(plr, function (dt)
+				dt.AutoclickerEnabled = not dt.AutoclickerEnabled
+				Result = dt.AutoclickerEnabled
+				return 
+			end)
+			return Result
+		else
+			return false
+		end
+	end
+	ShopRemote.OnServerInvoke = function(Plr : Player, InteractType : string, ItemType : string, ItemId : number)
+		--[[if not NetworkSpammers[Plr.UserId] then
+			NetworkSpammers[Plr.UserId] = 0
+		else
+			if NetworkSpammers[Plr.UserId] >= 6 then
+				return
+			end
+		end
+		NetworkSpammers[Plr.UserId] += 1
+		task.delay(.1, function()
+			NetworkSpammers[Plr.UserId] -= 1
+		end)]]
+		if InteractType == "Equip" then
+			if ItemType == "Tool" then
+				return EquipFunc(Plr, ItemId)
+			elseif ItemType == "Stage" then
+				return EquipStageFunc(Plr, ItemId)
+			elseif ItemType == "Dna" then
+				return EquipDna(Plr, ItemId)
+			elseif ItemType == "Transformation" then
+				return EquipTransformFunc(Plr, ItemId)
+			end
+		elseif InteractType == "Purchase" then
+			if ItemType == "Tool" then
+				local PurchaseResult = PurchaseWeightFunc(Plr, ItemId)
+				if not PurchaseResult then
+					return false
+				end
+				return EquipFunc(Plr, ItemId)
+			elseif ItemType == "Stage" then
+				local PurchaseResult = PurchaseStageFunc(Plr, ItemId)
+				if not PurchaseResult then
+					return false
+				end
+				return EquipStageFunc(Plr, ItemId)
+			elseif ItemType == "Dna" then
+				local PurchaseResult = PurchaseDna(Plr, ItemId)
+				if not PurchaseResult then
+					return false
+				end
+				return EquipDna(Plr, ItemId)
+			end
+		end
+		return false
+	end
+	SettingsEvents.Switch.OnServerInvoke = function(Plr: Player, Setting: string, data)
+		if data[2] ~= nil or not data[1] then
+			DataManager:UpdatePlayerData(Plr, function(dt)
+				dt.Warns += 1
+				local CurrentWarns = dt.Warns
+				if CurrentWarns == 2 then
+					dt.BanData.BanTime = os.time() + 86400
+					dt.BanData.BanReason = "Remote exploit."
+				elseif CurrentWarns == 3 then
+					dt.BanData.BanTime = os.time() + 604800
+					dt.BanData.BanReason = "Remote exploit."
+				elseif CurrentWarns == 4 then
+					dt.BanData.BanTime = -1
+					dt.BanData.BanReason = "Remote exploit."
+				end
+			end)
+			Plr:Kick("Remote exploit injected.")
+		end
+		if not data[3] then
+			local res = false
+			DataManager:UpdatePlayerData(Plr, function(dt)
+				dt.Settings[Setting] = not dt.Settings[Setting]
+				res = dt.Settings[Setting]
+				if Setting == "Sfx" then
+					SettingsEvents.SFX:FireClient(Plr, res)
+				elseif Setting == "Music" then
+					SettingsEvents.MUSIC:FireClient(Plr, res)
+				elseif Setting == "HidePlayer" then
+					SettingsEvents.HDRM:FireClient(Plr, res)
+				elseif Setting == "hidemyweight" then
+					SettingsEvents.hideself:FireClient(Plr, res)
+				elseif Setting == "hideotherweight" then
+					SettingsEvents.hideother:FireClient(Plr, res)
+				end
+				return
+			end)
+			return res
+		else
+			DataManager:UpdatePlayerData(Plr, function(dt)
+				if Setting == "MuscleReveal" then
+					local max_reveal_size = dt.Stats.CurrentMuscle
+					local reveal = data[3]
+					if data[3] > max_reveal_size then
+						reveal = max_reveal_size
+					end
+					dt.Settings.ConcealPower = reveal
+				elseif Setting == "SpeedReveal" then
+					local max_reveal_speed = 16
+					local reveal = data[3]
+					local CurrentStage = dt.Equipments.CurrentStage + 1
+					local StageData = ClientDataStorage_Module.Stage_Item[CurrentStage]
+					if StageData then
+						max_reveal_speed = StageData.WalkSpeed
+					end
+					if dt.Gamepasses["FastRunner"] then
+						max_reveal_speed *= 2
+					end
+					if data[3] > max_reveal_speed then
+						reveal = max_reveal_speed
+					end
+					dt.Settings.ConcealSpeed = reveal
+				end
+				if dt.Settings.Conceal then
+					local CurrentConcealSize = dt.Settings.ConcealPower
+					local CurrentPower = dt.Stats.CurrentMuscle
+					local CurrentConcealSpeed = dt.Settings.ConcealSpeed
+					local CurrentStageData = ClientDataStorage_Module.Stage_Item[dt.Equipments.CurrentStage + 1]
+					local CurrentSpeed = CurrentStageData.WalkSpeed
+					if dt.Gamepasses["FastRunner"] then
+						CurrentSpeed *= 2
+					end
+					if Plr.Character and Plr.Character:FindFirstChildOfClass("Humanoid") then
+						ResizePlr(Plr, CurrentConcealSize)
+						Plr.Character.Humanoid.WalkSpeed = CurrentConcealSpeed
+					end
+				end
+			end)
+			return true
+		end
+	end
+	F2PEvents:WaitForChild("Purchase").OnServerInvoke = function(plr, gp)
+		local gp_data = ClientDataStorage_Module.GamePass[gp]
+		if gp_data and gp_data.GoldPrice then
+			local result = false
+			DataManager:UpdatePlayerData(plr, function(dt)
+				if dt.Stats.Gold >= gp_data.GoldPrice then
+					if not dt.Gamepasses[gp] then
+						dt.Gamepasses[gp] = true
+						dt.Stats.Gold -= gp_data.GoldPrice
+						RemoteEvent:FireClient(plr, "UpdateLocalData", dt)
+						F2PEvents:WaitForChild("Update"):FireClient(plr, dt.Stats.Gold)
+						result = true
+						return
+					end
+				end
+				result = false
+				return
+			end)
+			return result
+		end
+	end
+	RebornEvents:FindFirstChild("_").OnServerInvoke = function(Plr)
+		return PurchaseReborn(Plr)
+	end
+	local SuperRebirthEvents = Events:WaitForChild("SuperRebirths")
+	SuperRebirthEvents:FindFirstChild("_").OnServerInvoke = function(Plr)
+		return PurchaseSuperReborn(Plr)
+	end
+	HuntRequest.OnServerInvoke = function(Plr: Player, Target: string)
+		if Target ~= "" then
+			local UserData = DataManager:GetPlayerData(Plr)
+			if UserData then
+				if UserData.Gamepasses["Hunter"] then
+					local scs, err = HuntPlayerByUserName(Plr, Target)
+					return scs, err
+				else
+					return false, "You don't have the hunter gamepass."
+				end
+			else
+				return false, "Failed to get your data."
+			end
+		end
+		return false, "Unkown Player."
+	end
+	RemoteEvent.OnServerEvent:Connect(function(plr : Player, Tp : string)
+		if Tp == "AutoClickerInjected" then
+			AutoClickerInjected(plr)
+		else
+			if not NetworkSpammers[plr.UserId] then
+				NetworkSpammers[plr.UserId] = 0
+				task.delay(.1, function()
+					NetworkSpammers[plr.UserId] -= 1
+				end)
+			else
+				if NetworkSpammers[plr.UserId] >= 6 then
+					return
+				end
+			end
+			NetworkSpammers[plr.UserId] += 1
+		end
+	end)
+	Remotes:WaitForChild("Codes"):WaitForChild("Reedem").OnServerInvoke = function(plr, code)
+		return ReedemCode(plr, code)
+	end
+	Remotes:WaitForChild("Transform"):WaitForChild("Request").OnServerInvoke = function(plr)
+		local Character = plr.Character
+		if not Character then
+			return false
+		end
+		local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+		if not Humanoid then
+			return false
+		end
+		if Humanoid.Health <= 0 then
+			return false
+		end
+		local result = false
+		DataManager:UpdatePlayerData(plr, function (dt)
+			if Character:GetAttribute("Transformation") then
+				local SavedPlrChar = SavedCharacters:FindFirstChild(plr.UserId)
+				if not SavedPlrChar then
+					local rig = ServerStorage:WaitForChild("RIG")
+					SavedPlrChar = rig:Clone()
+					local PlrHumanoidDesc = Players:GetHumanoidDescriptionFromUserIdAsync(plr.UserId)
+					SavedPlrChar.Name = plr.UserId
+					SavedPlrChar.Parent = SavedCharacters
+					SavedPlrChar:FindFirstChildOfClass("Humanoid"):ApplyDescriptionAsync(PlrHumanoidDesc)
+				end
+				if SavedPlrChar then
+					result = TransformToRigModule(plr, SavedPlrChar)
+					return
+				else
+					result = false
+					return
+				end
+			else
+				local CurrentTransform = dt.Equipments.EquippedTransformation
+				if CurrentTransform then
+					result = TransformModule(plr, CurrentTransform)
+					return 
+				end
+				return false
+			end
+		end)
+		return result
+	end
+	Events:WaitForChild("Boosts"):WaitForChild("Get").OnServerInvoke = function(plr)
+		local PlrDat = DataManager:GetPlayerData(plr)
+		if PlrDat then
+			return PlrDat.Boosts
+		else
+			return false
+		end
+	end
+	ShopRebornEvent.OnServerInvoke = function(plr:Player, itm: string)
+		local ItmData = nil;
+		for Id, ItemData in RebornShopData do
+			if ItemData.ItmTitle == itm then
+				ItmData = ItemData
+				break
+			end
+		end
+		if ItmData then
+			local Ret_result = false
+			DataManager:UpdatePlayerData(plr, function (dt)
+				local CurrentItmLevel = dt.Equipments.RebornShopData[itm] or 0
+				local MaxItemLevel = 1
+				if ItmData.Levels and #ItmData.Levels then
+					MaxItemLevel = #ItmData.Levels + 1
+				end
+				if CurrentItmLevel < MaxItemLevel then
+					local CurrentPrice = ItmData.StarterPrice
+					if CurrentItmLevel > 0 then
+						CurrentPrice = ItmData.Levels[CurrentItmLevel].Price
+					end
+					if CurrentPrice > 0 then
+						if CurrentPrice <= dt.Stats.RebornPoints then
+							dt.Equipments.RebornShopData[itm] = CurrentItmLevel + 1
+							dt.Stats.RebornPoints -= CurrentPrice
+							if ItmData.IsTransform then
+								table.insert(dt.Equipments.OwnedTransformations, ItmData.IsTransform)
+							end
+							RemoteEvent:FireClient(plr, "UpdateLocalData", dt)
+							RebornEvents:WaitForChild("Back"):FireClient(plr)
+							Ret_result = true
+							return
+						end
+					end
+				end
+			end)
+			return Ret_result
+		else
+			return false
+		end
+	end
+end
+
+return Network;

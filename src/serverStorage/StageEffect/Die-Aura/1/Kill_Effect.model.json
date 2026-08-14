@@ -1,0 +1,80 @@
+{
+  "className": "ParticleEmitter",
+  "properties": {
+    "Size": {
+      "NumberSequence": {
+        "keypoints": [
+          {
+            "time": 0.0,
+            "value": 2.75,
+            "envelope": 0.0
+          },
+          {
+            "time": 1.0,
+            "value": 2.75,
+            "envelope": 0.0
+          }
+        ]
+      }
+    },
+    "SourceAssetId": 1106750443.0,
+    "LightInfluence": 1.0,
+    "TextureContent": "rbxassetid://1085522078",
+    "Color": {
+      "ColorSequence": {
+        "keypoints": [
+          {
+            "time": 0.0,
+            "color": [
+              0.50980395,
+              0.9529412,
+              1.0
+            ]
+          },
+          {
+            "time": 1.0,
+            "color": [
+              0.50980395,
+              0.9529412,
+              1.0
+            ]
+          }
+        ]
+      }
+    },
+    "Rotation": {
+      "NumberRange": [
+        3.0,
+        3.0
+      ]
+    },
+    "Speed": {
+      "NumberRange": [
+        0.5,
+        0.5
+      ]
+    },
+    "RotSpeed": {
+      "NumberRange": [
+        33.0,
+        33.0
+      ]
+    },
+    "Transparency": {
+      "NumberSequence": {
+        "keypoints": [
+          {
+            "time": 0.0,
+            "value": 0.98,
+            "envelope": 0.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.98,
+            "envelope": 0.0
+          }
+        ]
+      }
+    }
+  }
+}

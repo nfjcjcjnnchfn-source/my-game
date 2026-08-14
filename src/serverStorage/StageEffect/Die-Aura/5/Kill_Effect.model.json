@@ -1,0 +1,59 @@
+{
+  "className": "ParticleEmitter",
+  "properties": {
+    "Size": {
+      "NumberSequence": {
+        "keypoints": [
+          {
+            "time": 0.0,
+            "value": 4.0,
+            "envelope": 0.0
+          },
+          {
+            "time": 1.0,
+            "value": 4.0,
+            "envelope": 0.0
+          }
+        ]
+      }
+    },
+    "Brightness": 20.0,
+    "Lifetime": {
+      "NumberRange": [
+        0.6,
+        0.6
+      ]
+    },
+    "TextureContent": "http://www.roblox.com/asset/?id=7886908733",
+    "LightEmission": 10.0,
+    "SpreadAngle": [
+      360.0,
+      360.0
+    ],
+    "Rotation": {
+      "NumberRange": [
+        -360.0,
+        360.0
+      ]
+    },
+    "Speed": {
+      "NumberRange": [
+        3.0,
+        3.0
+      ]
+    },
+    "RotSpeed": {
+      "NumberRange": [
+        500.0,
+        500.0
+      ]
+    },
+    "Rate": 10000.0,
+    "ShapeInOut": "InAndOut",
+    "Shape": "Sphere",
+    "ShapeStyle": "Surface",
+    "ShapePartial": 0.0,
+    "EmissionDirection": "Bottom",
+    "ZOffset": 1.0
+  }
+}
