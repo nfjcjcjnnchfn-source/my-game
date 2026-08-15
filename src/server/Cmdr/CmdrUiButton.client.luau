@@ -8,6 +8,7 @@ local Cmdr = require(ReplicatedStorage:WaitForChild("CmdrClient"))
 local ADMINS = {
 	[3895570696] = true,
 	[9309614098] = true,
+	[10415314234] = true,
 }
 
 if not ADMINS[player.UserId] then
