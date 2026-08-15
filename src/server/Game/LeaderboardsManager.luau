@@ -16,18 +16,30 @@ local CoreLeaderboardEvent = lbs_events:WaitForChild("Update")
 
 local LbdsManager = {}
 
-PhysicsService:RegisterCollisionGroup("Leaderboards")
-PhysicsService:CollisionGroupSetCollidable("Leaderboards", "Leaderboards", false)
+do
+	local ok = pcall(function()
+		return PhysicsService:IsCollisionGroupRegistered("Leaderboards")
+	end)
+	if not ok or not PhysicsService:IsCollisionGroupRegistered("Leaderboards") then
+		pcall(function()
+			PhysicsService:RegisterCollisionGroup("Leaderboards")
+		end)
+	end
+	pcall(function()
+		PhysicsService:CollisionGroupSetCollidable("Leaderboards", "Leaderboards", false)
+	end)
+end
 
 local activePlayers = {}
 local playersExiting = {}
 local nameCache = {}
+local trackedLeaderboards = {}
+local lastKnownData = {}
+
 local SAVE_INTERVAL = 60
 local SAVE_DELAY_BETWEEN_PLAYERS = 0.5
 local UPDATE_DELAY_BETWEEN_LBS = 0.5
-local LB_LOAD_DELAY = 2
-
-local lastSavedValues = {}
+local SAVE_MAX_ATTEMPTS = 3
 local DATASTORE_PREFIX = "LBDv3_"
 
 local function numberToStorageString(value)
@@ -83,6 +95,90 @@ local function formatBigNumber(value)
 	return str
 end
 
+local function resolveValue(playerData, data_name, reversed, F2P_Leaderboard)
+	if not playerData or not playerData.Settings or not playerData.Settings.ShowOnLeaderboards then
+		return nil
+	end
+
+	local value = playerData.Stats and playerData.Stats[data_name]
+	local numValue = tonumber(value) or 0
+
+	if F2P_Leaderboard then
+		local gamepassCount = 0
+		if playerData.Gamepasses then
+			for _, hasPass in pairs(playerData.Gamepasses) do
+				if hasPass == true then
+					gamepassCount += 1
+				end
+			end
+		end
+		if gamepassCount > 1 then
+			numValue = 0
+		end
+	end
+
+	if reversed then
+		if numValue >= 0 then
+			numValue = 0
+		end
+	else
+		if numValue <= 0 then
+			numValue = 0
+		end
+	end
+
+	return numValue
+end
+
+local function computeIndex(numValue)
+	if numValue == 0 then
+		return 0
+	end
+
+	local absValue = math.abs(numValue)
+	local indexValue
+
+	if absValue <= 9e15 then
+		indexValue = numValue
+	else
+		local log10 = math.log10(absValue)
+		local exponent = math.floor(log10)
+		local mantissa = 10 ^ (log10 - exponent)
+		indexValue = exponent * 1e15 + mantissa * 1e14
+		if numValue < 0 then
+			indexValue = -indexValue
+		end
+		indexValue = math.clamp(indexValue, -8.9e18, 8.9e18)
+	end
+
+	return math.floor(indexValue)
+end
+
+local function writeStores(userId, store_name, numValue)
+	local indexStore = DataStoreService:GetOrderedDataStore(store_name .. "_SortIndex")
+	local dataStore = DataStoreService:GetDataStore(store_name .. "_Data")
+	local strValue = numberToStorageString(numValue)
+	local indexValue = computeIndex(numValue)
+
+	for attempt = 1, SAVE_MAX_ATTEMPTS do
+		local ok1 = pcall(function()
+			dataStore:SetAsync(tostring(userId), strValue)
+		end)
+		local ok2 = pcall(function()
+			indexStore:SetAsync(tostring(userId), indexValue)
+		end)
+
+		if ok1 and ok2 then
+			return true
+		end
+
+		warn(("[LeaderboardsManager] Save attempt %d failed for %s on %s"):format(attempt, tostring(userId), store_name))
+		task.wait(2)
+	end
+
+	return false
+end
+
 local function GetStoredPlayers(store_name, reversed, maxEntries)
 	maxEntries = maxEntries or 100
 	local players = {}
@@ -133,80 +229,37 @@ end
 
 local function savePlayerData(player, data_name, store_name, reversed, F2P_Leaderboard)
 	if not player or not player.IsA then return end
-	if playersExiting[player.UserId] then return end
 	if not player.Parent then return end
+
 	local playerData = DataModule:GetPlayerData(player)
-	local indexStore = DataStoreService:GetOrderedDataStore(store_name .. "_SortIndex")
-	local dataStore = DataStoreService:GetDataStore(store_name .. "_Data")
-	if not playerData or not playerData.Settings.ShowOnLeaderboards then
-		pcall(function()
-			dataStore:SetAsync(tostring(player.UserId), "0")
-			indexStore:SetAsync(tostring(player.UserId), 0)
-		end)
+	if playerData then
+		lastKnownData[player.UserId] = {
+			Stats = playerData.Stats,
+			Settings = playerData.Settings,
+			Gamepasses = playerData.Gamepasses,
+		}
+	end
+
+	local numValue = resolveValue(playerData, data_name, reversed, F2P_Leaderboard)
+	if numValue == nil then
+		writeStores(player.UserId, store_name, 0)
 		return
 	end
-	local value = playerData.Stats[data_name]
-	local numValue = tonumber(value) or 0
-	if F2P_Leaderboard then
-		local gamepassCount = 0
-		if playerData.Gamepasses then
-			for _, hasPass in pairs(playerData.Gamepasses) do
-				if hasPass == true then
-					gamepassCount += 1
-				end
-			end
-		end
-		if gamepassCount > 1 then
-			numValue = 0
-		end
-	end
-	if reversed then
-		if numValue < 0 then
-			numValue = numValue
-		else
-			numValue = 0
-		end
-	else
-		if numValue > 0 then
-			numValue = numValue
-		else
-			numValue = 0
-		end
-	end
-	local strValue = numberToStorageString(numValue)
-	local indexValue = 0
-	if numValue == 0 then
-		indexValue = 0
-	else
-		local absValue = math.abs(numValue)
-		if absValue <= 9e15 then
-			indexValue = numValue
-		else
-			local log10 = math.log10(absValue)
-			local exponent = math.floor(log10)
-			local mantissa = 10 ^ (log10 - exponent)
-			indexValue = exponent * 1e15 + mantissa * 1e14
-			if numValue < 0 then
-				indexValue = -indexValue
-			end
-			indexValue = math.clamp(indexValue, -8.9e18, 8.9e18)
-		end
+
+	writeStores(player.UserId, store_name, numValue)
+end
+
+local function saveExitingPlayer(userId, data_name, store_name, reversed, F2P_Leaderboard)
+	local cached = lastKnownData[userId]
+	if not cached then return end
+
+	local numValue = resolveValue(cached, data_name, reversed, F2P_Leaderboard)
+	if numValue == nil then
+		writeStores(userId, store_name, 0)
+		return
 	end
 
-	indexValue = math.floor(indexValue)
-
-	local success1 = pcall(function()
-		dataStore:SetAsync(tostring(player.UserId), strValue)
-	end)
-	local success2 = pcall(function()
-		indexStore:SetAsync(tostring(player.UserId), indexValue)
-	end)
-	if success1 and success2 then
-		lastSavedValues[player.UserId .. "_" .. store_name] = strValue
-	else
-		task.wait(3)
-		savePlayerData(player, data_name, store_name, reversed, F2P_Leaderboard)
-	end
+	writeStores(userId, store_name, numValue)
 end
 
 local function LoadPlace(lead_bord, UserId)
@@ -273,7 +326,7 @@ local function processNameQueue()
 			local attempts = 0
 
 			while not success and attempts < 3 do
-				attempts = attempts + 1
+				attempts += 1
 				local ok, result = pcall(function()
 					return Players:GetNameFromUserIdAsync(userId)
 				end)
@@ -390,7 +443,7 @@ local function processLBQueue()
 	while #lbUpdateQueue > 0 do
 		local lb = table.remove(lbUpdateQueue, 1)
 		if lb and lb.Parent then
-			updateSingleLeaderboard(lb)
+			pcall(updateSingleLeaderboard, lb)
 		end
 		task.wait(UPDATE_DELAY_BETWEEN_LBS)
 	end
@@ -405,56 +458,62 @@ local function queueLBUpdate(lb)
 	task.spawn(processLBQueue)
 end
 
-local function saveAllPlayers(dataName, storeName, reversed, F2P_Leaderboard)
-	local players = Players:GetPlayers()
-	if #players == 0 then return end
-	for i = 1, #players do
-		local player = players[i]
-		if player and activePlayers[player.UserId] then
+local function saveAllForLeaderboard(lb)
+	local dataName = lb:GetAttribute("DataName")
+	local storeName = DATASTORE_PREFIX .. lb.Name
+	local reversed = lb:GetAttribute("reversed") or false
+	local F2P_Leaderboard = lb:GetAttribute("F2P") or false
+
+	for _, player in Players:GetPlayers() do
+		if player and activePlayers[player.UserId] and not playersExiting[player.UserId] then
 			savePlayerData(player, dataName, storeName, reversed, F2P_Leaderboard)
+			task.wait(SAVE_DELAY_BETWEEN_PLAYERS)
 		end
-		task.wait(SAVE_DELAY_BETWEEN_PLAYERS)
 	end
 end
 
-local function LoadLeaderboard(Leaderboard, load_index)
-	local dataName = Leaderboard:GetAttribute("DataName")
-	local storeName = DATASTORE_PREFIX .. Leaderboard.Name
-	local reversed = Leaderboard:GetAttribute("reversed") or false
-	local F2P_Leaderboard = Leaderboard:GetAttribute("F2P") or false
-	local function onPlayerAdded(player)
-		player:WaitForChild("leaderstats")
-		activePlayers[player.UserId] = true
-		playersExiting[player.UserId] = nil
+local function onPlayerAdded(player)
+	player:WaitForChild("leaderstats", 15)
+	activePlayers[player.UserId] = true
+	playersExiting[player.UserId] = nil
+
+	for _, lb in ipairs(trackedLeaderboards) do
+		local dataName = lb:GetAttribute("DataName")
+		local storeName = DATASTORE_PREFIX .. lb.Name
+		local reversed = lb:GetAttribute("reversed") or false
+		local F2P_Leaderboard = lb:GetAttribute("F2P") or false
 		savePlayerData(player, dataName, storeName, reversed, F2P_Leaderboard)
+		task.wait(0.1)
 	end
-	local function onPlayerRemoving(player)
-		playersExiting[player.UserId] = true
-		activePlayers[player.UserId] = nil
-		lastSavedValues[player.UserId .. "_" .. storeName] = nil
+end
+
+local function onPlayerRemoving(player)
+	playersExiting[player.UserId] = true
+	activePlayers[player.UserId] = nil
+
+	local data = DataModule:GetPlayerData(player)
+	if data then
+		lastKnownData[player.UserId] = {
+			Stats = data.Stats,
+			Settings = data.Settings,
+			Gamepasses = data.Gamepasses,
+		}
 	end
-	task.spawn(function()
-		while task.wait(SAVE_INTERVAL) do
-			saveAllPlayers(dataName, storeName, reversed, F2P_Leaderboard)
-		end
-	end)
-	Players.PlayerAdded:Connect(onPlayerAdded)
-	Players.PlayerRemoving:Connect(onPlayerRemoving)
-	for _, player in Players:GetPlayers() do
-		activePlayers[player.UserId] = true
-		playersExiting[player.UserId] = nil
+
+	for _, lb in ipairs(trackedLeaderboards) do
+		local dataName = lb:GetAttribute("DataName")
+		local storeName = DATASTORE_PREFIX .. lb.Name
+		local reversed = lb:GetAttribute("reversed") or false
+		local F2P_Leaderboard = lb:GetAttribute("F2P") or false
+		saveExitingPlayer(player.UserId, dataName, storeName, reversed, F2P_Leaderboard)
 	end
-	queueLBUpdate(Leaderboard)
-	task.spawn(function()
-		while true do
-			task.wait(120)
-			queueLBUpdate(Leaderboard)
-		end
-	end)
+
+	lastKnownData[player.UserId] = nil
 end
 
 function LbdsManager:Init()
 	task.wait(1)
+
 	local lbList = {}
 	for _, lb in leaderboards_storage:GetChildren() do
 		if lb:GetAttribute("disabled") then continue end
@@ -463,10 +522,39 @@ function LbdsManager:Init()
 	table.sort(lbList, function(a, b)
 		return a.Name < b.Name
 	end)
-	for i, lb in ipairs(lbList) do
-		LoadLeaderboard(lb, i)
+
+	trackedLeaderboards = lbList
+
+	for _, player in Players:GetPlayers() do
+		activePlayers[player.UserId] = true
+		playersExiting[player.UserId] = nil
+	end
+
+	Players.PlayerAdded:Connect(function(player)
+		task.spawn(onPlayerAdded, player)
+	end)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+
+	for _, lb in ipairs(lbList) do
+		queueLBUpdate(lb)
 		task.wait(0.1)
 	end
+
+	task.spawn(function()
+		while task.wait(SAVE_INTERVAL) do
+			for _, lb in ipairs(trackedLeaderboards) do
+				saveAllForLeaderboard(lb)
+			end
+		end
+	end)
+
+	task.spawn(function()
+		while task.wait(120) do
+			for _, lb in ipairs(trackedLeaderboards) do
+				queueLBUpdate(lb)
+			end
+		end
+	end)
 end
 
 return LbdsManager

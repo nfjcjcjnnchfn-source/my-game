@@ -10,7 +10,8 @@ NpcConfig.Configs = {
 		RegenInterval = 2,
 		RegenDivider = 25,
 
-		BloodlineReward = 0,
+		BloodlineCost = 0,
+		IsBoss = true,
 
 		Static = true,
 	},
@@ -26,7 +27,8 @@ NpcConfig.Configs = {
 		RegenInterval = 2,
 		RegenDivider = 25,
 
-		BloodlineReward = 10,
+		BloodlineCost = 10,
+		IsBoss = false,
 
 		WalkSpeed = 16,
 		AggroRadius = 100,
@@ -45,7 +47,8 @@ NpcConfig.Configs = {
 		RegenInterval = 2,
 		RegenDivider = 25,
 
-		BloodlineReward = 10,
+		BloodlineCost = 10,
+		IsBoss = false,
 
 		WalkSpeed = 16,
 		AggroRadius = 100,
@@ -65,7 +68,8 @@ NpcConfig.Default = {
 	RegenInterval = 2,
 	RegenDivider = 25,
 
-	BloodlineReward = 10,
+	BloodlineCost = 10,
+	IsBoss = false,
 
 	WalkSpeed = 16,
 	AggroRadius = 100,
@@ -73,11 +77,19 @@ NpcConfig.Default = {
 	AttackCooldown = 1.2,
 };
 
+function NpcConfig.GetBaseName(modelName: string): string
+	return modelName:match("^(.-)_SpawnPart") or modelName
+end
+
 function NpcConfig.Get(modelName: string)
-	local base = modelName:match("^(.-)_SpawnPart") or modelName;
+	local base = NpcConfig.GetBaseName(modelName);
 	return NpcConfig.Configs[base] or NpcConfig.Default
 end
 
+function NpcConfig.IsBoss(modelName: string): boolean
+	local config = NpcConfig.Get(modelName);
+	return config.IsBoss == true
+end
 
 function NpcConfig.Clamp(damage: number, percent: number?, maxHealth: number?): number
 	if not percent or not maxHealth then

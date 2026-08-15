@@ -156,13 +156,14 @@ function Players:OnPlayerAdded(player: Player)
 
 	CheckGps(player, UserData)
 
+	HiddenStats.Create(player, UserData)
+
 	local PlrMaxHealth = GetMaxHealths(UserData)
 	player:SetAttribute("MaxHealth", PlrMaxHealth)
 
 	local hp_manage = HeatlhController.register(player, PlrMaxHealth)
 
 	CreateLeaderstats(player, UserData.leaderstats)
-	HiddenStats.Create(player, UserData)
 
 	task.spawn(function()
 		local ok, IsFavoritedGame = pcall(function()

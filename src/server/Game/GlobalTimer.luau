@@ -19,7 +19,7 @@ function timer:Init()
 		timer.BillboardGui.TextLabel.Text = string.format("F2P Update And Admin Abuse In: %d:%02d:%02d:%02d", days, hours, minutes, seconds)
 		task.wait(1)
 	end
-	
+
 	timer:Destroy()
 end
 

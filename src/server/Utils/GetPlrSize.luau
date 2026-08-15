@@ -12,7 +12,7 @@ local Sizes = {
 		HeadScale = 0.9,
 	},
 	[1e3] = {
-		BodyDepthScale = 2,	
+		BodyDepthScale = 2,
 		BodyHeightScale = 2*0.9,
 		BodyWidthScale = 2,
 		HeadScale = 1,
@@ -29,7 +29,7 @@ local Sizes = {
 		BodyWidthScale = 32,
 		HeadScale = 16,
 	},
-	[1e12] = { 
+	[1e12] = {
 		BodyDepthScale = 48,
 		BodyHeightScale = 48*0.9,
 		BodyWidthScale = 48,
@@ -48,7 +48,7 @@ local Sizes = {
 		HeadScale = 40,
 	},
 	[1e21] = {
-		BodyDepthScale = 96, 
+		BodyDepthScale = 96,
 		BodyHeightScale = 96*0.9,
 		BodyWidthScale = 96,
 		HeadScale = 48,
@@ -71,7 +71,7 @@ local Sizes = {
 		BodyWidthScale = 160,
 		HeadScale = 80,
 	},
-	[1e33] = {	
+	[1e33] = {
 		BodyDepthScale = 184,
 		BodyHeightScale = 184*0.9,
 		BodyWidthScale = 184,
@@ -126,7 +126,7 @@ local Sizes = {
 		BodyWidthScale = 376,
 		HeadScale = 188,
 	},
-	[1e60] = {	
+	[1e60] = {
 		BodyDepthScale = 400,
 		BodyHeightScale = 400*0.9,
 		BodyWidthScale = 400,

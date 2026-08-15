@@ -117,7 +117,7 @@ local function ConnWeightForPlr(plr : Player, weight : Tool)
 					end
 				end
 			end
-			
+
 			for _, BoostData in UserData.Boosts do
 				if BoostData.BoostType == "MoreLift" then
 					AnotherBoosts *= 1 + (BoostData.Boost / 100)
@@ -130,7 +130,7 @@ local function ConnWeightForPlr(plr : Player, weight : Tool)
 			if UserData.Gamepasses["DoubleStrength"] then
 				AnotherBoosts = AnotherBoosts * 2
 			end
-			
+
 			if UserData.Gamepasses["VIP"] then
 				AnotherBoosts = AnotherBoosts * 1.5
 			end

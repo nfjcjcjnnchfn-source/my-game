@@ -1,7 +1,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClientModuleStorage = ReplicatedStorage:WaitForChild("ClientModuleStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Public = Shared:WaitForChild("Public")
+
 local ClientDataStorage_Module = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
+local BloodlineData = require(Public:WaitForChild("BloodlineData"))
 
 return function(plrdata)
 	local Healths = 100;
@@ -14,5 +18,6 @@ return function(plrdata)
 	if plrdata.Gamepasses.DoubleHealth then
 		Healths *= 2
 	end
+	Healths *= BloodlineData.GetMultiplier(plrdata.Stats.BloodlineTier)
 	return Healths
 end

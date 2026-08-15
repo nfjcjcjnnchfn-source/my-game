@@ -1,42 +1,116 @@
 local ServerScriptService = game:GetService("ServerScriptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Services = ServerScriptService:WaitForChild("Services")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Public = Shared:WaitForChild("Public")
+
 local DataManager = require(Services:WaitForChild("DataManager"))
-
-
+local BloodlineData = require(Public:WaitForChild("BloodlineData"))
 
 local FOLDER_NAME = "HiddenStats"
+local BRANCH = "Stats"
 
-local STATS = {
-	Bloodline = { Parent = "Stats", Key = "Bloodline", Default = 0 },
+local FIRST_TIER = BloodlineData.Tiers[1]
+
+local NUMBER_STATS = {
+	Bloodline = FIRST_TIER.Start,
+	BloodlineTier = 1,
+	BloodlineMultiplier = FIRST_TIER.Multiplier,
+}
+
+local STRING_STATS = {
+	BloodlineRank = FIRST_TIER.Rank,
 }
 
 local HiddenStats = {}
 
 HiddenStats.FolderName = FOLDER_NAME
-HiddenStats.Stats = STATS
 
-local function ReadProfileValue(data, def: { Parent: string, Key: string, Default: number }): number
-	if type(data) ~= "table" then return def.Default end
+local function GetBranch(data)
+	if type(data) ~= "table" then
+		return nil
+	end
 
-	local branch = data[def.Parent]
-	if type(branch) ~= "table" then return def.Default end
+	local branch = data[BRANCH]
+	if type(branch) ~= "table" then
+		branch = {}
+		data[BRANCH] = branch
+	end
 
-	local value = tonumber(branch[def.Key])
-	if not value then return def.Default end
+	return branch
+end
 
-	return value
+local function Normalize(data)
+	local branch = GetBranch(data)
+	if not branch then
+		return nil
+	end
+
+	local isLegacy = branch.BloodlineTier == nil or branch.Bloodline == nil
+
+	local tierIndex = BloodlineData.GetTierIndex(branch.BloodlineTier)
+	local tier = BloodlineData.Tiers[tierIndex]
+
+	local value
+	if isLegacy then
+		value = tier.Start
+	else
+		value = math.floor(tonumber(branch.Bloodline) or tier.Start)
+		if value < 0 then
+			value = 0
+		end
+		if value > tier.Start then
+			value = tier.Start
+		end
+	end
+
+	branch.Bloodline = value
+	branch.BloodlineTier = tierIndex
+	branch.BloodlineMultiplier = tier.Multiplier
+	branch.BloodlineRank = tier.Rank
+
+	return {
+		Bloodline = value,
+		Tier = tierIndex,
+		Multiplier = tier.Multiplier,
+		Rank = tier.Rank,
+		Advanced = false,
+	}
+end
+
+local function EnsureValue(folder: Folder, name: string, className: string, default: any)
+	local object = folder:FindFirstChild(name)
+
+	if object and object.ClassName == className then
+		return object
+	end
+
+	if object then
+		object:Destroy()
+	end
+
+	object = Instance.new(className)
+	object.Name = name
+	object.Value = default
+	object.Parent = folder
+
+	return object
 end
 
 function HiddenStats.GetFolder(plr: Player, create: boolean?): Folder?
-	if not plr or not plr.Parent then return nil end
+	if not plr or not plr.Parent then
+		return nil
+	end
 
 	local folder = plr:FindFirstChild(FOLDER_NAME)
 	if folder and folder:IsA("Folder") then
 		return folder
 	end
 
-	if not create then return nil end
+	if not create then
+		return nil
+	end
 
 	folder = Instance.new("Folder")
 	folder.Name = FOLDER_NAME
@@ -45,117 +119,216 @@ function HiddenStats.GetFolder(plr: Player, create: boolean?): Folder?
 	return folder
 end
 
-function HiddenStats.GetValueObject(plr: Player, name: string, create: boolean?): NumberValue?
-	local def = STATS[name]
-	if not def then return nil end
+function HiddenStats.GetValueObject(plr: Player, name: string, create: boolean?)
+	local numberDefault = NUMBER_STATS[name]
+	local stringDefault = STRING_STATS[name]
+
+	if numberDefault == nil and stringDefault == nil then
+		return nil
+	end
 
 	local folder = HiddenStats.GetFolder(plr, create)
-	if not folder then return nil end
+	if not folder then
+		return nil
+	end
 
+	local className = numberDefault ~= nil and "NumberValue" or "StringValue"
 	local object = folder:FindFirstChild(name)
-	if object and object:IsA("NumberValue") then
+
+	if object and object.ClassName == className then
 		return object
 	end
 
-	if not create then return nil end
+	if not create then
+		return nil
+	end
 
-	object = Instance.new("NumberValue")
-	object.Name = name
-	object.Value = def.Default
-	object.Parent = folder
-
-	return object
+	return EnsureValue(folder, name, className, numberDefault ~= nil and numberDefault or stringDefault)
 end
 
+function HiddenStats.Push(plr: Player, state)
+	if not state then
+		return false
+	end
+
+	local folder = HiddenStats.GetFolder(plr, true)
+	if not folder then
+		return false
+	end
+
+	EnsureValue(folder, "Bloodline", "NumberValue", state.Bloodline).Value = state.Bloodline
+	EnsureValue(folder, "BloodlineTier", "NumberValue", state.Tier).Value = state.Tier
+	EnsureValue(folder, "BloodlineMultiplier", "NumberValue", state.Multiplier).Value = state.Multiplier
+	EnsureValue(folder, "BloodlineRank", "StringValue", state.Rank).Value = state.Rank
+
+	plr:SetAttribute("BloodlineMultiplier", state.Multiplier)
+	plr:SetAttribute("BloodlineRank", state.Rank)
+
+	return true
+end
 
 function HiddenStats.Create(plr: Player, data)
-	local folder = HiddenStats.GetFolder(plr, true)
-	if not folder then return nil end
-
-	for name, def in STATS do
-		local object = folder:FindFirstChild(name)
-
-		if not object or not object:IsA("NumberValue") then
-			if object then object:Destroy() end
-
-			object = Instance.new("NumberValue")
-			object.Name = name
-			object.Parent = folder
-		end
-
-		object.Value = ReadProfileValue(data, def)
+	local state = Normalize(data)
+	if not state then
+		warn("[HiddenStats] Invalid profile data for " .. tostring(plr and plr.Name))
+		return nil
 	end
+
+	local folder = HiddenStats.GetFolder(plr, true)
+	if not folder then
+		return nil
+	end
+
+	HiddenStats.Push(plr, state)
 
 	return folder
 end
 
-function HiddenStats.Get(plr: Player, name: string): number
-	local def = STATS[name]
-	if not def then return 0 end
+function HiddenStats.GetState(plr: Player)
+	local data = DataManager:GetPlayerData(plr)
+	if not data then
+		return nil
+	end
 
+	return Normalize(data)
+end
+
+function HiddenStats.Get(plr: Player, name: string)
 	local object = HiddenStats.GetValueObject(plr, name, false)
 	if object then
 		return object.Value
 	end
 
-	return ReadProfileValue(DataManager:GetPlayerData(plr), def)
-end
-
-function HiddenStats.Set(plr: Player, name: string, value: number): number?
-	local def = STATS[name]
-	if not def then return nil end
-
-	local target = math.max(0, math.floor(tonumber(value) or 0))
-
-	local ok = DataManager:UpdatePlayerData(plr, function(dt)
-		local branch = dt[def.Parent]
-		if type(branch) ~= "table" then
-			branch = {}
-			dt[def.Parent] = branch
+	local state = HiddenStats.GetState(plr)
+	if not state then
+		if NUMBER_STATS[name] ~= nil then
+			return NUMBER_STATS[name]
 		end
-		branch[def.Key] = target
-	end)
-
-	if not ok then return nil end
-
-	local object = HiddenStats.GetValueObject(plr, name, true)
-	if object then
-		object.Value = target
+		return STRING_STATS[name]
 	end
 
-	return target
-end
-
-
-function HiddenStats.Add(plr: Player, name: string, amount: number): number?
-	local def = STATS[name]
-	if not def then return nil end
-
-	local delta = tonumber(amount) or 0
-	if delta == 0 then return HiddenStats.Get(plr, name) end
-
-	local newValue = nil
-
-	local ok = DataManager:UpdatePlayerData(plr, function(dt)
-		local branch = dt[def.Parent]
-		if type(branch) ~= "table" then
-			branch = {}
-			dt[def.Parent] = branch
-		end
-
-		local current = tonumber(branch[def.Key]) or def.Default
-		newValue = math.max(0, math.floor(current + delta))
-		branch[def.Key] = newValue
-	end)
-
-	if not ok or not newValue then return nil end
-
-	local object = HiddenStats.GetValueObject(plr, name, true)
-	if object then
-		object.Value = newValue
+	if name == "Bloodline" then
+		return state.Bloodline
+	elseif name == "BloodlineTier" then
+		return state.Tier
+	elseif name == "BloodlineMultiplier" then
+		return state.Multiplier
+	elseif name == "BloodlineRank" then
+		return state.Rank
 	end
 
-	return newValue
+	return nil
+end
+
+function HiddenStats.Set(plr: Player, name: string, value: any)
+	if name ~= "Bloodline" then
+		warn("[HiddenStats] Direct set is only allowed for Bloodline")
+		return nil
+	end
+
+	local result = nil
+
+	local ok = DataManager:UpdatePlayerData(plr, function(dt)
+		local state = Normalize(dt)
+		if not state then
+			return
+		end
+
+		local tier = BloodlineData.Tiers[state.Tier]
+		local target = math.clamp(math.floor(tonumber(value) or 0), 0, tier.Start)
+
+		dt[BRANCH].Bloodline = target
+
+		result = {
+			Bloodline = target,
+			Tier = state.Tier,
+			Multiplier = tier.Multiplier,
+			Rank = tier.Rank,
+			Advanced = false,
+		}
+	end)
+
+	if not ok or not result then
+		return nil
+	end
+
+	HiddenStats.Push(plr, result)
+
+	return result
+end
+
+function HiddenStats.Consume(plr: Player, amount: number)
+	local cost = math.floor(tonumber(amount) or 0)
+	if cost <= 0 then
+		return nil
+	end
+
+	local result = nil
+
+	local ok = DataManager:UpdatePlayerData(plr, function(dt)
+		local state = Normalize(dt)
+		if not state then
+			return
+		end
+
+		local tierIndex = state.Tier
+		local value = state.Bloodline - cost
+		local advanced = false
+
+		if value <= 0 then
+			local nextIndex = BloodlineData.GetNextTierIndex(tierIndex)
+			if nextIndex ~= tierIndex then
+				tierIndex = nextIndex
+				value = BloodlineData.Tiers[tierIndex].Start
+				advanced = true
+			else
+				value = 0
+			end
+		end
+
+		local tier = BloodlineData.Tiers[tierIndex]
+		local branch = dt[BRANCH]
+
+		branch.Bloodline = value
+		branch.BloodlineTier = tierIndex
+		branch.BloodlineMultiplier = tier.Multiplier
+		branch.BloodlineRank = tier.Rank
+
+		result = {
+			Bloodline = value,
+			Tier = tierIndex,
+			Multiplier = tier.Multiplier,
+			Rank = tier.Rank,
+			Advanced = advanced,
+		}
+	end)
+
+	if not ok or not result then
+		return nil
+	end
+
+	HiddenStats.Push(plr, result)
+
+	return result
+end
+
+function HiddenStats.Add(plr: Player, name: string, amount: number)
+	if name ~= "Bloodline" then
+		warn("[HiddenStats] Add is only supported for Bloodline")
+		return nil
+	end
+
+	local delta = math.floor(tonumber(amount) or 0)
+	if delta >= 0 then
+		return HiddenStats.Get(plr, "Bloodline")
+	end
+
+	local state = HiddenStats.Consume(plr, -delta)
+	if not state then
+		return nil
+	end
+
+	return state.Bloodline
 end
 
 return HiddenStats

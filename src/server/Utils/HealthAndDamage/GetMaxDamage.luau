@@ -5,6 +5,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Public = Shared:WaitForChild("Public")
 local ClientDataStorage_Module = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
 local TransformDataList = require(Public:WaitForChild("Transformations"))
+local BloodlineData = require(Public:WaitForChild("BloodlineData"))
 
 return function(plrdata)
 	local Damage = 10;
@@ -26,5 +27,6 @@ return function(plrdata)
 	if plrdata.Gamepasses.DoubleDamage then
 		Damage *= 2
 	end
+	Damage *= BloodlineData.GetMultiplier(plrdata.Stats.BloodlineTier)
 	return Damage
 end

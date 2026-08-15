@@ -24,13 +24,13 @@ function Title:Create(Plr, Char)
 		Attach.Name = "TitleAttachment"
 		Attach.Position = Vector3.new(0, Char.Head.Size.Y, 0)
 		Attach.Parent = Char:FindFirstChild("Head")
-		
+
 		local DefS = Char.Humanoid.HeadScale.Value
 		PlrTitle.Size = UDim2.new(DefS * 3.2, 0, DefS, 0)
 		PlrTitle.StudsOffset = Vector3.new(0, DefS, 0)
 
 		PlrTitle.Adornee = Attach
-		
+
 		self:Update(Plr, Char)
 	end)()
 end
@@ -39,19 +39,19 @@ function Title:Update(Plr, Char, local_DefS : number?)
 	coroutine.wrap(function()
 		local PlrTitle = Char:FindFirstChild("Head"):FindFirstChild("TitleGui")
 		PlrTitle:FindFirstChild("tlName").Text = Plr.Name
-		
+
 		local Attach = PlrTitle.Adornee
 		Attach.Position = Vector3.new(0, Char.Head.Size.Y, 0)
-		
+
 		local DefS = local_DefS and local_DefS or Char.Humanoid.HeadScale.Value
 		local Tween = TweenService:Create(PlrTitle, TweenInfo.new(0.2, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut), {
 			Size = UDim2.new(DefS * 3.2, 0, DefS, 0),
 			StudsOffset = Vector3.new(0, DefS, 0)
 		});
 		Tween:Play()
-		
+
 		local PlrData = DataModule:GetPlayerData(Plr)
-		
+
 		if PlrData then
 			local Conceal = PlrData.Settings.Conceal
 			local RankReveal = PlrData.Settings.RankReveal

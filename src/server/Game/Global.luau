@@ -51,14 +51,14 @@ function Global:Init()
 		NightEvent:Stop()
 		Config.Boosts[boosting_type] -= boost
 	end)
-	
+
 	RequestEvents.OnServerInvoke = function()
 		if not Global.EventsData then
 			return false;
 		end
-		
+
 		local return_table = {};
-		
+
 		for Key, EventData in Global.EventsData do
 			local return_data = {};
 			return_data[1] = Key
@@ -67,7 +67,7 @@ function Global:Init()
 			return_data[4] = EventData.TIME - os.time()
 			table.insert(return_table, return_data)
 		end
-		
+
 		return return_table;
 	end
 end

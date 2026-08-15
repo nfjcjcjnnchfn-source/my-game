@@ -5,5 +5,5 @@ return {
 		[2] = "Kill Streak",
 		[3] = "Fame",
 		[4] = "Stage"
-	}	
+	}
 }

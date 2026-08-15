@@ -39,7 +39,10 @@ return {
 		RebornPoints = 0;
 		SuperRebirths = 0;
 		TimePlayed = 0;
-		Bloodline = 0;
+		Bloodline = 1000;
+		BloodlineTier = 1;
+		BloodlineMultiplier = 1;
+		BloodlineRank = "Commoner";
 		BoostInventory = {};
 	};
 	Gamepasses = {
