@@ -282,9 +282,6 @@ function UpgradeMenu:Init()
 
 	table.insert(Connections, ReciveTransUpdtConn)
 
-	-- Buying the VIP gamepass (prompted from selecting the Dumbbell) only syncs
-	-- LocalData.Data.Gamepasses; nothing else was refreshing the Dumbbell/Chair
-	-- buttons afterward, so Chair stayed locked until Dumbbell was equipped.
 	local ReciveVipPurchaseConn
 	ReciveVipPurchaseConn = MarketplaceEvents:WaitForChild("ClientMessage").OnClientEvent:Connect(function(tp)
 		if tp == "SuccessPurchase" then

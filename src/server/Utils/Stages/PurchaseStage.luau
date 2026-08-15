@@ -44,12 +44,23 @@ return function(plr : Player, stage_id : number)
 		RemoveWeightMdl(plr)
 		GiveAndLoadToolMdl(plr, 1)
 		PlayPurchaseEffect(plr, stage_id)
-		ResizePlr(plr, 0) 
-		if not BadgeService:UserHasBadgeAsync(plr.User, ClientDataStorage_Mdl.BadgeID["Stage" .. stage_id]) then
-			BadgeService:AwardBadgeAsync(plr.User, ClientDataStorage_Mdl.BadgeID["Stage" .. stage_id])
-		end
+		ResizePlr(plr, 0)
 		EquipResult = true
-		return
 	end)
+
+	if EquipResult then
+		local BadgeId = ClientDataStorage_Mdl.BadgeID["Stage" .. stage_id]
+		if BadgeId then
+			local ok, hasBadge = pcall(function()
+				return BadgeService:UserHasBadgeAsync(plr.UserId, BadgeId)
+			end)
+			if ok and not hasBadge then
+				pcall(function()
+					BadgeService:AwardBadgeAsync(plr.UserId, BadgeId)
+				end)
+			end
+		end
+	end
+
 	return EquipResult
 end

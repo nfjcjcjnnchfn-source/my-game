@@ -87,9 +87,9 @@ function UpgradeMenu:Init()
 		HideAllInFrame(UpgradeInfo)
 		UpgradeInfo.Visible = true
 	end)
-	
+
 	UpgradeFrame.Visible = false
-	
+
 	table.insert(UpgradeMenu.Conncetions, closeconn)
 	table.insert(UpgradeMenu.Conncetions, page01conn)
 	table.insert(UpgradeMenu.Conncetions, page02conn)

@@ -5,34 +5,47 @@ local Services = ServerScriptService:WaitForChild("Services")
 local ClientModuleStorage = ReplicatedStorage:WaitForChild("ClientModuleStorage")
 
 local DataManager = require(Services:WaitForChild("DataManager"))
-local ClientDataStorage_Mdl = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
+local ClientDataStorage = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
 local RemoteEvent = ReplicatedStorage:WaitForChild("RemoteEvent")
 
-return function(plr : Player, stage_id : number)
-	local EquipResult = false
-	DataManager:UpdatePlayerData(plr, function ( dt )
-		local CurrentBestStage = dt.Equipments.BestStage
-		if CurrentBestStage < stage_id then
-			EquipResult = false
+return function(plr: Player, stageId: number)
+	if type(stageId) ~= "number" or stageId < 0 or stageId % 1 ~= 0 then
+		return false
+	end
+
+	local equipped = false
+
+	DataManager:UpdatePlayerData(plr, function(dt)
+		local equipments = dt.Equipments
+		if stageId > equipments.BestStage then
 			return
 		end
-		local NewStageData = ClientDataStorage_Mdl.Stage_Item[stage_id+1]
-		if not NewStageData then
-			EquipResult = false
+
+		local stageData = ClientDataStorage.Stage_Item[stageId + 1]
+		if not stageData then
 			return
 		end
-		dt.Equipments.CurrentStage = stage_id
-		dt.leaderstats.Stage = stage_id
-		local FinalWalkSpeed = NewStageData.WalkSpeed
+
+		equipments.CurrentStage = stageId
+		dt.leaderstats.Stage = stageId
+
+		local speed = stageData.WalkSpeed
 		if dt.Gamepasses["FastRunner"] then
-			FinalWalkSpeed *= 2
+			speed *= 2
 		end
-		if plr.Character and plr.Character:FindFirstChildOfClass("Humanoid") then
-			plr.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = FinalWalkSpeed
+		if dt.Settings.Conceal then
+			speed = dt.Settings.ConcealSpeed
 		end
+
+		local character = plr.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.WalkSpeed = speed
+		end
+
 		RemoteEvent:FireClient(plr, "UpdateLocalData", dt)
-		EquipResult = true
-		return
+		equipped = true
 	end)
-	return EquipResult
+
+	return equipped
 end

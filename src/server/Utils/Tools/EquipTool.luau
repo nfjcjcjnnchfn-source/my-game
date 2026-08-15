@@ -26,6 +26,7 @@ return function (plr : Player, ToolId : number)
 				EquipFunc(plr, ToolId)
 				EquipResult = true
 				MainRemote:FireClient(plr, "UpdateLocalData", dt)
+				return
 			end
 		end
 		if dt.Equipments.BestItem < ToolId then
