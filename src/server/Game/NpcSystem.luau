@@ -13,7 +13,7 @@ local MonsterHealthController = require(HpAndDmgUtils:WaitForChild("MonsterHealt
 local NpcAnimator = require(NpcUtils:WaitForChild("NpcAnimator"))
 local NpcAttack = require(NpcUtils:WaitForChild("NpcAttack"))
 local NpcConfig = require(NpcUtils:WaitForChild("NpcConfig"))
-
+local GiveNpcRewards = require(NpcUtils:WaitForChild("GiveNpcRewards"))
 
 local DEBUG = false
 
@@ -30,7 +30,6 @@ local SPAWN_GAP = 0.05
 local AI_INTERVAL = 0.2
 local HOME_TOLERANCE = 3
 
-
 local TURN_RESPONSIVENESS = 20
 local MAX_TURN_SPEED = 5
 local MOVE_REFRESH_DIST = 3
@@ -39,18 +38,17 @@ local MOVE_REFRESH_TIME = 3
 local PLAYER_RADIUS_TTL = 2
 local NPC_COLLISION_GROUP = "NPC"
 
-
 local NpcFolder = nil;
 local SpawnFolder = nil;
 local TemplatesFolder = nil;
 
 local SpawnPoints = {};
 local Respawning = {};
-local AiList = {};
+
+local AiList = setmetatable({}, { __mode = "k" });
+local RadiusCache = setmetatable({}, { __mode = "k" });
+
 local AiStarted = false;
-local RadiusCache = {};
-
-
 
 local function FlatDistance(a: Vector3, b: Vector3): number
 	local dx = a.X - b.X;
@@ -79,24 +77,23 @@ local function GetCachedRadius(char: Model, now: number): number
 	return r
 end
 
-local function SetupCollisionGroup()
-	pcall(function()
-		PhysicsService:RegisterCollisionGroup(NPC_COLLISION_GROUP);
+local function EnsureGroup(name: string)
+	local ok, registered = pcall(function()
+		return PhysicsService:IsCollisionGroupRegistered(name);
 	end)
+	if ok and registered then return end
+	pcall(function()
+		PhysicsService:RegisterCollisionGroup(name);
+	end)
+end
+
+local function SetupCollisionGroup()
+	EnsureGroup(NPC_COLLISION_GROUP);
+	EnsureGroup("Player");
+
 	pcall(function()
 		PhysicsService:CollisionGroupSetCollidable(NPC_COLLISION_GROUP, NPC_COLLISION_GROUP, false);
-	end)
-
-
-	task.spawn(function()
-		for _ = 1, 25 do
-			local ok = pcall(function()
-				PhysicsService:CollisionGroupSetCollidable(NPC_COLLISION_GROUP, "Player", false);
-			end)
-			if ok then return end
-			task.wait(0.2);
-		end
-		warn("[NpcSystem] Failed to unlink NPC from Player collision group");
+		PhysicsService:CollisionGroupSetCollidable(NPC_COLLISION_GROUP, "Player", false);
 	end)
 end
 
@@ -105,8 +102,6 @@ local function ApplyHealthDisplay(humanoid: Humanoid)
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None;
 		return
 	end
-
-
 
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Subject;
 	humanoid.HealthDisplayDistance = DISPLAY_DISTANCE;
@@ -155,7 +150,6 @@ local function ResolveSpawnCFrame(model: Model)
 	return result;
 end
 
-
 local function SetupTurning(root: BasePart)
 	local attachment = root:FindFirstChild("NpcFaceAttachment");
 	if not attachment then
@@ -182,7 +176,6 @@ local function SetupTurning(root: BasePart)
 	return align
 end
 
-
 local function PrepareModel(model: Model, config)
 	local humanoid = model:FindFirstChildOfClass("Humanoid");
 	if not humanoid then
@@ -191,7 +184,7 @@ local function PrepareModel(model: Model, config)
 	end
 
 	local root = model:FindFirstChild("HumanoidRootPart");
-	if not root then
+	if not root or not root:IsA("BasePart") then
 		warn(("[NpcSystem] %s has no HumanoidRootPart, skipped"):format(model.Name));
 		return nil
 	end
@@ -204,7 +197,6 @@ local function PrepareModel(model: Model, config)
 		humanoid.AutomaticScalingEnabled = false;
 	end)
 
-
 	humanoid.BreakJointsOnDeath = false;
 	humanoid.RequiresNeck = false;
 
@@ -216,7 +208,6 @@ local function PrepareModel(model: Model, config)
 			pcall(function()
 				part.CollisionGroup = NPC_COLLISION_GROUP;
 			end)
-
 
 			if part.Parent ~= model then
 				part.Massless = true;
@@ -234,8 +225,6 @@ local function PrepareModel(model: Model, config)
 
 	humanoid.WalkSpeed = config.WalkSpeed or 16;
 	humanoid.PlatformStand = false;
-
-
 	humanoid.AutoRotate = false;
 
 	for _, state in {
@@ -260,7 +249,6 @@ local function PrepareModel(model: Model, config)
 	return humanoid
 end
 
-
 local function CollapseModel(model: Model, humanoid: Humanoid)
 	pcall(function()
 		humanoid.EvaluateStateMachine = true;
@@ -273,7 +261,6 @@ local function CollapseModel(model: Model, humanoid: Humanoid)
 	if align then
 		align:Destroy();
 	end
-
 
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -296,8 +283,6 @@ local function CollapseModel(model: Model, humanoid: Humanoid)
 		end
 	end
 end
-
-
 
 local function BuildPlayerSnapshot(now: number)
 	local snapshot = {};
@@ -325,7 +310,7 @@ end
 
 local function FaceTowards(state, targetPos: Vector3)
 	local align = state.align;
-	if not align then return end
+	if not align or not align.Parent then return end
 
 	local rootPos = state.root.Position;
 	local flat = Vector3.new(targetPos.X, rootPos.Y, targetPos.Z);
@@ -334,7 +319,6 @@ local function FaceTowards(state, targetPos: Vector3)
 	local look = CFrame.lookAt(rootPos, flat);
 	align.CFrame = CFrame.fromMatrix(Vector3.zero, look.RightVector, look.UpVector);
 end
-
 
 local function MoveThrottled(state, targetPos: Vector3, now: number)
 	local last = state.lastMoveTarget;
@@ -364,7 +348,7 @@ local function StepNpc(state, now: number, snapshot)
 	end
 
 	local hpData = state.hpData;
-	if not hpData or hpData._is_dead then
+	if not hpData or hpData:IsDead() then
 		AiList[model] = nil;
 		return
 	end
@@ -377,7 +361,6 @@ local function StepNpc(state, now: number, snapshot)
 	local aggro = config.AggroRadius or 100;
 	local cooldown = config.AttackCooldown or 1.2;
 	local rootPos = root.Position;
-
 
 	local target = nil;
 	local targetDist = math.huge;
@@ -396,7 +379,6 @@ local function StepNpc(state, now: number, snapshot)
 
 	if target then
 		state.mode = "chase";
-
 
 		local reach = state.radius + targetRadius + (config.AttackRange or 4);
 
@@ -425,7 +407,6 @@ local function StepNpc(state, now: number, snapshot)
 		return
 	end
 
-
 	if state.mode == "idle" then return end
 
 	local homeDist = FlatDistance(rootPos, state.spawnPos);
@@ -434,9 +415,8 @@ local function StepNpc(state, now: number, snapshot)
 		state.mode = "idle";
 		StopMoving(state);
 
-
 		local align = state.align;
-		if align then
+		if align and align.Parent then
 			align.CFrame = CFrame.fromMatrix(Vector3.zero, state.spawnCF.RightVector, state.spawnCF.UpVector);
 		end
 	else
@@ -467,16 +447,7 @@ local function StartAi()
 			end
 		end
 	end)
-
-	Players.PlayerRemoving:Connect(function()
-		for char in pairs(RadiusCache) do
-			if not char.Parent then
-				RadiusCache[char] = nil;
-			end
-		end
-	end)
 end
-
 
 local Setup;
 
@@ -501,20 +472,26 @@ local function Respawn(modelName: string)
 			newModel:PivotTo(savedCF);
 		end
 
-		Setup(newModel, true);
+		local ok, err = pcall(Setup, newModel, true);
+		if not ok then
+			warn(("[NpcSystem] Respawn failed for %s: %s"):format(modelName, tostring(err)));
+		end
 	end)
 end
 
 function Setup(model: Model, isRespawn: boolean?)
 	if not model:IsA("Model") then return end
+	if not model:FindFirstChildOfClass("Humanoid") then return end
 
 	local modelName = model.Name;
-
 
 	if not TemplatesFolder:FindFirstChild(modelName) then
 		local template = model:Clone();
 		template.Parent = TemplatesFolder;
 	end
+
+
+	model:SetAttribute("KilledBy", nil);
 
 	local config = NpcConfig.Get(modelName);
 	local spawnCF = ResolveSpawnCFrame(model);
@@ -522,6 +499,9 @@ function Setup(model: Model, isRespawn: boolean?)
 
 	local humanoid = PrepareModel(model, config);
 	if not humanoid then return end
+
+	local root = model.PrimaryPart;
+	if not root then return end
 
 	if not isRespawn and SPAWN_MODE == "SpawnPart" then
 		model:PivotTo(spawnCF);
@@ -537,21 +517,18 @@ function Setup(model: Model, isRespawn: boolean?)
 	if not hpData then return end
 
 	local animator = nil;
-	local align = nil;
-
 
 	if not config.Static then
 		animator = NpcAnimator.new(model, humanoid);
-		align = SetupTurning(model.PrimaryPart);
 
 		AiList[model] = {
 			model = model,
 			humanoid = humanoid,
-			root = model.PrimaryPart,
+			root = root,
 			hpData = hpData,
 			config = config,
 			radius = radius,
-			align = align,
+			align = SetupTurning(root),
 			spawnCF = spawnCF,
 			spawnPos = spawnCF.Position,
 			mode = "idle",
@@ -569,8 +546,15 @@ function Setup(model: Model, isRespawn: boolean?)
 		handled = true;
 
 		AiList[model] = nil;
+
 		if animator then
 			animator:Destroy();
+		end
+
+
+		local ok, err = pcall(GiveNpcRewards, model, config);
+		if not ok then
+			warn("[NpcSystem] Reward error: " .. tostring(err));
 		end
 
 		CollapseModel(model, humanoid);
@@ -606,7 +590,10 @@ function NpcSystem:Init()
 
 	for _, model in NpcFolder:GetChildren() do
 		if model:IsA("Model") then
-			Setup(model);
+			local ok, err = pcall(Setup, model);
+			if not ok then
+				warn(("[NpcSystem] Setup failed for %s: %s"):format(model.Name, tostring(err)));
+			end
 		end
 	end
 end

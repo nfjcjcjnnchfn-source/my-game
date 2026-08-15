@@ -33,18 +33,55 @@ local Remote = ReplicatedStorage:WaitForChild("RemoteEvent")
 local RemoteFunc = ReplicatedStorage:WaitForChild("RemoteFunction")
 local FramesMdl = require("./Frames")
 
+local LocalSoundStorage = SoundService:WaitForChild("LocalSoundStorage")
+local ClickSound = LocalSoundStorage:WaitForChild("Click_Sound")
+local TransformSound = LocalSoundStorage:WaitForChild("Transformation_Sound")
+
+local HOVER_TWEEN = TweenInfo.new(.1, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut)
+
+
+local FRAME_OVERRIDES = {
+
+};
+
+
+local DATA_MENU_SPECIAL = {
+	AutoClicker = true,
+	TransformationBtn = true,
+	Add = true,
+};
+
+
+local CLOSE_BUTTON_NAMES = { "CloseBtn", "Close" };
+
+
+local CLOSE_HANDLED_ELSEWHERE = {
+	TeleportSell_Frame = true,
+};
+
 if not moduledata.IsLoaded then
 	repeat task.wait(.1) until moduledata.IsLoaded == true
 end
 
+local function Track(conn: RBXScriptConnection?)
+	if conn then
+		table.insert(Buttons.connections, conn);
+	end
+end
+
+local function PlayClick()
+	ClickSound:Play();
+end
+
 local function TpOnSell()
 	local Char = LocalPlayer.Character
+	if not Char then return end
+
+	local Humanoid = Char:FindFirstChildOfClass("Humanoid")
+	if not Humanoid or Humanoid.Health <= 0 then return end
+
 	local Sell = workspace:WaitForChild("SellShop"):WaitForChild("Mark01")
-	local HipH = Char:WaitForChild("Humanoid").HipHeight
-	if Char:WaitForChild("Humanoid").Health < 0 then
-		return
-	end
-	Char:PivotTo(CFrame.new() + Sell.Position + Vector3.new(0, HipH, 0))
+	Char:PivotTo(CFrame.new() + Sell.Position + Vector3.new(0, Humanoid.HipHeight, 0))
 end
 
 local function GetAutoProp()
@@ -60,6 +97,116 @@ local function GetAutoProp()
 	end
 end
 
+local function GetVisibleImage(button: GuiObject): ImageLabel?
+	for _, itm in button:GetChildren() do
+		if itm:IsA("ImageLabel") and itm.Visible then
+			return itm
+		end
+	end
+	return nil
+end
+
+local function TweenImageTo(button: GuiObject, attributeName: string)
+	local image = GetVisibleImage(button);
+	if not image then return end
+
+	local size = button:GetAttribute(attributeName);
+	if not size then return end
+
+	TweenService:Create(image, HOVER_TWEEN, { Size = size }):Play();
+end
+
+local function BindHover(button: GuiObject)
+	Track(button.MouseEnter:Connect(function()
+		TweenImageTo(button, "EnterSize");
+	end))
+
+	Track(button.MouseLeave:Connect(function()
+		TweenImageTo(button, "DefaultSize");
+	end))
+end
+
+local function SnapImageToDefault(button: GuiObject)
+	if not button:FindFirstChildOfClass("ImageLabel") then return end
+
+	local default_size = button:GetAttribute("DefaultSize");
+	if not default_size then return end
+
+	local image = GetVisibleImage(button);
+	if not image then return end
+
+	image.Size = UDim2.new(default_size.X.Scale, 0, default_size.Y.Scale, 0);
+end
+
+
+local function ResolveFrame(MainGui: ScreenGui, button: GuiObject): Frame?
+	local name = button.Name;
+
+	local override = FRAME_OVERRIDES[name];
+	if override then
+		return MainGui:FindFirstChild(override)
+	end
+
+	local direct = MainGui:FindFirstChild(name .. "_Frame");
+	if direct then
+		return direct
+	end
+
+	local base = name:match("^(.-)_?[Bb]tn$");
+	if base and base ~= "" then
+		return MainGui:FindFirstChild(base .. "_Frame")
+	end
+
+	return nil
+end
+
+local function ToggleFrame(Frame: Frame)
+	Frame.Visible = not Frame.Visible;
+	FramesMdl:HideAll(Frame.Name);
+end
+
+local function OpenShopPage(MainGui: ScreenGui, pageName: string)
+	local ShopFrame = MainGui:FindFirstChild("Shop_Frame");
+	if not ShopFrame then return end
+
+	ShopFrame.Visible = true;
+	FramesMdl:HideAll("Shop_Frame");
+
+	local PageList = ShopFrame:FindFirstChild("PageList");
+	if not PageList then return end
+
+	for _, page in PageList:GetChildren() do
+		if page:IsA("ScrollingFrame") then
+			page.Visible = (page.Name == pageName);
+		end
+	end
+end
+
+
+local function BindCloseButtons(MainGui: ScreenGui)
+	for _, frameName in FramesMdl.Default do
+		if CLOSE_HANDLED_ELSEWHERE[frameName] then continue end
+
+		local Frame = MainGui:FindFirstChild(frameName);
+		if not Frame then continue end
+
+		for _, closeName in CLOSE_BUTTON_NAMES do
+			local CloseBtn = Frame:FindFirstChild(closeName, true);
+			if not CloseBtn or not CloseBtn:IsA("ImageButton") then continue end
+
+			BindHover(CloseBtn);
+
+			Track(CloseBtn.Activated:Connect(function()
+				SnapImageToDefault(CloseBtn);
+				PlayClick();
+				Frame.Visible = false;
+			end))
+
+			break
+		end
+	end
+end
+
 function Buttons:Init()
 	local MainGui = LocalPlayer.PlayerGui:WaitForChild("Main_Gui")
 	local OptionMenuFrame = MainGui:WaitForChild("OptionMenu_Frame")
@@ -71,289 +218,156 @@ function Buttons:Init()
 	local MusclePlus = DataMenuFrame:WaitForChild("Muscle"):WaitForChild("Add")
 	local CashPlus = DataMenuFrame:WaitForChild("Cash"):WaitForChild("Add")
 	local ShopMenuHanlder = require(script.Parent.Frames:WaitForChild("ShopMenu"))
-	
-	local Sellbtnconn
-	local Concealconn
-	local v2_conn
-	local v3_conn
-	
-	Sellbtnconn = SellBtn.Activated:Connect(function()
-		SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("Click_Sound"):Play()
-		TpOnSell()
-	end)
-	
-	v2_conn = ConcealBtn.MouseEnter:Connect(function()
-		local enter_size = ConcealBtn:GetAttribute("EnterSize")
-		local CurrentImage = nil
-		for _, itm in ConcealBtn:GetChildren() do
-			if itm:IsA("ImageLabel") and itm.Visible then
-				CurrentImage = itm
-				break	
-			end
-		end
-		if not CurrentImage then
-			return
-		end
-		if enter_size then
-			local twn = TweenService:Create(CurrentImage, TweenInfo.new(
-				.1,
-				Enum.EasingStyle.Linear,
-				Enum.EasingDirection.InOut
-				),
-				{Size = enter_size}
-			);
-			twn:Play()
-		end
-	end)
-	v3_conn = ConcealBtn.MouseLeave:Connect(function()
-		local default_size = ConcealBtn:GetAttribute("DefaultSize")
-		local CurrentImage = nil
-		for _, itm in ConcealBtn:GetChildren() do
-			if itm:IsA("ImageLabel") and itm.Visible then
-				CurrentImage = itm
-				break	
-			end
-		end
-		if not CurrentImage then
-			return
-		end
-		if default_size then
-			local twn = TweenService:Create(CurrentImage, TweenInfo.new(
-				.1,
-				Enum.EasingStyle.Linear,
-				Enum.EasingDirection.InOut
-				),
-				{Size = default_size}
-			);
-			twn:Play()
-		end
-	end)
 
-	table.insert(Buttons.connections, v3_conn)
-	table.insert(Buttons.connections, v2_conn)
-	
-	Concealconn = ConcealBtn.Activated:Connect(function()
-		SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("Click_Sound"):Play()
+	Track(SellBtn.Activated:Connect(function()
+		PlayClick();
+		TpOnSell();
+	end))
+
+	BindHover(ConcealBtn);
+
+	Track(ConcealBtn.Activated:Connect(function()
+		PlayClick();
+
 		if not moduledata.Data.Gamepasses["ConcealPower"] then
-			MarketplaceEvents:FindFirstChild("NativePurchase"):FireServer("ConcealPower")
+			local purchase = MarketplaceEvents:FindFirstChild("NativePurchase");
+			if purchase then
+				purchase:FireServer("ConcealPower");
+			end
 			return
 		end
-		local conceal_result = RemoteFunc:InvokeServer("ChangeConceal")
-		if conceal_result then
-			ConcealBtn:FindFirstChild("Conceal_Icon").Visible = true
-			ConcealBtn:FindFirstChild("Conceal_Text").Visible = true	
-			ConcealBtn:FindFirstChild("Reveal_Icon").Visible = false
-			ConcealBtn:FindFirstChild("Reveal_Text").Visible = false
-		else
-			ConcealBtn:FindFirstChild("Conceal_Icon").Visible = false
-			ConcealBtn:FindFirstChild("Conceal_Text").Visible = false	
-			ConcealBtn:FindFirstChild("Reveal_Icon").Visible = true
-			ConcealBtn:FindFirstChild("Reveal_Text").Visible = true
-		end
-	end)
-	
-	for _, AnotherButton in OptionMenuFrame:GetChildren() do
-		if AnotherButton:IsA("ImageButton") and AnotherButton ~= SellBtn and AnotherButton ~= ConcealBtn then
-			local new_another_conn
-			local v2_conn
-			local v3_conn
-			v2_conn = AnotherButton.MouseEnter:Connect(function()
-				local enter_size = AnotherButton:GetAttribute("EnterSize")
-				local CurrentImage = nil
-				for _, itm in AnotherButton:GetChildren() do
-					if itm:IsA("ImageLabel") and itm.Visible then
-						CurrentImage = itm
-						break	
-					end
-				end
-				if not CurrentImage then
-					return
-				end
-				if enter_size then
-					local twn = TweenService:Create(CurrentImage, TweenInfo.new(
-						.1,
-						Enum.EasingStyle.Linear,
-						Enum.EasingDirection.InOut
-						),
-						{Size = enter_size}
-					);
-					twn:Play()
-				end
-			end)
-			v3_conn = AnotherButton.MouseLeave:Connect(function()
-				local default_size = AnotherButton:GetAttribute("DefaultSize")
-				local CurrentImage = nil
-				for _, itm in AnotherButton:GetChildren() do
-					if itm:IsA("ImageLabel") and itm.Visible then
-						CurrentImage = itm
-						break	
-					end
-				end
-				if not CurrentImage then
-					return
-				end
-				if default_size then
-					local twn = TweenService:Create(CurrentImage, TweenInfo.new(
-						.1,
-						Enum.EasingStyle.Linear,
-						Enum.EasingDirection.InOut
-						),
-						{Size = default_size}
-					);
-					twn:Play()
-				end
-			end)
-			new_another_conn = AnotherButton.Activated:Connect(function()
-				if AnotherButton:FindFirstChildOfClass("ImageLabel") then
-					local default_size = AnotherButton:GetAttribute("DefaultSize")
-					if default_size then
-						local CurrentImage = nil
-						for _, itm in AnotherButton:GetChildren() do
-							if itm:IsA("ImageLabel") and itm.Visible then
-								CurrentImage = itm
-								break	
-							end
-						end
-						if not CurrentImage then
-							return
-						end
-						CurrentImage.Size = UDim2.new(default_size.X.Scale, 0, default_size.Y.Scale, 0)
-					end
-				end
-				SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("Click_Sound"):Play()
-				local Frame = MainGui:FindFirstChild(AnotherButton.Name .. "_Frame")
-				if Frame then
-					Frame.Visible = not Frame.Visible
-					FramesMdl:HideAll(Frame.Name)
-				end
-				if Frame.Name == "Shop_Frame" then
-					ShopMenuHanlder.UpdateAllCoins()
-				end
-			end)
-			table.insert(Buttons.connections, new_another_conn)
-			table.insert(Buttons.connections, v3_conn)
-			table.insert(Buttons.connections, v2_conn)
-		end
-	end
-	
-	for _, v2_button in DataMenuFrame:GetChildren() do
-		if v2_button:IsA("ImageButton") then
-			if MainGui:FindFirstChild(v2_button.Name .. "_Frame") then
-				local new_v2_conn
-				new_v2_conn = v2_button.Activated:Connect(function()
-					local Frame = MainGui:FindFirstChild(v2_button.Name .. "_Frame")
-					if Frame then
-						SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("Click_Sound"):Play()
-						Frame.Visible = not Frame.Visible
-						FramesMdl:HideAll(Frame.Name)
-					end
-				end)
-				table.insert(Buttons.connections, new_v2_conn)
-			end
-		end
-	end
-	
-	MusclePlus.Activated:Connect(function()
-		SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("Click_Sound"):Play()
-		MainGui:FindFirstChild("Shop_Frame").Visible = true
-		FramesMdl:HideAll("Shop_Frame")
-		for _, page in MainGui:FindFirstChild("Shop_Frame").PageList:GetChildren() do
-			if page:IsA("ScrollingFrame") and page.Name ~= "Shop" then
-				page.Visible = false
-			elseif page.Name == "Shop" then
-				page.Visible = true
-			end
-		end
-	end)
 
-	CashPlus.Activated:Connect(function()
-		SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("Click_Sound"):Play()
-		MainGui:FindFirstChild("Shop_Frame").Visible = true
-		FramesMdl:HideAll("Shop_Frame")
-		for _, page in MainGui:FindFirstChild("Shop_Frame").PageList:GetChildren() do
-			if page:IsA("ScrollingFrame") and page.Name ~= "Coin" then
-				page.Visible = false
-			elseif page.Name == "Coin" then
-				page.Visible = true
+		local conceal_result = RemoteFunc:InvokeServer("ChangeConceal");
+
+		local ConcealIcon = ConcealBtn:FindFirstChild("Conceal_Icon");
+		local ConcealText = ConcealBtn:FindFirstChild("Conceal_Text");
+		local RevealIcon = ConcealBtn:FindFirstChild("Reveal_Icon");
+		local RevealText = ConcealBtn:FindFirstChild("Reveal_Text");
+
+		if ConcealIcon then ConcealIcon.Visible = conceal_result and true or false end
+		if ConcealText then ConcealText.Visible = conceal_result and true or false end
+		if RevealIcon then RevealIcon.Visible = not conceal_result end
+		if RevealText then RevealText.Visible = not conceal_result end
+	end))
+
+
+	for _, AnotherButton in OptionMenuFrame:GetChildren() do
+		if not AnotherButton:IsA("ImageButton") then continue end
+		if AnotherButton == SellBtn or AnotherButton == ConcealBtn then continue end
+
+		BindHover(AnotherButton);
+
+		Track(AnotherButton.Activated:Connect(function()
+			SnapImageToDefault(AnotherButton);
+			PlayClick();
+
+			local Frame = ResolveFrame(MainGui, AnotherButton);
+			if not Frame then return end
+
+			ToggleFrame(Frame);
+
+			if Frame.Name == "Shop_Frame" then
+				ShopMenuHanlder.UpdateAllCoins();
 			end
+		end))
+	end
+
+
+	for _, v2_button in DataMenuFrame:GetDescendants() do
+		if not v2_button:IsA("ImageButton") then continue end
+		if DATA_MENU_SPECIAL[v2_button.Name] then continue end
+
+		local Frame = ResolveFrame(MainGui, v2_button);
+		if not Frame then continue end
+
+		Track(v2_button.Activated:Connect(function()
+			PlayClick();
+			ToggleFrame(Frame);
+		end))
+	end
+
+
+	BindCloseButtons(MainGui);
+
+	Track(MusclePlus.Activated:Connect(function()
+		PlayClick();
+		OpenShopPage(MainGui, "Shop");
+	end))
+
+	Track(CashPlus.Activated:Connect(function()
+		PlayClick();
+		OpenShopPage(MainGui, "Coin");
+		ShopMenuHanlder.UpdateAllCoins();
+	end))
+
+	local function ApplyAutoProp(prop)
+		AutoclickerBtn.ImageColor3 = prop.Collor;
+		local label = AutoclickerBtn:FindFirstChild("Stats_Text");
+		if label then
+			label.Text = prop.Text;
 		end
-		ShopMenuHanlder.UpdateAllCoins()
-	end)
-	
-	local CurrentAutoProp = GetAutoProp()
-	AutoclickerBtn.ImageColor3 = CurrentAutoProp.Collor
-	AutoclickerBtn:WaitForChild("Stats_Text").Text = CurrentAutoProp.Text
-	
-	AutoclickerBtn.Activated:Connect(function()
-		SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("Click_Sound"):Play()
+	end
+
+	local function RefreshAutoclicker()
+		local AutoReslut = Events:WaitForChild("Auto"):InvokeServer();
+		ApplyAutoProp(AutoReslut
+			and Buttons.AutoclickerUI_Settings.Enabled
+			or Buttons.AutoclickerUI_Settings.Disabled);
+	end
+
+	ApplyAutoProp(GetAutoProp());
+
+	Track(AutoclickerBtn.Activated:Connect(function()
+		PlayClick();
+
 		if LocalPlayer:GetAttribute("HasAutoClicker") then
-			local AutoReslut = Events:WaitForChild("Auto"):InvokeServer()
-			if AutoReslut then
-				CurrentAutoProp = self.AutoclickerUI_Settings.Enabled
-				AutoclickerBtn.ImageColor3 = CurrentAutoProp.Collor
-				AutoclickerBtn:WaitForChild("Stats_Text").Text = CurrentAutoProp.Text
-			else
-				CurrentAutoProp = self.AutoclickerUI_Settings.Disabled
-				AutoclickerBtn.ImageColor3 = CurrentAutoProp.Collor
-				AutoclickerBtn:WaitForChild("Stats_Text").Text = CurrentAutoProp.Text
-			end
-		else
-			if not LocalPlayer:IsInGroupAsync(34674811) then
-				local AutoclickerTutorial = MainGui:WaitForChild("AutoclickerTutor_Frame")
-				AutoclickerTutorial.Visible = true
-				FramesMdl:HideAll(AutoclickerTutorial.Name)
-				local cscs, res = pcall(function()
-					GroupService:PromptJoinAsync(34674811)
-				end)
-				if cscs then
-					local AutoReslut = Events:WaitForChild("Auto"):InvokeServer()
-					if AutoReslut then
-						CurrentAutoProp = self.AutoclickerUI_Settings.Enabled
-						AutoclickerBtn.ImageColor3 = CurrentAutoProp.Collor
-						AutoclickerBtn:WaitForChild("Stats_Text").Text = CurrentAutoProp.Text
-					else
-						CurrentAutoProp = self.AutoclickerUI_Settings.Disabled
-						AutoclickerBtn.ImageColor3 = CurrentAutoProp.Collor
-						AutoclickerBtn:WaitForChild("Stats_Text").Text = CurrentAutoProp.Text
-					end
-				end
-			else
-				local AutoReslut = Events:WaitForChild("Auto"):InvokeServer()
-				if AutoReslut then
-					CurrentAutoProp = self.AutoclickerUI_Settings.Enabled
-					AutoclickerBtn.ImageColor3 = CurrentAutoProp.Collor
-					AutoclickerBtn:WaitForChild("Stats_Text").Text = CurrentAutoProp.Text
-				else
-					CurrentAutoProp = self.AutoclickerUI_Settings.Disabled
-					AutoclickerBtn.ImageColor3 = CurrentAutoProp.Collor
-					AutoclickerBtn:WaitForChild("Stats_Text").Text = CurrentAutoProp.Text
-				end
-			end
+			RefreshAutoclicker();
+			return
 		end
-	end)
-	
-	local trans_conn
-	
-	trans_conn = TransformBtn.Activated:Connect(function()
-		SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("Click_Sound"):Play()
-		local res = TransformEvents:WaitForChild("Request"):InvokeServer()
-		if res then
-			SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("Transformation_Sound"):Play()
-			TransformBtn.Visible = false
-			task.wait(2)
-			TransformBtn.Visible = true
+
+		local inGroup = false;
+		pcall(function()
+			inGroup = LocalPlayer:IsInGroupAsync(34674811);
+		end)
+
+		if inGroup then
+			RefreshAutoclicker();
+			return
 		end
-	end)
-	
-	table.insert(Buttons.connections, Sellbtnconn)
-	table.insert(Buttons.connections, Concealconn)
+
+		local AutoclickerTutorial = MainGui:WaitForChild("AutoclickerTutor_Frame");
+		AutoclickerTutorial.Visible = true;
+		FramesMdl:HideAll(AutoclickerTutorial.Name);
+
+		local prompted = pcall(function()
+			GroupService:PromptJoinAsync(34674811);
+		end)
+
+		if prompted then
+			RefreshAutoclicker();
+		end
+	end))
+
+	Track(TransformBtn.Activated:Connect(function()
+		PlayClick();
+
+		local res = TransformEvents:WaitForChild("Request"):InvokeServer();
+		if not res then return end
+
+		TransformSound:Play();
+		TransformBtn.Visible = false;
+		task.wait(2);
+		TransformBtn.Visible = true;
+	end))
 end
 
 function Buttons:Stop()
 	for _, connection in Buttons.connections do
-		connection:Disconnect()
-		connection = nil
+		if connection.Connected then
+			connection:Disconnect();
+		end
 	end
+	Buttons.connections = {};
 end
 
 return Buttons;

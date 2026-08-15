@@ -39,19 +39,11 @@ return {
 		RebornPoints = 0;
 		SuperRebirths = 0;
 		TimePlayed = 0;
+		Bloodline = 0;
 		BoostInventory = {};
 	};
 	Gamepasses = {
-		--[["DoubleStrength"] = true,
-		["DoubleDamage"] = true,
-		["DoubleCoin"] = true,
-		["DoubleHealth"] = true,
-		["FastLifter"] = true,
-		["FastRunner"] = true,
-		["InfiniteSize"] = true,
-		["VIP"] = true,
-		["ConcealPower"] = true,
-		["Hunter"] = true]]
+
 		["ConcealPower"] = true
 	};
 	Settings = {
@@ -60,7 +52,7 @@ return {
 		ConcealSpeed = 16,
 		RankReveal = false,
 		AuraReveal = true,
-		
+
 		Sfx = true,
 		AtkBad = true,
 		AtkGood = true,
