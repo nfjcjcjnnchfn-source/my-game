@@ -1,21 +1,5 @@
 {
   "properties": {
-    "TextureContent": "http://www.roblox.com/asset/?id=3702931394",
-    "ModelMeshCFrame": [
-      3675.426513671875,
-      16393.87890625,
-      -3044.912841796875,
-      1.0,
-      0.0,
-      0.0,
-      0.0,
-      1.0,
-      0.0,
-      0.0,
-      0.0,
-      1.0
-    ],
-    "RequiresHandle": false,
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
@@ -42,8 +26,23 @@
         ]
       }
     },
-    "ToolTip": "Lift To Gain Muscle",
     "CanBeDropped": false,
+    "RequiresHandle": false,
+    "ToolTip": "Lift To Gain Muscle",
+    "ModelMeshCFrame": [
+      3675.426513671875,
+      16393.87890625,
+      -3044.912841796875,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
     "Grip": [
       0.054731059819459915,
       -0.07117357850074768,
@@ -57,7 +56,8 @@
       -0.995076060295105,
       0.010314268991351128,
       -0.09857594966888428
-    ]
+    ],
+    "TextureContent": "http://www.roblox.com/asset/?id=3702931394"
   },
   "className": "Tool"
 }
