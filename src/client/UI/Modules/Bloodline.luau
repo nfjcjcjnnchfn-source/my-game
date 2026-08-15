@@ -5,13 +5,19 @@ local TweenService = game:GetService("TweenService")
 local Player = Players.LocalPlayer
 local PlayerGui = Player:WaitForChild("PlayerGui")
 
+local DEBUG = true
 
+
+local GUI_NAME = "Main_Gui"
 local FRAME_NAME = "Bloodline_Frame"
 local VALUE_PATH = { "DetailsF", "BloodRequire_Frame", "Head_Txt", "ValueTxt" }
 
 local STATS_FOLDER = "HiddenStats"
 local STAT_NAME = "Bloodline"
-local WAIT_TIMEOUT = 15
+
+local STEP_TIMEOUT = 10
+local RETRY_DELAY = 1
+local MAX_RETRIES = 5
 
 local POPUP_NAME  = "BloodlinePopup"
 local POPUP_TIME  = 0.9
@@ -28,6 +34,12 @@ Bloodline.ActivePopups = 0
 Bloodline.Generation = 0
 
 local ClientData = nil
+
+local function Log(message: string)
+	if DEBUG then
+		print("[Bloodline] " .. message)
+	end
+end
 
 local function GetClientData()
 	if ClientData ~= nil then return ClientData end
@@ -60,18 +72,23 @@ local function Format(value: number): string
 	return tostring(value)
 end
 
-local function ResolveValueLabel(): TextLabel?
-	local gui = PlayerGui:FindFirstChild("Main_Gui")
-	if not gui then return nil end
 
-	local node = gui:FindFirstChild(FRAME_NAME)
+
+local function ResolveValueLabel(): TextLabel?
+	local gui = PlayerGui:WaitForChild(GUI_NAME, STEP_TIMEOUT)
+	if not gui then
+		warn("[Bloodline] Not found: " .. GUI_NAME)
+		return nil
+	end
+
+	local node = gui:WaitForChild(FRAME_NAME, STEP_TIMEOUT)
 	if not node then
 		warn("[Bloodline] Not found: " .. FRAME_NAME)
 		return nil
 	end
 
 	for _, childName in VALUE_PATH do
-		node = node:FindFirstChild(childName)
+		node = node:WaitForChild(childName, STEP_TIMEOUT)
 		if not node then
 			warn("[Bloodline] Not found in path: " .. childName)
 			return nil
@@ -79,7 +96,7 @@ local function ResolveValueLabel(): TextLabel?
 	end
 
 	if not node:IsA("TextLabel") then
-		warn("[Bloodline] ValueTxt is not a TextLabel")
+		warn("[Bloodline] ValueTxt is not a TextLabel, it is " .. node.ClassName)
 		return nil
 	end
 
@@ -88,14 +105,9 @@ end
 
 local function ClearPopups()
 	local label = Bloodline.ValueTxt
-	if not label or not label.Parent then
-		Bloodline.ActivePopups = 0
-		return
-	end
 
-	local holder = label.Parent.Parent
-	if holder then
-		for _, child in holder:GetChildren() do
+	if label and label.Parent and label.Parent.Parent then
+		for _, child in label.Parent.Parent:GetChildren() do
 			if child.Name == POPUP_NAME then
 				child:Destroy()
 			end
@@ -169,26 +181,50 @@ local function Apply(value: number, animate: boolean)
 end
 
 function Bloodline:Init()
-	self.ValueTxt = ResolveValueLabel()
-	if not self.ValueTxt then return end
-
 	self.Generation += 1
 	local generation = self.Generation
 
-	ClearPopups()
-
-
-	self.Count = 0
-	self.ValueTxt.Text = Format(0)
-
 	task.spawn(function()
-		local folder = Player:WaitForChild(STATS_FOLDER, WAIT_TIMEOUT)
-		if not folder or generation ~= self.Generation then return end
+		local label = nil
 
-		local stat = folder:WaitForChild(STAT_NAME, WAIT_TIMEOUT)
-		if not stat or generation ~= self.Generation then return end
+		for attempt = 1, MAX_RETRIES do
+			if generation ~= self.Generation then return end
+
+			label = ResolveValueLabel()
+			if label then break end
+
+			Log(("label not ready, retry %d/%d"):format(attempt, MAX_RETRIES))
+			task.wait(RETRY_DELAY)
+		end
+
+		if not label or generation ~= self.Generation then
+			warn("[Bloodline] ValueTxt not resolved, module inactive")
+			return
+		end
+
+		self.ValueTxt = label
+		ClearPopups()
+
+		self.Count = 0
+		label.Text = Format(0)
+		Log("label bound, text set to 0")
+
+		local folder = Player:WaitForChild(STATS_FOLDER, STEP_TIMEOUT)
+		if not folder then
+			warn("[Bloodline] Folder " .. STATS_FOLDER .. " not found on player")
+			return
+		end
+		if generation ~= self.Generation then return end
+
+		local stat = folder:WaitForChild(STAT_NAME, STEP_TIMEOUT)
+		if not stat then
+			warn("[Bloodline] Value " .. STAT_NAME .. " not found in " .. STATS_FOLDER)
+			return
+		end
+		if generation ~= self.Generation then return end
 
 		Apply(stat.Value, false)
+		Log("bound to stat, current value " .. tostring(stat.Value))
 
 		Track(stat:GetPropertyChangedSignal("Value"):Connect(function()
 			if generation ~= self.Generation then return end

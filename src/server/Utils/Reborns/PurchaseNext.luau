@@ -18,74 +18,107 @@ local RemoveFunc = require(script.Parent.Parent.Tools.RemoveWeight)
 local EquipFunc = require(script.Parent.Parent.GiveAndLoadTool)
 local PlayEffect = require(script.Parent.PlayEffect)
 
-return function (Plr: Player)
-	local result = false
+local function Suffix(n: number): string
+	if n == 1 then return "1St" end
+	if n == 2 then return "2Nd" end
+	if n == 3 then return "3Rd" end
+	return n .. "Th"
+end
+
+return function(Plr: Player)
+	local applied = false
+	local next_reborn = 0
+	local next_reborn_data = nil
+	local new_item = 1
+	local fast_runner = false
+
+
+
+
+
 	DataManager:UpdatePlayerData(Plr, function(dt)
-		local next_reborn = dt.Stats.Reborns + 1
-		local next_reborn_data = ClientDataStorage.Reborns[next_reborn]
-		if not next_reborn then
-			return
-		end
-		if dt.Equipments.CurrentStage < next_reborn_data.Stage then
-			return
-		end
-		if dt.Stats.Coins < next_reborn_data.Price then
-			return
-		end
-		local ResetsToStage = 0
-		if next_reborn_data.ResetsToStage then
-			ResetsToStage = next_reborn_data.ResetsToStage
-		end
+		next_reborn = dt.Stats.Reborns + 1
+		next_reborn_data = ClientDataStorage.Reborns[next_reborn]
+
+
+		if not next_reborn_data then return end
+		if dt.Equipments.CurrentStage < next_reborn_data.Stage then return end
+		if dt.Stats.Coins < next_reborn_data.Price then return end
+
+		local ResetsToStage = next_reborn_data.ResetsToStage or 0
+
 		dt.Stats.Reborns += 1
 		dt.Stats.RebornPoints += next_reborn_data.PointsGiven
 		dt.Stats.Coins = 0
 		dt.Stats.CurrentMuscle = 0
 		dt.leaderstats.Stage = ResetsToStage
 		dt.leaderstats.Muscle = 0
-		if dt.Gamepasses["VIP"] and not dt.Gamepasses["InfiniteSize"] then
+
+		if dt.Gamepasses["InfiniteSize"] then
 			dt.Equipments.CurrentItem = 11
-			dt.Equipments.CurrentStage = ResetsToStage
-			dt.Equipments.BestStage = ResetsToStage
-			dt.Equipments.ItemsOwned = {1, 11}
-			dt.Equipments.CurrentDna = 8
-			dt.Equipments.OwnedDnas = {1, 8}
-		elseif dt.Gamepasses["InfiniteSize"] then
-			dt.Equipments.CurrentItem = 11
-			dt.Equipments.CurrentStage = ResetsToStage
-			dt.Equipments.BestStage = ResetsToStage
 			dt.Equipments.ItemsOwned = {1, 11}
 			dt.Equipments.CurrentDna = "Apophis"
 			dt.Equipments.OwnedDnas = {1, 8, "Apophis"}
+		elseif dt.Gamepasses["VIP"] then
+			dt.Equipments.CurrentItem = 11
+			dt.Equipments.ItemsOwned = {1, 11}
+			dt.Equipments.CurrentDna = 8
+			dt.Equipments.OwnedDnas = {1, 8}
 		else
 			dt.Equipments.CurrentItem = 1
-			dt.Equipments.CurrentStage = ResetsToStage
-			dt.Equipments.BestStage = ResetsToStage
 			dt.Equipments.ItemsOwned = {1}
 			dt.Equipments.CurrentDna = 1
 			dt.Equipments.OwnedDnas = {1}
 		end
-		RemoveFunc(Plr)
-		EquipFunc(Plr, dt.Equipments.CurrentItem)
-		ResizePlr(Plr, 0) 
-		if Plr.Character then
-			local walkspeed = 16
-			if dt.Gamepasses["FastRunner"] then
-				walkspeed *= 2
-			end
-			Plr.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = walkspeed
-		end
-		RemoteEvent:FireClient(Plr, "UpdateLocalData", dt)
-		RemoteEvent:FireClient(Plr, "UpdateBar", "Coins", 0)
-		RemoteEvent:FireClient(Plr, "UpdateBar", "Muscle", 0)
-		BackEvent:FireClient(Plr)
-		local reborntxt_str = next_reborn == 1 and "1St" or next_reborn == 2 and "2Nd" or next_reborn == 3 and "3Rd" or next_reborn .. "Th"
-		local txt = string.format("%s HAS BOUGHT %s REBORN!", Plr.Name, reborntxt_str)
-		if next_reborn_data and next_reborn_data["BadgeId"] and not BadgeService:UserHasBadgeAsync(Plr.UserId, next_reborn_data.BadgeId) then
-			BadgeService:AwardBadgeAsync(Plr.UserId, next_reborn_data["BadgeId"])
-		end
-		ChatEvent:FireAllClients(txt, {r = 170, g = 85, b = 255})
-		PlayEffect(Plr.Character, next_reborn)
-		result = true
+
+		dt.Equipments.CurrentStage = ResetsToStage
+		dt.Equipments.BestStage = ResetsToStage
+
+		new_item = dt.Equipments.CurrentItem
+		fast_runner = dt.Gamepasses["FastRunner"] == true
+		applied = true
 	end)
-	return result
+
+	if not applied then
+		return false
+	end
+
+
+	pcall(function() RemoveFunc(Plr) end)
+	pcall(function() EquipFunc(Plr, new_item) end)
+	pcall(function() ResizePlr(Plr, 0) end)
+
+	if Plr.Character then
+		local humanoid = Plr.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.WalkSpeed = fast_runner and 32 or 16
+		end
+	end
+
+	RemoteEvent:FireClient(Plr, "UpdateBar", "Coins", 0)
+	RemoteEvent:FireClient(Plr, "UpdateBar", "Muscle", 0)
+	BackEvent:FireClient(Plr)
+
+	ChatEvent:FireAllClients(
+		string.format("%s HAS BOUGHT %s REBORN!", Plr.Name, Suffix(next_reborn)),
+		{ r = 170, g = 85, b = 255 }
+	)
+
+	if Plr.Character then
+		pcall(function() PlayEffect(Plr.Character, next_reborn) end)
+	end
+
+
+
+	if next_reborn_data.BadgeId then
+		task.spawn(function()
+			pcall(function()
+				if not BadgeService:UserHasBadgeAsync(Plr.UserId, next_reborn_data.BadgeId) then
+					BadgeService:AwardBadgeAsync(Plr.UserId, next_reborn_data.BadgeId)
+				end
+			end)
+		end)
+	end
+
+	return true
 end

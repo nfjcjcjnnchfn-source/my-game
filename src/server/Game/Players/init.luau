@@ -41,101 +41,190 @@ local PlayDieEffect = require(StagesUtils:WaitForChild("PlayDieEffect"))
 local CheckGps = require(MarketPlaceUtils:WaitForChild("CheckAndLoadGp"))
 local CreateGoldConn = require(GoldUtils:WaitForChild("CreateGoldConnection"))
 
-local function OnCharacterAdded(Char : Model)
+local RESPAWN_DELAY = 5
+
+local function DisconnectDied(Plr: Player)
+	local conn = Players.DiedConnections[Plr.UserId]
+	if conn then
+		conn:Disconnect()
+		Players.DiedConnections[Plr.UserId] = nil
+	end
+end
+
+local function BindDied(Plr: Player, Char: Model)
+	local Humanoid = Char:FindFirstChildOfClass("Humanoid")
+	if not Humanoid then
+		warn("[Players] No humanoid to bind death handler for " .. Plr.Name)
+		return
+	end
+	DisconnectDied(Plr)
+	Players.DiedConnections[Plr.UserId] = Humanoid.Died:Connect(function()
+		if Plr.Character ~= Char then
+			return
+		end
+		if Plr:GetAttribute("Transforming") then
+			return
+		end
+		DisconnectDied(Plr)
+		PlayDieEffect(Plr)
+		task.wait(RESPAWN_DELAY)
+		if Plr.Parent then
+			Plr:LoadCharacterAsync()
+		end
+	end)
+end
+
+local function OnCharacterAdded(Char: Model)
 	local Plr = Players.Service:GetPlayerFromCharacter(Char)
+	if not Plr then
+		return
+	end
+
+	DisconnectDied(Plr)
+
 	local PlrData = DataManager:GetPlayerData(Plr)
-	GiveAndLoadTool(Plr, PlrData.Equipments.CurrentItem)
-	GiveAndLoadFistsTool(Plr)
-	GiveAndLoadStompTool(Plr)
+	if not PlrData then
+		warn("[Players] No data loaded for " .. Plr.Name)
+		return
+	end
+
+	local IsTransformed = Char:GetAttribute("Transformation") ~= nil
+
+	if not IsTransformed then
+		GiveAndLoadTool(Plr, PlrData.Equipments.CurrentItem)
+		GiveAndLoadFistsTool(Plr)
+		GiveAndLoadStompTool(Plr)
+	end
+
 	LoadCharacterOnSpawn(Plr, Char)
+
 	if PlrData.Settings.Conceal then
 		ResizePlr(Plr, PlrData.Settings.ConcealPower)
 	else
 		ResizePlr(Plr, PlrData.Stats.CurrentMuscle)
 	end
+
 	CPP(Char)
 	NoCollideChar(Char)
+
+	local Humanoid = Char:FindFirstChildOfClass("Humanoid") or Char:WaitForChild("Humanoid", 10)
+	if not Humanoid then
+		warn("[Players] Humanoid is missing for " .. Plr.Name)
+		return
+	end
+
 	local StageData = ClientDataStorage_Module.Stage_Item[PlrData.Equipments.CurrentStage + 1]
-	local FinalWalkSpeed = StageData.WalkSpeed
-	if PlrData.Gamepasses["FastRunner"] then
-		FinalWalkSpeed *= 2
+	if StageData then
+		local FinalWalkSpeed = StageData.WalkSpeed
+		if PlrData.Gamepasses["FastRunner"] then
+			FinalWalkSpeed *= 2
+		end
+		if PlrData.Settings.Conceal then
+			FinalWalkSpeed = PlrData.Settings.ConcealSpeed
+		end
+		Humanoid.WalkSpeed = FinalWalkSpeed
+	else
+		warn("[Players] Missing stage data for " .. Plr.Name)
 	end
-	if PlrData.Settings.Conceal then
-		FinalWalkSpeed = PlrData.Settings.ConcealSpeed
+
+	if not IsTransformed then
+		Humanoid.Health = 100
 	end
-	Char:FindFirstChildOfClass("Humanoid").WalkSpeed = FinalWalkSpeed
-	if Players.DiedConnections[Plr.UserId] then
-		Players.DiedConnections[Plr.UserId]:Disconnect()
-		Players.DiedConnections[Plr.UserId] = nil
-	end
-	Char:FindFirstChildOfClass("Humanoid").Health = 100
-	Players.DiedConnections[Plr.UserId] = Plr.Character:WaitForChild("Humanoid").Died:Connect(function()
-		PlayDieEffect(Plr)
-		task.wait(5)
-		Plr:LoadCharacterAsync()
-	end)
-	if not Char:FindFirstChildOfClass("Humanoid") then
-		Char:WaitForChild("Humanoid")
-	end
-	Char:FindFirstChildOfClass("Humanoid").DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	Char:FindFirstChildOfClass("Humanoid").HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
+
+	Humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	Humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
+
+	BindDied(Plr, Char)
 end
 
-function Players:OnPlayerAdded(player : Player)
+function Players:OnPlayerAdded(player: Player)
 	local UserData = DataManager:LoadPlayer(player)
-	if UserData then
-		if UserData.BanData.BanTime ~= 0 then
-			if UserData.BanData.BanTime == -1 then
-				player:Kick("You have been permanently banned from this game. Reason: " .. UserData.BanData.BanReason)
-			elseif UserData.BanData.BanTime > 0 then
-				player:Kick("You have been banned from this game. Reason: " .. UserData.BanData.BanReason .. " | Ban Time: " .. os.date("%Y-%m-%d %H:%M:%S", os.time() + UserData.BanData.BanTime) .. " UTC")
-			end
+	if not UserData then
+		warn("[Players] Failed to load data for " .. player.Name)
+		return
+	end
+
+	if UserData.BanData.BanTime ~= 0 then
+		if UserData.BanData.BanTime == -1 then
+			player:Kick("You have been permanently banned from this game. Reason: " .. UserData.BanData.BanReason)
+			return
+		elseif UserData.BanData.BanTime > 0 then
+			player:Kick("You have been banned from this game. Reason: " .. UserData.BanData.BanReason .. " | Ban Time: " .. os.date("%Y-%m-%d %H:%M:%S", os.time() + UserData.BanData.BanTime) .. " UTC")
+			return
 		end
-		CheckGps(player, UserData)
-		local PlrMaxHealth = GetMaxHealths(UserData)
-		player:SetAttribute("MaxHealth", PlrMaxHealth)
-		local hp_manage = HeatlhController.register(player, PlrMaxHealth)
-		CreateLeaderstats(player, UserData.leaderstats)
-		HiddenStats.Create(player, UserData)
-		local IsFavoritedGame = require(API:WaitForChild("CheckFavoritesInGame"))(player)
-		if IsFavoritedGame and player:IsInGroupAsync(34674811) then
+	end
+
+	CheckGps(player, UserData)
+
+	local PlrMaxHealth = GetMaxHealths(UserData)
+	player:SetAttribute("MaxHealth", PlrMaxHealth)
+
+	local hp_manage = HeatlhController.register(player, PlrMaxHealth)
+
+	CreateLeaderstats(player, UserData.leaderstats)
+	HiddenStats.Create(player, UserData)
+
+	task.spawn(function()
+		local ok, IsFavoritedGame = pcall(function()
+			return require(API:WaitForChild("CheckFavoritesInGame"))(player)
+		end)
+		if not ok or not IsFavoritedGame then
+			return
+		end
+		local inGroup = false
+		pcall(function()
+			inGroup = player:IsInGroupAsync(34674811)
+		end)
+		if inGroup then
 			player:SetAttribute("HasAutoClicker", true)
 		end
-		self.Connections[player.UserId] = player.CharacterAdded:Connect(OnCharacterAdded)
-		local CurrentDamage = GetMaxDamage(UserData)
-		player:SetAttribute("Damage", CurrentDamage)
-		player:LoadCharacterAsync()
-		if not player.Character then
-			player.CharacterAdded:Wait()
-		end
-		player.CameraMaxZoomDistance = 3000
-		hp_manage:OnSpawn()
-		hp_manage:InitAutoHealth()
-		if not BadgeService:UserHasBadgeAsync(player.User, ClientDataStorage_Module.BadgeID.StickMan) then
-			BadgeService:AwardBadgeAsync(player.User, ClientDataStorage_Module.BadgeID.StickMan)
-		end
-		local BestStage = UserData.Equipments.BestStage
-		local BestReborn = UserData.Stats.Reborns
-		for i=1, BestStage do
-			if not BadgeService:UserHasBadgeAsync(player.User, ClientDataStorage_Module.BadgeID["Stage" .. i]) then
-				BadgeService:AwardBadgeAsync(player.User, ClientDataStorage_Module.BadgeID["Stage" .. i])
-			end
-		end
-		for i=1, BestReborn do
-			if ClientDataStorage_Module.Reborns[i] and ClientDataStorage_Module.Reborns[i].BadgeId and not BadgeService:UserHasBadgeAsync(player.User, ClientDataStorage_Module.Reborns[i].BadgeId) then
-				BadgeService:AwardBadgeAsync(player.User, ClientDataStorage_Module.Reborns[i].BadgeId)
-			end
-		end
-		Players.DiedConnections[player.UserId] = player.Character:WaitForChild("Humanoid").Died:Connect(function()
-			PlayDieEffect(player)
-			task.wait(5)
-			player:LoadCharacterAsync()
-		end)
-		player.Character:WaitForChild("Humanoid")
-		player.Character:WaitForChild("HumanoidRootPart")
-		ReplicatedStorage:WaitForChild("RemoteEvent"):FireClient(player, "UpdateLocalData", UserData)
-		CreateGoldConn(player)
+	end)
+
+	self.Connections[player.UserId] = player.CharacterAdded:Connect(OnCharacterAdded)
+
+	player:SetAttribute("Damage", GetMaxDamage(UserData))
+	player.CameraMaxZoomDistance = 3000
+
+	player:LoadCharacterAsync()
+	if not player.Character then
+		player.CharacterAdded:Wait()
 	end
+
+	hp_manage:OnSpawn()
+	hp_manage:InitAutoHealth()
+
+	task.spawn(function()
+		local BadgeIds = {}
+		table.insert(BadgeIds, ClientDataStorage_Module.BadgeID.StickMan)
+		for i = 1, UserData.Equipments.BestStage do
+			table.insert(BadgeIds, ClientDataStorage_Module.BadgeID["Stage" .. i])
+		end
+		for i = 1, UserData.Stats.Reborns do
+			local RebornData = ClientDataStorage_Module.Reborns[i]
+			if RebornData and RebornData.BadgeId then
+				table.insert(BadgeIds, RebornData.BadgeId)
+			end
+		end
+		for _, BadgeId in BadgeIds do
+			if not BadgeId then
+				continue
+			end
+			local ok, owned = pcall(function()
+				return BadgeService:UserHasBadgeAsync(player.UserId, BadgeId)
+			end)
+			if ok and not owned then
+				pcall(function()
+					BadgeService:AwardBadgeAsync(player.UserId, BadgeId)
+				end)
+			end
+		end
+	end)
+
+	player.Character:WaitForChild("Humanoid", 10)
+	player.Character:WaitForChild("HumanoidRootPart", 10)
+
+	ReplicatedStorage:WaitForChild("RemoteEvent"):FireClient(player, "UpdateLocalData", UserData)
+	CreateGoldConn(player)
 end
 
 function Players:OnPlayerRemoved(player)

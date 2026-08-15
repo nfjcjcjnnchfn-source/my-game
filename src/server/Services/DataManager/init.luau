@@ -104,18 +104,32 @@ local function saveProfile(player, forceDataStore)
 	return saveSuccess
 end
 
+
+
+
 local function scheduleSave(player)
 	if SaveTimers[player] then
 		task.cancel(SaveTimers[player])
 		SaveTimers[player] = nil
 	end
 
-
 	SaveTimers[player] = task.delay(5, function()
 		SaveTimers[player] = nil
+
 		local profile = Profiles[player]
-		if profile and profile.Data then
-			DataCache[player.UserId] = deepCopy(profile.Data)
+		if not profile or not profile.Data then return end
+
+		DataCache[player.UserId] = deepCopy(profile.Data)
+
+		if not profile.IsFake and type(profile.IsActive) == "function" then
+			local ok = pcall(function()
+				if profile:IsActive() then
+					profile:Save()
+				end
+			end)
+			if not ok and DEBUG then
+				warn(`[DataManager] Scheduled save failed for {player.Name}`)
+			end
 		end
 	end)
 end
@@ -186,7 +200,10 @@ function DataManager:LoadPlayer(player: Player)
 		return fakeProfile.Data
 	end
 
-	if DataCache[player.UserId] then
+
+
+
+	if isStudio and DataCache[player.UserId] then
 		if DEBUG then
 			print(`[DataManager] Loading from cache for: {player.Name}`)
 		end
@@ -223,7 +240,8 @@ function DataManager:LoadPlayer(player: Player)
 			task.wait(0.1)
 		end
 
-		if DataCache[player.UserId] then
+
+		if isStudio and DataCache[player.UserId] then
 			local cachedData = deepCopy(DataCache[player.UserId])
 			local fakeProfile = {
 				Data = cachedData,
@@ -308,7 +326,6 @@ function DataManager:LoadPlayer(player: Player)
 			ProfileReleaseCallbacks[player] = onRelease
 			profile:ListenToRelease(onRelease)
 
-
 			if not player:IsDescendantOf(Players) then
 				profile:Release()
 				return nil
@@ -329,7 +346,6 @@ function DataManager:LoadPlayer(player: Player)
 		return nil
 	end
 end
-
 
 function DataManager:UnloadPlayer(player)
 	if not player then
@@ -474,24 +490,42 @@ function DataManager:ForceSaveAll()
 	return successCount
 end
 
+
+
 function DataManager:Shutdown()
 	if DEBUG then
 		print("[DataManager] Shutting down...")
 	end
 
+	for _, timer in pairs(SaveTimers) do
+		task.cancel(timer)
+	end
+	SaveTimers = {}
+
+	local pending = 0
+
 	for player, profile in pairs(Profiles) do
 		if profile and not profile.IsFake then
-			pcall(function()
-				profile:Release()
+			pending += 1
+			task.spawn(function()
+				pcall(function()
+					profile:Release()
+				end)
+				pending -= 1
 			end)
 		end
 	end
 
-	for player, timer in pairs(SaveTimers) do
-		task.cancel(timer)
+	local deadline = os.clock() + 25
+	while pending > 0 and os.clock() < deadline do
+		task.wait(0.1)
 	end
 
-	for player, connection in pairs(PlayerConnections) do
+	if pending > 0 then
+		warn(`[DataManager] Shutdown timeout, {pending} profiles may be unsaved`)
+	end
+
+	for _, connection in pairs(PlayerConnections) do
 		connection:Disconnect()
 	end
 
@@ -650,8 +684,8 @@ function DataManager:RemoveFromLeaderboards(userId)
 			local storeName = lb.Name
 			local useStringStorage = lb:GetAttribute("UseStringStorage") or false
 
-			local store = useStringStorage and 
-				DataStoreService:GetDataStore(storeName) or 
+			local store = useStringStorage and
+				DataStoreService:GetDataStore(storeName) or
 				DataStoreService:GetOrderedDataStore(storeName)
 
 			local success, err = pcall(function()
@@ -726,8 +760,8 @@ function DataManager:ReturnToLeaderboards(userId)
 				end
 			end
 
-			local store = useStringStorage and 
-				DataStoreService:GetDataStore(storeName) or 
+			local store = useStringStorage and
+				DataStoreService:GetDataStore(storeName) or
 				DataStoreService:GetOrderedDataStore(storeName)
 
 			local success, err = pcall(function()
