@@ -55,6 +55,7 @@ local TransformToRigModule = require(TransformUtils:WaitForChild("TransformToRig
 local BoostSystem = require(ServerScriptService:WaitForChild("Game"):WaitForChild("BoostSystem"))
 local RebornShopData = require(Public:WaitForChild("RebornShop"))
 local ReedemCode = require(Misc:WaitForChild("ReedemCode"))
+local GrantGamepass = require(Utils:WaitForChild("Marketplace"):WaitForChild("GrantGamepass"))
 
 local WarinngNow = {};
 local NetworkSpammers = {};
@@ -114,9 +115,6 @@ local function SellMuscle(plr : Player)
 		RemoteEvent:FireClient(plr, "UpdateBar", "Coins", dt.Stats.Coins)
 		RemoteEvent:FireClient(plr, "UpdateBar", "Muscle", 0)
 		ResizePlr(plr, 0)
-
-
-
 
 		local StageData = ClientDataStorage_Module.Stage_Item[dt.Equipments.CurrentStage + 1]
 		if StageData then
@@ -222,7 +220,6 @@ local function AutoClickerInjected(plr : Player)
 			dt.BanData.BanReason = "Auto Clicker Script."
 		end
 	end)
-
 
 	local dt = DataManager:GetPlayerData(plr)
 	local CurrentWarns = dt and dt.Warns or 0
@@ -406,20 +403,37 @@ function Network:Init()
 	end
 
 	F2PEvents:WaitForChild("Purchase").OnServerInvoke = function(plr, gp)
-		local gp_data = ClientDataStorage_Module.GamePass[gp]
-		if gp_data and gp_data.GoldPrice then
-			local result = false
-			DataManager:UpdatePlayerData(plr, function(dt)
-				if dt.Stats.Gold >= gp_data.GoldPrice and not dt.Gamepasses[gp] then
-					dt.Gamepasses[gp] = true
-					dt.Stats.Gold -= gp_data.GoldPrice
-					F2PEvents:WaitForChild("Update"):FireClient(plr, dt.Stats.Gold)
-					result = true
-				end
-			end)
-			return result
+		if type(gp) ~= "string" then
+			return false
 		end
-		return false
+
+		local gp_data = ClientDataStorage_Module.GamePass[gp]
+		if not gp_data or not gp_data.GoldPrice then
+			return false
+		end
+
+		local result = false
+		DataManager:UpdatePlayerData(plr, function(dt)
+			if dt.Gamepasses[gp] then
+				return
+			end
+			if dt.Stats.Gold < gp_data.GoldPrice then
+				return
+			end
+			dt.Stats.Gold -= gp_data.GoldPrice
+			GrantGamepass.Seed(dt, gp)
+			result = true
+		end)
+
+		if result then
+			local fresh = DataManager:GetPlayerData(plr)
+			if fresh then
+				F2PEvents:WaitForChild("Update"):FireClient(plr, fresh.Stats.Gold)
+				GrantGamepass.Notify(plr, fresh, gp)
+			end
+		end
+
+		return result
 	end
 
 	RebornEvents:FindFirstChild("_").OnServerInvoke = function(Plr)

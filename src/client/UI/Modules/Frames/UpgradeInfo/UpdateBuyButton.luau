@@ -58,7 +58,7 @@ return function(itm_type, UpgradeInfo, Id)
 		if Id == #ClientDataStorage.Bag_Item then
 			local IsOwned = LocalData.Data.Gamepasses["InfiniteSize"]
 			if IsOwned then
-				if LocalData.Data.Equipments.CurrentDna == Id then
+				if LocalData.Data.Equipments.CurrentDna == "Apophis" then
 					UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equipped"
 					UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equipped
 				else

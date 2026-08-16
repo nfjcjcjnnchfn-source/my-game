@@ -2,59 +2,74 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClientModuleStorage = ReplicatedStorage:WaitForChild("ClientModuleStorage")
-local ClientDataStorageMdl = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
+local ClientDataStorage = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
 local RemoteEvent = ReplicatedStorage:WaitForChild("RemoteEvent")
 
 local Services = ServerScriptService:WaitForChild("Services")
 local DataManager = require(Services:WaitForChild("DataManager"))
 
-return function (plr : Player, ToolId : number)
-	local PurchaseResult = false
-	DataManager:UpdatePlayerData(plr, function ( dt )
-		local itm_next_vip = ToolId == 12
-		local itm_before_vip = 10
-		local vip_itm = 11
-		if ToolId == vip_itm then
-			if dt.Gamepasses["VIP"] then
-				if not table.find(dt.Equipments.ItemsOwned, 11) then
-					table.insert(dt.Equipments.ItemsOwned, 11)
-				end
-				if dt.Equipments.BestItem < 11 then
-					dt.Equipments.BestItem = 11
-				end
-				PurchaseResult = true
-				return
-			else
+local VIP_ITEM = 11
+local AFTER_VIP_ITEM = 12
+local BEFORE_VIP_ITEM = 10
+
+return function(plr: Player, ToolId: number)
+	if type(ToolId) ~= "number" or ToolId % 1 ~= 0 or ToolId < 1 then
+		return false
+	end
+
+	local purchased = false
+
+	DataManager:UpdatePlayerData(plr, function(dt)
+		local equipments = dt.Equipments
+		local hasVip = dt.Gamepasses["VIP"] == true
+
+		if ToolId == VIP_ITEM then
+			if not hasVip then
 				return
 			end
-		end
-		local can_skip = (dt.Equipments.BestItem == itm_before_vip or dt.Equipments.BestItem == vip_itm) and itm_next_vip
-		if dt.Equipments.BestItem + 1 < ToolId and not can_skip then
+			if not table.find(equipments.ItemsOwned, VIP_ITEM) then
+				table.insert(equipments.ItemsOwned, VIP_ITEM)
+			end
+			if equipments.BestItem < VIP_ITEM then
+				equipments.BestItem = VIP_ITEM
+			end
+			purchased = true
 			return
 		end
-		local replacing = ToolId == 2 and dt.Equipments.BestItem == 1
-		if table.find(dt.Equipments.ItemsOwned, ToolId) and not replacing then
+
+		local itmData = ClientDataStorage.Income_Item[ToolId]
+		if not itmData then
 			return
 		end
-		local ItmData = ClientDataStorageMdl.Income_Item[ToolId]
-		if not ItmData then
+
+		local canSkipToChair = (equipments.BestItem == BEFORE_VIP_ITEM or equipments.BestItem == VIP_ITEM)
+			and ToolId == AFTER_VIP_ITEM
+		local vipUnlocked = hasVip and ToolId <= AFTER_VIP_ITEM
+		local withinFrontier = equipments.BestItem + 1 >= ToolId
+		if not (withinFrontier or canSkipToChair or vipUnlocked) then
 			return
 		end
-		local ToolPrice = ItmData.Price
-		if not ToolPrice then
+
+		local replacing = ToolId == 2 and equipments.BestItem == 1
+		if table.find(equipments.ItemsOwned, ToolId) and not replacing then
 			return
 		end
-		if dt.Stats.Coins < ToolPrice then
+
+		local price = itmData.Price
+		if type(price) ~= "number" or dt.Stats.Coins < price then
 			return
 		end
-		dt.Stats.Coins -= ToolPrice
-		if ToolId > dt.Equipments.BestItem then
-			dt.Equipments.BestItem = ToolId
+
+		dt.Stats.Coins -= price
+		if ToolId > equipments.BestItem then
+			equipments.BestItem = ToolId
 		end
-		table.insert(dt.Equipments.ItemsOwned, ToolId)
-		PurchaseResult = true		
+		if not table.find(equipments.ItemsOwned, ToolId) then
+			table.insert(equipments.ItemsOwned, ToolId)
+		end
+		purchased = true
 		RemoteEvent:FireClient(plr, "UpdateBar", "Coins", dt.Stats.Coins)
-		return
 	end)
-	return PurchaseResult
+
+	return purchased
 end

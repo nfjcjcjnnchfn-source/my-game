@@ -6,61 +6,76 @@ local Services = ServerScriptService:WaitForChild("Services")
 local ClientModuleStorage = ReplicatedStorage:WaitForChild("ClientModuleStorage")
 
 local DataManager = require(Services:WaitForChild("DataManager"))
-local ClientDataStorage_Mdl = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
+local ClientDataStorage = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
 local RemoteEvent = ReplicatedStorage:WaitForChild("RemoteEvent")
-local RemoveWeightMdl = require("../Tools/RemoveWeight")
-local GiveAndLoadToolMdl = require("../GiveAndLoadTool")
+
+local RemoveWeight = require("../Tools/RemoveWeight")
+local GiveAndLoadTool = require("../GiveAndLoadTool")
 local ResizePlr = require("../ResizePlr")
 local PlayPurchaseEffect = require("./PlayPurchaseEffect")
 
-return function(plr : Player, stage_id : number)
-	local EquipResult = false
-	DataManager:UpdatePlayerData(plr, function ( dt )
-		local CurrentBestStage = dt.Equipments.BestStage
-		local current_reborn_data = ClientDataStorage_Mdl.Reborns[dt.Stats.Reborns]
-		if CurrentBestStage + 1 < stage_id and current_reborn_data.Stage + 1 < stage_id then
-			EquipResult = false
+return function(plr: Player, stageId: number)
+	if type(stageId) ~= "number" or stageId % 1 ~= 0 or stageId < 0 then
+		return false
+	end
+
+	local purchased = false
+
+	DataManager:UpdatePlayerData(plr, function(dt)
+		local equipments = dt.Equipments
+		local rebornData = ClientDataStorage.Reborns[dt.Stats.Reborns]
+		local rebornStage = rebornData and rebornData.Stage or 0
+
+		if equipments.BestStage + 1 < stageId and rebornStage + 1 < stageId then
 			return
 		end
-		local NewStageData = ClientDataStorage_Mdl.Stage_Item[stage_id+1]
-		if not NewStageData then
-			EquipResult = false
+
+		local nextStageData = ClientDataStorage.Stage_Item[stageId + 1]
+		if not nextStageData then
 			return
 		end
-		local NewStagePrice = NewStageData.Price
-		if dt.Stats.Coins < NewStagePrice then
-			EquipResult = false
+
+		local price = nextStageData.Price
+		if type(price) ~= "number" or dt.Stats.Coins < price then
 			return
 		end
+
 		dt.Stats.Coins = 0
 		dt.Stats.CurrentMuscle = 0
 		dt.leaderstats.Muscle = 0
-		dt.Equipments.BestStage = stage_id
-		dt.Equipments.CurrentItem = 1
-		dt.Equipments.ItemsOwned = {1}
+
+		if stageId > equipments.BestStage then
+			equipments.BestStage = stageId
+		end
+
+		equipments.CurrentItem = 1
+		equipments.ItemsOwned = { 1 }
+
 		RemoteEvent:FireClient(plr, "UpdateLocalData", dt)
 		RemoteEvent:FireClient(plr, "UpdateBar", "Coins", dt.Stats.Coins)
 		RemoteEvent:FireClient(plr, "UpdateBar", "Muscle", dt.Stats.CurrentMuscle)
-		RemoveWeightMdl(plr)
-		GiveAndLoadToolMdl(plr, 1)
-		PlayPurchaseEffect(plr, stage_id)
+
+		RemoveWeight(plr)
+		GiveAndLoadTool(plr, 1)
+		PlayPurchaseEffect(plr, stageId)
 		ResizePlr(plr, 0)
-		EquipResult = true
+
+		purchased = true
 	end)
 
-	if EquipResult then
-		local BadgeId = ClientDataStorage_Mdl.BadgeID["Stage" .. stage_id]
-		if BadgeId then
+	if purchased then
+		local badgeId = ClientDataStorage.BadgeID["Stage" .. stageId]
+		if badgeId then
 			local ok, hasBadge = pcall(function()
-				return BadgeService:UserHasBadgeAsync(plr.UserId, BadgeId)
+				return BadgeService:UserHasBadgeAsync(plr.UserId, badgeId)
 			end)
 			if ok and not hasBadge then
 				pcall(function()
-					BadgeService:AwardBadgeAsync(plr.UserId, BadgeId)
+					BadgeService:AwardBadgeAsync(plr.UserId, badgeId)
 				end)
 			end
 		end
 	end
 
-	return EquipResult
+	return purchased
 end

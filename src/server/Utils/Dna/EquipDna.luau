@@ -5,54 +5,44 @@ local ClientModuleStorage = ReplicatedStorage:WaitForChild("ClientModuleStorage"
 local Services = ServerScriptService:WaitForChild("Services")
 local MainRemote = ReplicatedStorage:WaitForChild("RemoteEvent")
 
-local ClientDataStorage =require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
+local ClientDataStorage = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
 local DataManager = require(Services:WaitForChild("DataManager"))
 
 return function (plr : Player, ToolId : number)
 	local EquipResult = false
 	DataManager:UpdatePlayerData(plr, function ( dt )
-		if ToolId == #ClientDataStorage.Bag_Item then
-			if not dt.Gamepasses["InfiniteSize"] then
-				return
-			else
-				dt.Equipments.CurrentDna = "Apophis"
-				EquipResult = true
-				MainRemote:FireClient(plr, "UpdateLocalData", dt)
-				MainRemote:FireClient(plr, "UpdateBar", "Muscle", dt.Stats.CurrentMuscle)
-				return
-			end
-		end
-		if ToolId == 8 then
-			if not dt.Gamepasses["VIP"] then
-				return
-			else
-				if dt.Equipments.BestItem < 8 then
-					dt.Equipments.BestItem = 8
-				end
-				dt.Equipments.CurrentDna = ToolId
-				EquipResult = true
-				MainRemote:FireClient(plr, "UpdateLocalData", dt)
-				MainRemote:FireClient(plr, "UpdateBar", "Muscle", dt.Stats.CurrentMuscle)
-				return
-			end
-		end
-		if dt.Equipments.BestDna < ToolId then
-			EquipResult = false
-			return
-		end
-		if not table.find(dt.Equipments.OwnedDnas, ToolId) then
-			EquipResult = false
-			return
-		end
-		if dt.Equipments.CurrentDna == ToolId then
+		local Bag = ClientDataStorage.Bag_Item
+		local data = Bag[ToolId]
+		if not data then return end
+		local eq = dt.Equipments
+		if type(eq.OwnedDnas) ~= "table" then eq.OwnedDnas = {1} end
+
+		if data.GamePassItem then
+			local key = data.GamePassKey
+			if not (key and dt.Gamepasses[key]) then return end
+			local store_id = ToolId == #Bag and "Apophis" or ToolId
+			if not table.find(eq.OwnedDnas, store_id) then table.insert(eq.OwnedDnas, store_id) end
+			eq.CurrentDna = store_id
 			EquipResult = true
+			MainRemote:FireClient(plr, "UpdateLocalData", dt)
+			MainRemote:FireClient(plr, "UpdateBar", "Muscle", dt.Stats.CurrentMuscle)
 			return
 		end
-		dt.Equipments.CurrentDna = ToolId
+		if data.VipItem then
+			if not dt.Gamepasses["VIP"] then return end
+			if not table.find(eq.OwnedDnas, ToolId) then table.insert(eq.OwnedDnas, ToolId) end
+			eq.CurrentDna = ToolId
+			EquipResult = true
+			MainRemote:FireClient(plr, "UpdateLocalData", dt)
+			MainRemote:FireClient(plr, "UpdateBar", "Muscle", dt.Stats.CurrentMuscle)
+			return
+		end
+
+		if not table.find(eq.OwnedDnas, ToolId) then return end
+		eq.CurrentDna = ToolId
 		EquipResult = true
 		MainRemote:FireClient(plr, "UpdateLocalData", dt)
 		MainRemote:FireClient(plr, "UpdateBar", "Muscle", dt.Stats.CurrentMuscle)
-		return
 	end)
 	return EquipResult
 end

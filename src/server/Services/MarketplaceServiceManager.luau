@@ -10,25 +10,16 @@ local Events = ReplicatedStorage:WaitForChild("Events")
 local MarketplaceEvents = Events:WaitForChild("Marketplace")
 local ClientModuleStorage = ReplicatedStorage:WaitForChild("ClientModuleStorage")
 local Services = ServerScriptService:WaitForChild("Services")
+local Utils = ServerScriptService:WaitForChild("Utils")
 local MainRemote = ReplicatedStorage:WaitForChild("RemoteEvent")
 
 local ClientDataStorage_Module = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
 local DataManager = require(Services:WaitForChild("DataManager"))
 local TransformList = require(Public:WaitForChild("Transformations"))
 local BoostsInfo = require(Public:WaitForChild("BoostsInfo"))
-
-
-
-
-
-
-
-
+local GrantGamepass = require(Utils:WaitForChild("Marketplace"):WaitForChild("GrantGamepass"))
 
 local STUDIO_TEST_PURCHASES = false
-
-local DEBUG = false
-
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -36,13 +27,6 @@ local MarketplaceServiceManager = {}
 MarketplaceServiceManager.__service = MarketplaceService
 
 local ProcessedPurchases = {}
-
-local function Log(...)
-	if DEBUG then
-		print("[Marketplace]", ...)
-	end
-end
-
 
 local function GamepassNameById(gamePassId: number): string?
 	for gpstr, data in ClientDataStorage_Module.GamePass do
@@ -97,13 +81,10 @@ function MarketplaceServiceManager:PurchaseProduct(player: Player, product_type:
 		return false
 	end
 
-
 	if IS_STUDIO and STUDIO_TEST_PURCHASES then
 		if product_type == 1 then
-			Log("Studio test purchase, gamepass", product_id)
 			return self:GiveGamepassReward(player, product_id)
 		elseif product_type == 2 then
-			Log("Studio test purchase, developer product", product_id)
 			return self:GiveProductReward(player, product_id)
 		end
 		return false
@@ -133,7 +114,6 @@ function MarketplaceServiceManager:AcceptClientRequests()
 
 		local product_info = MarketplaceServiceManager:ReciveProductInfoById(product_id)
 		if not product_info or not product_info.type then
-			warn("[Marketplace] Unknown product requested: " .. tostring(product_id))
 			return
 		end
 
@@ -151,30 +131,23 @@ end
 function MarketplaceServiceManager:GiveGamepassReward(player: Player, gamePassId: number): boolean
 	local GamepassStr = GamepassNameById(gamePassId)
 	if not GamepassStr then
-		warn("[Marketplace] Gamepass id " .. tostring(gamePassId) .. " is not listed in ClientDataStorage_Module")
 		return false
 	end
 
 	local granted = false
-
 	local ok = DataManager:UpdatePlayerData(player, function(dt)
-		if dt.Gamepasses[GamepassStr] then
-			return
-		end
-		dt.Gamepasses[GamepassStr] = true
-		granted = true
+		granted = GrantGamepass.Seed(dt, GamepassStr)
 	end)
 
 	if not ok then
-		warn("[Marketplace] Failed to write gamepass " .. GamepassStr .. " for " .. player.Name)
 		return false
 	end
 
 	if granted then
-		Log("granted gamepass", GamepassStr, "to", player.Name)
-		MarketplaceEvents:WaitForChild("ClientMessage"):FireClient(player, "SuccessPurchase")
-	else
-		Log(player.Name, "already owns", GamepassStr)
+		local fresh = DataManager:GetPlayerData(player)
+		if fresh then
+			GrantGamepass.Notify(player, fresh, GamepassStr)
+		end
 	end
 
 	return true
@@ -190,13 +163,11 @@ function MarketplaceServiceManager:GiveProductReward(player: Player, productId: 
 				dt.Stats.BoostInventory[StrId] = (dt.Stats.BoostInventory[StrId] or 0) + 1
 			end)
 			if ok then
-				Log("granted boost", StrId, "to", player.Name)
 				MarketplaceEvents:WaitForChild("ClientMessage"):FireClient(player, "SuccessPurchase")
 			end
 			return ok
 		end
 	end
-
 
 	for StrId, TransData in TransformList do
 		if TransData.ProductID == productId then
@@ -213,14 +184,12 @@ function MarketplaceServiceManager:GiveProductReward(player: Player, productId: 
 				end
 			end)
 			if ok then
-				Log("granted transformation", StrId, "to", player.Name)
 				Events:WaitForChild("Transform"):WaitForChild("Update"):FireClient(player)
 				MarketplaceEvents:WaitForChild("ClientMessage"):FireClient(player, "SuccessPurchase")
 			end
 			return ok
 		end
 	end
-
 
 	for Id, CoinPackData in ClientDataStorage_Module.DevProductId do
 		if CoinPackData == productId then
@@ -242,8 +211,6 @@ function MarketplaceServiceManager:GiveProductReward(player: Player, productId: 
 				time_mult *= ItemData.MuscleGain
 				time_mult *= StageData.Multiplier
 
-
-
 				local RebornData = ClientDataStorage_Module.Reborns[dt.Stats.Reborns]
 				if RebornData and RebornData.CoinBoost then
 					time_mult *= RebornData.CoinBoost
@@ -259,29 +226,20 @@ function MarketplaceServiceManager:GiveProductReward(player: Player, productId: 
 			end)
 
 			if ok and granted then
-				Log("granted coin pack", Id, "to", player.Name)
 				MarketplaceEvents:WaitForChild("ClientMessage"):FireClient(player, "SuccessPurchase")
 			end
 			return ok and granted
 		end
 	end
 
-	warn("[Marketplace] Developer product " .. tostring(productId) .. " is not mapped to any reward")
 	return false
 end
 
 function MarketplaceServiceManager:ManagePurchases()
 	self.__service.PromptGamePassPurchaseFinished:Connect(function(player: Player, gamePassId: number, wasPurchased: boolean)
 		if not wasPurchased then
-			Log(player.Name, "cancelled gamepass purchase", gamePassId)
 			return
 		end
-
-
-
-
-
-
 		self:GiveGamepassReward(player, gamePassId)
 	end)
 end
@@ -298,15 +256,11 @@ function MarketplaceServiceManager:Init()
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
 
-
-
-
 		local success, granted = pcall(function()
 			return MarketplaceServiceManager:GiveProductReward(player, receiptInfo.ProductId)
 		end)
 
 		if not success or not granted then
-			warn("[Marketplace] Failed to grant product " .. tostring(receiptInfo.ProductId) .. ", will retry")
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 

@@ -44,22 +44,40 @@ return function(Plr: Player)
 		dt.leaderstats.Stage = 0
 		dt.leaderstats.Muscle = 0
 
+		local eq = dt.Equipments
+		if type(eq.ItemsOwned) ~= "table" then eq.ItemsOwned = {1} end
+		if type(eq.OwnedDnas) ~= "table" then eq.OwnedDnas = {1} end
+		if not table.find(eq.ItemsOwned, 1) then table.insert(eq.ItemsOwned, 1) end
+		if not table.find(eq.OwnedDnas, 1) then table.insert(eq.OwnedDnas, 1) end
 
+		if dt.Gamepasses["VIP"] then
+			for id, itm in ClientDataStorage.Income_Item do
+				if itm.VipItem and not table.find(eq.ItemsOwned, id) then table.insert(eq.ItemsOwned, id) end
+			end
+			for id, dna in ClientDataStorage.Bag_Item do
+				if dna.VipItem and not table.find(eq.OwnedDnas, id) then table.insert(eq.OwnedDnas, id) end
+			end
+		end
 		if dt.Gamepasses["InfiniteSize"] then
-			dt.Equipments.CurrentItem = 11
-			dt.Equipments.ItemsOwned = {1, 11}
-			dt.Equipments.CurrentDna = "Apophis"
-			dt.Equipments.OwnedDnas = {1, 8, "Apophis"}
-		elseif dt.Gamepasses["VIP"] then
-			dt.Equipments.CurrentItem = 11
-			dt.Equipments.ItemsOwned = {1, 11}
-			dt.Equipments.CurrentDna = 8
-			dt.Equipments.OwnedDnas = {1, 8}
-		else
-			dt.Equipments.CurrentItem = 1
-			dt.Equipments.ItemsOwned = {1}
-			dt.Equipments.CurrentDna = 1
-			dt.Equipments.OwnedDnas = {1}
+			for id, dna in ClientDataStorage.Bag_Item do
+				if dna.GamePassItem and dna.GamePassKey == "InfiniteSize" then
+					local store_id = id == #ClientDataStorage.Bag_Item and "Apophis" or id
+					if not table.find(eq.OwnedDnas, store_id) then table.insert(eq.OwnedDnas, store_id) end
+				end
+			end
+		end
+
+		if not eq.CurrentItem or not table.find(eq.ItemsOwned, eq.CurrentItem) then
+			eq.CurrentItem = 1
+		end
+		local dna_ok = false
+		if eq.CurrentDna == "Apophis" then
+			dna_ok = dt.Gamepasses["InfiniteSize"] == true
+		elseif eq.CurrentDna ~= nil then
+			dna_ok = table.find(eq.OwnedDnas, eq.CurrentDna) ~= nil
+		end
+		if not dna_ok then
+			eq.CurrentDna = 1
 		end
 
 		dt.Equipments.CurrentStage = 0

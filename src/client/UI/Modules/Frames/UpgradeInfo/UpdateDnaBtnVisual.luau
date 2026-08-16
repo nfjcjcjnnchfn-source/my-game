@@ -28,8 +28,8 @@ return function(DnaData, Page02, Id)
 			DnaBtn.tlName.Visible = true
 			DnaBtn.Interactable = true
 			if LocalData.Data.Gamepasses["InfiniteSize"] then
-				DnaBtn.tlPrice.Text = LocalData.Data.Equipments.CurrentDna == Id and "Equipped" or "Owned"
-				DnaBtn.tlPrice.TextColor3 = LocalData.Data.Equipments.CurrentDna == Id and ClientDataStorage.GuiBtnColor.Equipped or ClientDataStorage.GuiBtnColor.Owned
+				DnaBtn.tlPrice.Text = LocalData.Data.Equipments.CurrentDna == "Apophis" and "Equipped" or "Owned"
+				DnaBtn.tlPrice.TextColor3 = LocalData.Data.Equipments.CurrentDna == "Apophis" and ClientDataStorage.GuiBtnColor.Equipped or ClientDataStorage.GuiBtnColor.Owned
 				DnaBtn.tlPrice.TextXAlignment = Enum.TextXAlignment.Center
 				DnaBtn.tlPrice.Size = UDim2.new(1, 0,0.2, 0)
 				DnaBtn.tlPrice.Position = UDim2.new(0, 0,0.86, 0)

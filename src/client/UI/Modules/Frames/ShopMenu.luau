@@ -94,6 +94,36 @@ function ShopMenuHanlder:Init()
 		ShopTitle.Text = ShopMenuHanlder.CurrentShopState == "Robux" and "Robux Shop" or "F2P Shop"
 	end
 
+	local function UpdateGoldVisual(gold: number)
+		local formated_gold = ClientDataStorage_Module.AddComas(gold)
+		if GoldCorner and GoldCorner:FindFirstChild("Corner") and GoldCorner:FindFirstChild("Corner"):FindFirstChild("TextLabel") then
+			GoldCorner:FindFirstChild("Corner"):FindFirstChild("TextLabel").Text = string.format("%s (1/Min)", tostring(formated_gold))
+		end
+	end
+
+	local function UpdateSwitchButtonVisual()
+		SwitchCorner:WaitForChild("Btn"):WaitForChild("TextLabel").Text = ShopMenuHanlder.CurrentShopState == "Robux" and "Switch To Gold" or "Switch To Robux"
+	end
+
+	local function SwitchGoldKrutoiSly()
+		CoinsPage.Visible = false
+		ShopGui.Coin.Visible = false
+		ShopPage.Visible = true
+	end
+
+	local function SwitchGoldObratnoSly()
+		ShopGui.Coin.Visible = true
+	end
+
+	local function CloseAllPages()
+		for _, page in ShopPageList:GetChildren() do
+			if not page:IsA("ScrollingFrame") then
+				continue
+			end
+			page.Visible = false
+		end
+	end
+
 	local function UpdateAllPasses()
 		for _, conn in ShopMenuHanlder.GpConns do
 			conn:Disconnect()
@@ -118,28 +148,46 @@ function ShopMenuHanlder:Init()
 					gp.gPrice.Text = IsGamepass.GoldPrice and ClientDataStorage_Module.AddComas(IsGamepass.GoldPrice) .. " G" or ""
 				end
 
-				-- Only connect click handler if NOT owned
 				if not Owns then
 					local NewConn = gp.Activated:Connect(function()
 						ClickSound:Play()
+
 						if ShopMenuHanlder.CurrentShopState == "Robux" then
 							MarketplaceEvents:WaitForChild("NativePurchase"):FireServer(gp.Name)
-						else
-							local result = F2PEvents:WaitForChild("Purchase"):InvokeServer(gp.Name)
-							if result then
-								GpPurchaseSound:Play()
+							return
+						end
+
+						local price = IsGamepass.GoldPrice
+						if not price then
+							return
+						end
+
+						if (LocalData.Data.Stats.Gold or 0) < price then
+							LocalSoundStorage:WaitForChild("Error_Sound"):Play()
+							return
+						end
+
+						LocalData.Data.Gamepasses[gp.Name] = true
+						LocalData.Data.Stats.Gold -= price
+						UpdateGoldVisual(LocalData.Data.Stats.Gold)
+						UpdateAllPasses()
+
+						task.spawn(function()
+							local ok = F2PEvents:WaitForChild("Purchase"):InvokeServer(gp.Name)
+							if not ok then
+								LocalData.Data.Gamepasses[gp.Name] = false
+								LocalData.Data.Stats.Gold += price
+								UpdateGoldVisual(LocalData.Data.Stats.Gold)
 								UpdateAllPasses()
-							else
 								LocalSoundStorage:WaitForChild("Error_Sound"):Play()
 							end
-						end
+						end)
 					end)
 					table.insert(ShopMenuHanlder.GpConns, NewConn)
 				end
 			else
 				local IsTransform = Transformations[gp.Name]
 				if IsTransform then
-					-- Check if transformation is already owned (supports table list or Gamepass boolean)
 					local OwnsTransform = false
 					if LocalData.Data.Equipments and LocalData.Data.Equipments.OwnedTransformations then
 						OwnsTransform = table.find(LocalData.Data.Equipments.OwnedTransformations, gp.Name) ~= nil
@@ -152,7 +200,6 @@ function ShopMenuHanlder:Init()
 						gp.Owned.Visible = OwnsTransform
 					end
 
-					-- Only connect purchase prompt if NOT owned
 					if not OwnsTransform then
 						local NewConn = gp.Activated:Connect(function()
 							ClickSound:Play()
@@ -206,36 +253,11 @@ function ShopMenuHanlder:Init()
 		end
 	end
 
-	local function UpdateGoldVisual(gold: number)
-		local formated_gold = ClientDataStorage_Module.AddComas(gold)
-		if GoldCorner and GoldCorner:FindFirstChild("Corner") and GoldCorner:FindFirstChild("Corner"):FindFirstChild("TextLabel") then
-			GoldCorner:FindFirstChild("Corner"):FindFirstChild("TextLabel").Text = string.format("%s (1/Min)", tostring(formated_gold))
-		end
-	end
-	local function UpdateSwitchButtonVisual()
-		SwitchCorner:WaitForChild("Btn"):WaitForChild("TextLabel").Text = ShopMenuHanlder.CurrentShopState == "Robux" and "Switch To Gold" or "Switch To Robux"
-	end
-	local function SwitchGoldKrutoiSly()
-		CoinsPage.Visible = false
-		ShopGui.Coin.Visible = false
-		ShopPage.Visible = true
-	end
-	local function SwitchGoldObratnoSly()
-		ShopGui.Coin.Visible = true
-	end
-
-	local function CloseAllPages()
-		for _, page in ShopPageList:GetChildren() do
-			if not page:IsA("ScrollingFrame") then
-				continue
-			end
-			page.Visible = false
-		end
-	end
 	UpdateGoldVisual(LocalData.Data.Stats.Gold)
 	UpdateAllPasses()
 	ShopMenuHanlder.UpdateAllCoins()
 	UpdateShopTitle()
+
 	local Closeconn
 	local switchcoinsconn
 	local switchgpconn
@@ -243,9 +265,14 @@ function ShopMenuHanlder:Init()
 	local swtichconn
 	local f2pconn
 	local SwitchToBoostsConn
+
 	f2pconn = F2PEvents:WaitForChild("Update").OnClientEvent:Connect(function(gold: number)
+		if LocalData.Data and LocalData.Data.Stats then
+			LocalData.Data.Stats.Gold = gold
+		end
 		UpdateGoldVisual(gold)
 	end)
+
 	swtichconn = SwitchCorner:WaitForChild("Btn").Activated:Connect(function()
 		ClickSound:Play()
 		ShopMenuHanlder.CurrentShopState = ShopMenuHanlder.CurrentShopState == "Robux" and "F2P" or "Robux"
@@ -259,10 +286,12 @@ function ShopMenuHanlder:Init()
 			SwitchGoldKrutoiSly()
 		end
 	end)
+
 	Closeconn = Close.Activated:Connect(function()
 		ClickSound:Play()
 		ShopGui.Visible = false
 	end)
+
 	switchcoinsconn = SwitchToCoins.Activated:Connect(function()
 		ClickSound:Play()
 		CloseAllPages()
@@ -270,6 +299,7 @@ function ShopMenuHanlder:Init()
 		UpdateShopTitle()
 		ShopPageList:WaitForChild("Coin").Visible = true
 	end)
+
 	SwitchToBoostsConn = SwitchToBoosts.Activated:Connect(function()
 		ClickSound:Play()
 		CloseAllPages()
@@ -277,6 +307,7 @@ function ShopMenuHanlder:Init()
 		UpdateShopTitle()
 		ShopPageList:WaitForChild("Boosts").Visible = true
 	end)
+
 	switchgpconn = SwitchToGamepasses.Activated:Connect(function()
 		ClickSound:Play()
 		CloseAllPages()
@@ -284,6 +315,7 @@ function ShopMenuHanlder:Init()
 		UpdateShopTitle()
 		ShopPageList:WaitForChild("Shop").Visible = true
 	end)
+
 	clientconn = MarketplaceEvents.ClientMessage.OnClientEvent:Connect(function(tp)
 		if tp == "SuccessPurchase" then
 			GpPurchaseSound:Play()
@@ -291,10 +323,13 @@ function ShopMenuHanlder:Init()
 			UpdateShopTitle()
 		end
 	end)
+
 	table.insert(ShopMenuHanlder.Connections, Closeconn)
 	table.insert(ShopMenuHanlder.Connections, switchcoinsconn)
 	table.insert(ShopMenuHanlder.Connections, switchgpconn)
 	table.insert(ShopMenuHanlder.Connections, clientconn)
+	table.insert(ShopMenuHanlder.Connections, swtichconn)
+	table.insert(ShopMenuHanlder.Connections, f2pconn)
 	table.insert(ShopMenuHanlder.Connections, SwitchToBoostsConn)
 end
 

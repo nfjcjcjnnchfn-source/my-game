@@ -376,10 +376,10 @@ function UpgradeMenu:Init()
 						end
 					end
 				else
-					if LocalData.Data.Equipments.BestItem + 1 >= SellectedItm or (SellectedItm == 12 and LocalData.Data.Equipments.BestItem == 10) or SellectedItm == 11 then
+					if LocalData.Data.Equipments.BestItem + 1 >= SellectedItm or (SellectedItm == 12 and LocalData.Data.Equipments.BestItem == 10) or SellectedItm == 11 or (LocalData.Data.Gamepasses["VIP"] and SellectedItm <= 12) then
 						local PurchaseResult = ShopEvent:InvokeServer("Purchase", SellectedItmType, SellectedItm)
 						if PurchaseResult then
-							WaitForBestValue(function() return LocalData.Data.Equipments.BestItem end, SellectedItm)
+							WaitForBestValue(function() return table.find(LocalData.Data.Equipments.ItemsOwned, SellectedItm) ~= nil end, true)
 							PurchaseSound:Play()
 							local SelectedItmData = ClientDataStorage.Income_Item[SellectedItm]
 							local OldItemData = ClientDataStorage.Income_Item[OldEquippedId]
@@ -436,6 +436,9 @@ function UpgradeMenu:Init()
 						for _, ItmId in SavedItemsOwnedData do
 							local ItmData = ClientDataStorage.Income_Item[ItmId]
 							UpdateWeightBtnVisual(ItmData, Page01, ItmId)
+						end
+						for Id, Itm in ClientDataStorage.Income_Item do
+							UpdateWeightBtnVisual(Itm, Page01, Id)
 						end
 					else
 						PlayButtonError:Play(UpgradeInfo)
