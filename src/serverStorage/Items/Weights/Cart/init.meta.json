@@ -15,23 +15,7 @@
       -0.09857594966888428
     ],
     "ToolTip": "Lift To Gain Muscle",
-    "TextureContent": "http://www.roblox.com/asset/?id=3702931394",
     "CanBeDropped": false,
-    "ModelMeshCFrame": [
-      3675.426513671875,
-      16393.87890625,
-      -3044.912841796875,
-      1.0,
-      0.0,
-      0.0,
-      0.0,
-      1.0,
-      0.0,
-      0.0,
-      0.0,
-      1.0
-    ],
-    "RequiresHandle": false,
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
@@ -57,7 +41,23 @@
           ]
         ]
       }
-    }
+    },
+    "RequiresHandle": false,
+    "ModelMeshCFrame": [
+      3675.426513671875,
+      16393.87890625,
+      -3044.912841796875,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "TextureContent": "http://www.roblox.com/asset/?id=3702931394"
   },
   "className": "Tool"
 }
