@@ -21,6 +21,7 @@ local TransformUtils = Utils:WaitForChild("Transformation")
 
 local DataManager = require(Services:WaitForChild("DataManager"))
 local ResizePlr = require(Utils:WaitForChild("ResizePlr"))
+local StatsSync = require(script.Parent:WaitForChild("Players"):WaitForChild("StatsSync"))
 
 local RemoteEvent = ReplicatedStorage:WaitForChild("RemoteEvent")
 local RemoteFunction = ReplicatedStorage:WaitForChild("RemoteFunction")
@@ -85,15 +86,36 @@ local function GetAdminMultiplier(plr: Player, attribute: string): number
 	return value
 end
 
+local function ApplySize(plr: Player, size: number, speed: number?)
+	local Character = plr.Character
+	if not Character then
+		return
+	end
+
+	local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+	if not Humanoid then
+		return
+	end
+
+	ResizePlr(plr, size)
+
+	if speed then
+		Humanoid.WalkSpeed = speed
+	end
+end
+
 local function SellMuscle(plr : Player)
 	if not WaitForData(plr) then
 		return false
 	end
 
 	local SellResult = false
+	local NewCoins = nil
+	local NewMaxHealth = nil
+	local NewDamage = nil
+
 	DataManager:UpdatePlayerData(plr, function(dt)
 		if dt.Stats.CurrentMuscle <= 0 then
-			SellResult = false
 			return
 		end
 
@@ -139,27 +161,40 @@ local function SellMuscle(plr : Player)
 		local Selling = dt.Stats.CurrentMuscle * TotalBoost
 		dt.Stats.Coins += Selling
 		dt.Stats.CurrentMuscle = 0
-		dt.leaderstats.Muscle = 0
-		SellResult = Selling
 
-		RemoteEvent:FireClient(plr, "UpdateBar", "Coins", dt.Stats.Coins)
-		RemoteEvent:FireClient(plr, "UpdateBar", "Muscle", 0)
-		ResizePlr(plr, 0)
+		SellResult = Selling
+		NewCoins = dt.Stats.Coins
 
 		local StageData = ClientDataStorage_Module.Stage_Item[dt.Equipments.CurrentStage + 1]
 		if StageData then
-			local now_hp = (100 * StageData.Multiplier) * (dt.Gamepasses["DoubleHealth"] and 2 or 1)
-			plr:SetAttribute("MaxHealth", now_hp)
-			plr:SetAttribute("Damage", GetMaxDamage(dt))
-
-			local hp_data = HealthsData[plr.UserId]
-			if hp_data then
-				hp_data._max_health = now_hp
-				hp_data._health = now_hp
-				hp_data:Update()
-			end
+			NewMaxHealth = (100 * StageData.Multiplier) * (dt.Gamepasses["DoubleHealth"] and 2 or 1)
+			NewDamage = GetMaxDamage(dt)
 		end
 	end)
+
+	if not SellResult then
+		return false
+	end
+
+	if NewMaxHealth then
+		plr:SetAttribute("MaxHealth", NewMaxHealth)
+		plr:SetAttribute("Damage", NewDamage)
+
+		local hp_data = HealthsData[plr.UserId]
+		if hp_data then
+			hp_data._max_health = NewMaxHealth
+			hp_data._health = NewMaxHealth
+			hp_data:Update()
+		end
+	end
+
+	ApplySize(plr, 0)
+
+	RemoteEvent:FireClient(plr, "UpdateBar", "Coins", NewCoins)
+	RemoteEvent:FireClient(plr, "UpdateBar", "Muscle", 0)
+
+	StatsSync.Push(plr)
+
 	return SellResult
 end
 
@@ -262,6 +297,9 @@ local function ChangeConceal(plr : Player)
 	end
 
 	local Result = false
+	local TargetSize = nil
+	local TargetSpeed = nil
+
 	DataManager:UpdatePlayerData(plr, function(dt)
 		if not plr.Character or not dt.Gamepasses["ConcealPower"] then
 			return
@@ -270,32 +308,26 @@ local function ChangeConceal(plr : Player)
 		dt.Settings.Conceal = not dt.Settings.Conceal
 		Result = dt.Settings.Conceal
 
-		local CurrentConcealSize = dt.Settings.ConcealPower
-		local CurrentPower = dt.Stats.CurrentMuscle
-		local CurrentConcealSpeed = dt.Settings.ConcealSpeed
-
 		local CurrentStageData = ClientDataStorage_Module.Stage_Item[dt.Equipments.CurrentStage + 1]
 		local CurrentSpeed = CurrentStageData and CurrentStageData.WalkSpeed or 16
 		if dt.Gamepasses["FastRunner"] then
 			CurrentSpeed *= 2
 		end
 
-		local Humanoid = plr.Character:FindFirstChildOfClass("Humanoid")
-
 		if Result then
-			if Humanoid then
-				ResizePlr(plr, CurrentConcealSize)
-				Humanoid.WalkSpeed = CurrentConcealSpeed
-			end
+			TargetSize = dt.Settings.ConcealPower
+			TargetSpeed = dt.Settings.ConcealSpeed
 		else
-			if Humanoid then
-				ResizePlr(plr, CurrentPower)
-				Humanoid.WalkSpeed = CurrentSpeed
-			end
+			TargetSize = dt.Stats.CurrentMuscle
+			TargetSpeed = CurrentSpeed
 		end
-
-		dt.leaderstats.Muscle = CurrentPower
 	end)
+
+	if TargetSize ~= nil then
+		ApplySize(plr, TargetSize, TargetSpeed)
+		StatsSync.Push(plr)
+	end
+
 	return Result
 end
 
@@ -393,20 +425,25 @@ function Network:Init()
 			DataManager:UpdatePlayerData(Plr, function(dt)
 				dt.Settings[Setting] = not dt.Settings[Setting]
 				res = dt.Settings[Setting]
-				if Setting == "Sfx" then
-					SettingsEvents.SFX:FireClient(Plr, res)
-				elseif Setting == "Music" then
-					SettingsEvents.MUSIC:FireClient(Plr, res)
-				elseif Setting == "HidePlayer" then
-					SettingsEvents.HDRM:FireClient(Plr, res)
-				elseif Setting == "hidemyweight" then
-					SettingsEvents.hideself:FireClient(Plr, res)
-				elseif Setting == "hideotherweight" then
-					SettingsEvents.hideother:FireClient(Plr, res)
-				end
 			end)
+
+			if Setting == "Sfx" then
+				SettingsEvents.SFX:FireClient(Plr, res)
+			elseif Setting == "Music" then
+				SettingsEvents.MUSIC:FireClient(Plr, res)
+			elseif Setting == "HidePlayer" then
+				SettingsEvents.HDRM:FireClient(Plr, res)
+			elseif Setting == "hidemyweight" then
+				SettingsEvents.hideself:FireClient(Plr, res)
+			elseif Setting == "hideotherweight" then
+				SettingsEvents.hideother:FireClient(Plr, res)
+			end
+
 			return res
 		else
+			local RevealSize = nil
+			local RevealSpeed = nil
+
 			DataManager:UpdatePlayerData(Plr, function(dt)
 				if Setting == "MuscleReveal" then
 					local max_reveal_size = dt.Stats.CurrentMuscle
@@ -432,14 +469,17 @@ function Network:Init()
 					dt.Settings.ConcealSpeed = reveal
 				end
 
-				if dt.Settings.Conceal and Plr.Character then
-					local Humanoid = Plr.Character:FindFirstChildOfClass("Humanoid")
-					if Humanoid then
-						ResizePlr(Plr, dt.Settings.ConcealPower)
-						Humanoid.WalkSpeed = dt.Settings.ConcealSpeed
-					end
+				if dt.Settings.Conceal then
+					RevealSize = dt.Settings.ConcealPower
+					RevealSpeed = dt.Settings.ConcealSpeed
 				end
 			end)
+
+			if RevealSize ~= nil then
+				ApplySize(Plr, RevealSize, RevealSpeed)
+				StatsSync.Push(Plr)
+			end
+
 			return true
 		end
 	end
@@ -564,36 +604,41 @@ function Network:Init()
 			return false
 		end
 
+		local dt = DataManager:GetPlayerData(plr)
+		if not dt then
+			return false
+		end
+
 		local result = false
-		DataManager:UpdatePlayerData(plr, function(dt)
-			if Character:GetAttribute("Transformation") then
-				local SavedPlrChar = SavedCharacters:FindFirstChild(tostring(plr.UserId))
-				if not SavedPlrChar then
-					local rig = ServerStorage:WaitForChild("RIG")
-					SavedPlrChar = rig:Clone()
-					SavedPlrChar.Name = plr.UserId
-					local ok, PlrHumanoidDesc = pcall(function()
-						return Players:GetHumanoidDescriptionFromUserIdAsync(plr.UserId)
+
+		if Character:GetAttribute("Transformation") then
+			local SavedPlrChar = SavedCharacters:FindFirstChild(tostring(plr.UserId))
+			if not SavedPlrChar then
+				local rig = ServerStorage:WaitForChild("RIG")
+				SavedPlrChar = rig:Clone()
+				SavedPlrChar.Name = plr.UserId
+				local ok, PlrHumanoidDesc = pcall(function()
+					return Players:GetHumanoidDescriptionFromUserIdAsync(plr.UserId)
+				end)
+				SavedPlrChar.Parent = SavedCharacters
+				if ok and PlrHumanoidDesc then
+					pcall(function()
+						SavedPlrChar:FindFirstChildOfClass("Humanoid"):ApplyDescriptionAsync(PlrHumanoidDesc)
 					end)
-					SavedPlrChar.Parent = SavedCharacters
-					if ok and PlrHumanoidDesc then
-						pcall(function()
-							SavedPlrChar:FindFirstChildOfClass("Humanoid"):ApplyDescriptionAsync(PlrHumanoidDesc)
-						end)
-					end
-				end
-				if SavedPlrChar then
-					result = TransformToRigModule(plr, SavedPlrChar)
-				else
-					result = false
-				end
-			else
-				local CurrentTransform = dt.Equipments.EquippedTransformation
-				if CurrentTransform then
-					result = TransformModule(plr, CurrentTransform)
 				end
 			end
-		end)
+			if SavedPlrChar then
+				result = TransformToRigModule(plr, SavedPlrChar)
+			else
+				result = false
+			end
+		else
+			local CurrentTransform = dt.Equipments.EquippedTransformation
+			if CurrentTransform then
+				result = TransformModule(plr, CurrentTransform)
+			end
+		end
+
 		return result
 	end
 
@@ -640,11 +685,15 @@ function Network:Init()
 						if ItmData.IsTransform then
 							table.insert(dt.Equipments.OwnedTransformations, ItmData.IsTransform)
 						end
-						RebornEvents:WaitForChild("Back"):FireClient(plr)
 						Ret_result = true
 					end
 				end
 			end)
+
+			if Ret_result then
+				RebornEvents:WaitForChild("Back"):FireClient(plr)
+			end
+
 			return Ret_result
 		else
 			return false
