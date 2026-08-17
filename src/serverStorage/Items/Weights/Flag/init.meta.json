@@ -1,21 +1,5 @@
 {
   "properties": {
-    "CanBeDropped": false,
-    "ModelMeshCFrame": [
-      3675.427734375,
-      16393.87890625,
-      -3044.913330078125,
-      1.0,
-      0.0,
-      0.0,
-      0.0,
-      1.0,
-      0.0,
-      0.0,
-      0.0,
-      1.0
-    ],
-    "TextureContent": "rbxassetid://11391940110",
     "Grip": [
       -0.012469291687011719,
       -0.05995440483093262,
@@ -31,7 +15,23 @@
       -0.983613908290863
     ],
     "SourceAssetId": 17597467636.0,
+    "CanBeDropped": false,
     "Scale": 1.3079999685287476,
+    "ModelMeshCFrame": [
+      3675.427734375,
+      16393.87890625,
+      -3044.913330078125,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "TextureContent": "rbxassetid://11391940110",
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
