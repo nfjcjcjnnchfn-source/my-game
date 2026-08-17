@@ -15,6 +15,21 @@ local NpcConfig = require(NpcUtils:WaitForChild("NpcConfig"))
 local PlayHitSound = require(PunchesUtils:WaitForChild("PlayHitSound"))
 local SpawnDmgEffect = require(PunchesUtils:WaitForChild("SpawnDmgEffect"))
 
+local MOVERS = {
+	BodyVelocity = true,
+	BodyForce = true,
+	BodyGyro = true,
+	BodyThrust = true,
+	BodyPosition = true,
+	RocketPropulsion = true,
+	LinearVelocity = true,
+	AngularVelocity = true,
+	AlignPosition = true,
+	AlignOrientation = true,
+	VectorForce = true,
+	Torque = true,
+};
+
 local Projectiles = {};
 local AliveByBoss = setmetatable({}, { __mode = "k" });
 local StepStarted = false;
@@ -82,53 +97,89 @@ local function GetOrigin(model: Model): (Vector3?, CFrame?)
 
 	local attachment = model:FindFirstChild(cfg.AttachmentName, true);
 	if attachment and attachment:IsA("Attachment") then
+		Log("origin: attachment " .. cfg.AttachmentName);
 		return attachment.WorldPosition, attachment.WorldCFrame
 	end
 
 	for _, name in cfg.OriginParts do
 		local part = model:FindFirstChild(name, true);
 		if part and part:IsA("BasePart") then
+			Log("origin: part " .. name);
 			return part.Position, part.CFrame
 		end
 	end
 
 	local primary = model.PrimaryPart;
 	if primary then
+		Log("origin: PrimaryPart " .. primary.Name);
 		return primary.Position, primary.CFrame
 	end
 
-	Log("no origin found on " .. model.Name);
-	return nil, nil
+	local humanoid = model:FindFirstChildOfClass("Humanoid");
+	local rootPart = humanoid and humanoid.RootPart;
+	if rootPart then
+		Log("origin: humanoid RootPart " .. rootPart.Name);
+		return rootPart.Position, rootPart.CFrame
+	end
+
+	local anyPart = model:FindFirstChildWhichIsA("BasePart", true);
+	if anyPart then
+		Log("origin: fallback part " .. anyPart.Name);
+		return anyPart.Position, anyPart.CFrame
+	end
+
+	local pivot = model:GetPivot();
+	Log("origin: model pivot");
+	return pivot.Position, pivot
+end
+
+local function StripMovers(instance: Instance)
+	for _, item in instance:GetDescendants() do
+		if MOVERS[item.ClassName] then
+			item:Destroy();
+		end
+	end
+end
+
+local function LockPart(part: BasePart)
+	part.Anchored = true;
+	part.CanCollide = false;
+	part.CanTouch = false;
+	part.CanQuery = false;
+	part.Massless = true;
+	part.AssemblyLinearVelocity = Vector3.zero;
+	part.AssemblyAngularVelocity = Vector3.zero;
 end
 
 local function LockProjectile(instance: Instance)
+	StripMovers(instance);
+
 	if instance:IsA("BasePart") then
-		instance.Anchored = true;
-		instance.CanCollide = false;
-		instance.CanTouch = false;
-		instance.CanQuery = false;
-		instance.Massless = true;
+		LockPart(instance);
 	end
 
 	for _, item in instance:GetDescendants() do
 		if item:IsA("BasePart") then
-			item.Anchored = true;
-			item.CanCollide = false;
-			item.CanTouch = false;
-			item.CanQuery = false;
-			item.Massless = true;
+			LockPart(item);
 		end
 	end
 end
 
 local function PlaySpawnSound(instance: Instance)
 	local sound = instance:FindFirstChild(NpcConfig.Skill.SoundName, true);
-	if sound and sound:IsA("Sound") then
-		sound.Looped = false;
-		pcall(function()
-			sound:Play();
-		end)
+	if not sound or not sound:IsA("Sound") then
+		Log("sound " .. NpcConfig.Skill.SoundName .. " not found");
+		return
 	end
+
+	sound.Looped = false;
+	sound.PlayOnRemove = false;
+
+	pcall(function()
+		sound:Stop();
+		sound.TimePosition = 0;
+		sound:Play();
+	end)
 end
 
 local function GetPivot(entry): CFrame
@@ -205,9 +256,11 @@ local function StepProjectile(entry, dt: number, now: number): boolean
 
 	local current = GetPivot(entry);
 	local nextPos = current.Position + (entry.direction * entry.speed * dt);
-	SetPivot(entry, CFrame.new(nextPos) * entry.rotation);
+	local nextCF = CFrame.new(nextPos) * entry.rotation;
 
-	local parts = workspace:GetPartBoundsInBox(CFrame.new(nextPos) * entry.rotation, entry.hitbox, entry.params);
+	SetPivot(entry, nextCF);
+
+	local parts = workspace:GetPartBoundsInBox(nextCF, entry.hitbox, entry.params);
 
 	for _, hit in parts do
 		local model = hit:FindFirstAncestorOfClass("Model");
@@ -263,6 +316,9 @@ local function StartStep()
 		for index = #Projectiles, 1, -1 do
 			local entry = Projectiles[index];
 			local ok, alive = pcall(StepProjectile, entry, step, now);
+			if not ok then
+				Log("step error: " .. tostring(alive));
+			end
 			if not ok or not alive then
 				Release(entry, index);
 			end
@@ -271,7 +327,10 @@ local function StartStep()
 end
 
 function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
-	if not model or not model.Parent then return false end
+	if not model or not model.Parent then
+		Log("boss model missing");
+		return false
+	end
 
 	local cfg = NpcConfig.Skill;
 
@@ -285,7 +344,10 @@ function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 	if not template then return false end
 
 	local originPos, originCF = GetOrigin(model);
-	if not originPos or not originCF then return false end
+	if not originPos or not originCF then
+		Log("origin resolve failed");
+		return false
+	end
 
 	originPos += Vector3.new(0, cfg.SpawnHeight, 0);
 
@@ -301,6 +363,8 @@ function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 
 	local rotation = CFrame.lookAt(originPos, flat)
 		* CFrame.Angles(math.rad(cfg.PitchOffset), math.rad(cfg.YawOffset), 0);
+
+	rotation = rotation - rotation.Position;
 
 	local direction = rotation.LookVector;
 	local spawnCF = CFrame.new(originPos + (direction * cfg.SpawnForward)) * rotation;
@@ -324,7 +388,6 @@ function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 	local params = OverlapParams.new();
 	params.FilterType = Enum.RaycastFilterType.Exclude;
 	params.FilterDescendantsInstances = { model, GetContainer() };
-	params.MaxParts = 0;
 
 	local now = os.clock();
 
@@ -345,7 +408,7 @@ function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 
 	AliveByBoss[model] = alive + 1;
 
-	Log("fired from " .. model.Name);
+	Log("fired from " .. model.Name .. " at " .. tostring(spawnCF.Position));
 
 	StartStep();
 	return true
