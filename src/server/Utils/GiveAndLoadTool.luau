@@ -29,6 +29,10 @@ local Weights = Items:WaitForChild("Weights")
 local ToolsConns = {}
 local LastClickTime = {}
 
+local function IsReady(plr: Player)
+	return plr:GetAttribute("DataLoaded") == true
+end
+
 local function HasTool(plr : Player, ToolId : number)
 	local PlrData = DataManager:GetPlayerData(plr)
 	if PlrData then
@@ -53,6 +57,10 @@ local function ConnWeightForPlr(plr : Player, weight : Tool)
 
 	ToolsConns[plr.UserId] = weight.Activated:Connect(function()
 		if weight.Parent == plr.Backpack then
+			return
+		end
+
+		if not IsReady(plr) then
 			return
 		end
 
@@ -87,11 +95,12 @@ local function ConnWeightForPlr(plr : Player, weight : Tool)
 
 		local EquippedToolData = ClientDataStorageMdl.Income_Item[EquippedTool]
 		local EquippedDnaData = ClientDataStorageMdl.Bag_Item[EquippedDna]
+		local StageItemData = ClientDataStorageMdl.Stage_Item[CurrentStage + 1]
 
-		if EquippedToolData and EquippedDnaData then
+		if EquippedToolData and EquippedDnaData and StageItemData then
 			local DnaBag = EquippedDnaData.Capacity
 			local ToolIncome = EquippedToolData.MuscleGain
-			local StageBoost = ClientDataStorageMdl.Stage_Item[CurrentStage + 1].Multiplier
+			local StageBoost = StageItemData.Multiplier
 			local AnotherBoosts = Config.Boosts.Muscle
 			local TransformTotalBoost = 1
 
@@ -187,12 +196,15 @@ local function ConnWeightForPlr(plr : Player, weight : Tool)
 				plr:SetAttribute("Damage", now_dmg)
 				plr:SetAttribute("MaxHealth", now_hp)
 
-				local sett_max = old_str == 0 or HealthsData[plr.UserId]._health == HealthsData[plr.UserId]._max_health
-				HealthsData[plr.UserId]._max_health = now_hp
-				if sett_max then
-					HealthsData[plr.UserId]._health = now_hp
+				local hp_data = HealthsData[plr.UserId]
+				if hp_data then
+					local sett_max = old_str == 0 or hp_data._health == hp_data._max_health
+					hp_data._max_health = now_hp
+					if sett_max then
+						hp_data._health = now_hp
+					end
+					hp_data:Update()
 				end
-				HealthsData[plr.UserId]:Update()
 			end)
 		end
 	end)

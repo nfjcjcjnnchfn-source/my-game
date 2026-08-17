@@ -109,7 +109,7 @@ local function BindDied(Plr: Player, Char: Model)
 		DisconnectDied(Plr)
 		PlayDieEffect(Plr)
 		task.wait(RESPAWN_DELAY)
-		if Plr.Parent then
+		if Plr.Parent and Plr:GetAttribute("DataLoaded") then
 			Plr:LoadCharacterAsync()
 		end
 	end)
@@ -124,7 +124,7 @@ local function OnCharacterAdded(Char: Model)
 	DisconnectDied(Plr)
 
 	local PlrData = DataManager:GetPlayerData(Plr)
-	if not PlrData then
+	if not PlrData or not Plr:GetAttribute("DataLoaded") then
 		return
 	end
 
@@ -176,6 +176,9 @@ function Players:OnPlayerAdded(player: Player)
 	local UserData = DataManager:LoadPlayer(player)
 	if not UserData then
 		self.Processed[player.UserId] = nil
+		if player:IsDescendantOf(Players.Service) then
+			player:Kick("Failed to load your data. Please rejoin.")
+		end
 		return
 	end
 
@@ -203,6 +206,7 @@ function Players:OnPlayerAdded(player: Player)
 
 	local hp_manage = HeatlhController.register(player, PlrMaxHealth)
 
+	player:SetAttribute("DataLoaded", true)
 	MainRemote:FireClient(player, "UpdateLocalData", UserData)
 
 	self.Connections[player.UserId] = player.CharacterAdded:Connect(OnCharacterAdded)
@@ -317,6 +321,7 @@ end
 
 function Players:OnPlayerRemoved(player)
 	self.Processed[player.UserId] = nil
+	player:SetAttribute("DataLoaded", nil)
 	if self.Connections[player.UserId] then
 		self.Connections[player.UserId]:Disconnect()
 		self.Connections[player.UserId] = nil
@@ -332,6 +337,7 @@ function Players:OnPlayerRemoved(player)
 end
 
 function Players:Init()
+	self.Service.CharacterAutoLoads = false
 	self.Service.PlayerAdded:Connect(function(p)
 		self:OnPlayerAdded(p)
 	end)

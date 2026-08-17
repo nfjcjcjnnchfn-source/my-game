@@ -61,7 +61,25 @@ local WarinngNow = {};
 local NetworkSpammers = {};
 local SafePlrs = {};
 
+local function WaitForData(plr: Player, timeout: number?)
+	local deadline = os.clock() + (timeout or 3)
+	while plr:IsDescendantOf(Players) do
+		if plr:GetAttribute("DataLoaded") == true and DataManager:GetPlayerData(plr) then
+			return true
+		end
+		if os.clock() >= deadline then
+			return false
+		end
+		task.wait(0.05)
+	end
+	return false
+end
+
 local function SellMuscle(plr : Player)
+	if not WaitForData(plr) then
+		return false
+	end
+
 	local SellResult = false
 	DataManager:UpdatePlayerData(plr, function(dt)
 		if dt.Stats.CurrentMuscle <= 0 then
@@ -227,6 +245,10 @@ local function AutoClickerInjected(plr : Player)
 end
 
 local function ChangeConceal(plr : Player)
+	if not WaitForData(plr) then
+		return false
+	end
+
 	local Result = false
 	DataManager:UpdatePlayerData(plr, function(dt)
 		if not plr.Character or not dt.Gamepasses["ConcealPower"] then
@@ -292,6 +314,10 @@ function Network:Init()
 	end
 
 	ShopRemote.OnServerInvoke = function(Plr : Player, InteractType : string, ItemType : string, ItemId : number)
+		if not WaitForData(Plr) then
+			return false
+		end
+
 		if InteractType == "Equip" then
 			if ItemType == "Tool" then
 				return EquipFunc(Plr, ItemId)
@@ -344,6 +370,10 @@ function Network:Init()
 			end)
 			Plr:Kick("Remote exploit injected.")
 			return
+		end
+
+		if not WaitForData(Plr) then
+			return false
 		end
 
 		if not data[3] then
@@ -412,6 +442,10 @@ function Network:Init()
 			return false
 		end
 
+		if not WaitForData(plr) then
+			return false
+		end
+
 		local result = false
 		DataManager:UpdatePlayerData(plr, function(dt)
 			if dt.Gamepasses[gp] then
@@ -437,11 +471,17 @@ function Network:Init()
 	end
 
 	RebornEvents:FindFirstChild("_").OnServerInvoke = function(Plr)
+		if not WaitForData(Plr) then
+			return false
+		end
 		return PurchaseReborn(Plr)
 	end
 
 	local SuperRebirthEvents = Events:WaitForChild("SuperRebirths")
 	SuperRebirthEvents:FindFirstChild("_").OnServerInvoke = function(Plr)
+		if not WaitForData(Plr) then
+			return false
+		end
 		return PurchaseSuperReborn(Plr)
 	end
 
@@ -489,6 +529,9 @@ function Network:Init()
 	end)
 
 	Remotes:WaitForChild("Codes"):WaitForChild("Reedem").OnServerInvoke = function(plr, code)
+		if not WaitForData(plr) then
+			return false
+		end
 		return ReedemCode(plr, code)
 	end
 
@@ -502,6 +545,10 @@ function Network:Init()
 			return false
 		end
 		if Humanoid.Health <= 0 then
+			return false
+		end
+
+		if not WaitForData(plr) then
 			return false
 		end
 
@@ -557,6 +604,10 @@ function Network:Init()
 		end
 
 		if ItmData then
+			if not WaitForData(plr) then
+				return false
+			end
+
 			local Ret_result = false
 			DataManager:UpdatePlayerData(plr, function(dt)
 				local CurrentItmLevel = dt.Equipments.RebornShopData[itm] or 0
