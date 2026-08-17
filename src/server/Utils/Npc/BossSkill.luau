@@ -97,39 +97,33 @@ local function GetOrigin(model: Model): (Vector3?, CFrame?)
 
 	local attachment = model:FindFirstChild(cfg.AttachmentName, true);
 	if attachment and attachment:IsA("Attachment") then
-		Log("origin: attachment " .. cfg.AttachmentName);
 		return attachment.WorldPosition, attachment.WorldCFrame
 	end
 
 	for _, name in cfg.OriginParts do
 		local part = model:FindFirstChild(name, true);
 		if part and part:IsA("BasePart") then
-			Log("origin: part " .. name);
 			return part.Position, part.CFrame
 		end
 	end
 
 	local primary = model.PrimaryPart;
 	if primary then
-		Log("origin: PrimaryPart " .. primary.Name);
 		return primary.Position, primary.CFrame
 	end
 
 	local humanoid = model:FindFirstChildOfClass("Humanoid");
 	local rootPart = humanoid and humanoid.RootPart;
 	if rootPart then
-		Log("origin: humanoid RootPart " .. rootPart.Name);
 		return rootPart.Position, rootPart.CFrame
 	end
 
 	local anyPart = model:FindFirstChildWhichIsA("BasePart", true);
 	if anyPart then
-		Log("origin: fallback part " .. anyPart.Name);
 		return anyPart.Position, anyPart.CFrame
 	end
 
 	local pivot = model:GetPivot();
-	Log("origin: model pivot");
 	return pivot.Position, pivot
 end
 
@@ -167,10 +161,7 @@ end
 
 local function PlaySpawnSound(instance: Instance)
 	local sound = instance:FindFirstChild(NpcConfig.Skill.SoundName, true);
-	if not sound or not sound:IsA("Sound") then
-		Log("sound " .. NpcConfig.Skill.SoundName .. " not found");
-		return
-	end
+	if not sound or not sound:IsA("Sound") then return end
 
 	sound.Looped = false;
 	sound.PlayOnRemove = false;
@@ -195,6 +186,17 @@ local function SetPivot(entry, cf: CFrame)
 	else
 		entry.instance.CFrame = cf;
 	end
+end
+
+local function ResolveChar(hit: BasePart): Model?
+	local model = hit:FindFirstAncestorOfClass("Model");
+	while model do
+		if model:FindFirstChildOfClass("Humanoid") then
+			return model
+		end
+		model = model:FindFirstAncestorOfClass("Model");
+	end
+	return nil
 end
 
 local function DamagePlayer(plr: Player, char: Model, damage: number): (boolean, boolean)
@@ -255,29 +257,29 @@ local function StepProjectile(entry, dt: number, now: number): boolean
 	if entry.softExpire and now >= entry.softExpire then return false end
 
 	local current = GetPivot(entry);
-	local nextPos = current.Position + (entry.direction * entry.speed * dt);
+	local travel = entry.speed * dt;
+	local nextPos = current.Position + (entry.direction * travel);
 	local nextCF = CFrame.new(nextPos) * entry.rotation;
 
 	SetPivot(entry, nextCF);
 
-	local parts = workspace:GetPartBoundsInBox(nextCF, entry.hitbox, entry.params);
+	local sweepCenter = current.Position + (entry.direction * (travel / 2));
+	local sweepCF = CFrame.new(sweepCenter) * entry.rotation;
+	local sweepSize = entry.hitbox + Vector3.new(0, 0, travel);
+
+	local parts = workspace:GetPartBoundsInBox(sweepCF, sweepSize, entry.params);
 
 	for _, hit in parts do
-		local model = hit:FindFirstAncestorOfClass("Model");
-		while model do
-			if model:FindFirstChildOfClass("Humanoid") then break end
-			model = model:FindFirstAncestorOfClass("Model");
-		end
+		local char = ResolveChar(hit);
+		if not char then continue end
+		if entry.hitList[char] then continue end
 
-		if not model then continue end
-		if entry.hitList[model] then continue end
-
-		local plr = Players:GetPlayerFromCharacter(model);
+		local plr = Players:GetPlayerFromCharacter(char);
 		if not plr or not plr.Parent then continue end
 
-		entry.hitList[model] = true;
+		entry.hitList[char] = true;
 
-		local applied, killed = DamagePlayer(plr, model, entry.damage);
+		local applied, killed = DamagePlayer(plr, char, entry.damage);
 		if applied and killed then
 			entry.softExpire = math.min(now + NpcConfig.Skill.KillLinger, entry.hardExpire);
 		end
@@ -306,7 +308,7 @@ local function StartStep()
 		local minStep = (rate and rate > 0) and (1 / rate) or 0;
 
 		accumulator += dt;
-		if accumulator < minStep then return end
+		if minStep > 0 and accumulator < minStep then return end
 
 		local step = accumulator;
 		accumulator = 0;
@@ -327,10 +329,7 @@ local function StartStep()
 end
 
 function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
-	if not model or not model.Parent then
-		Log("boss model missing");
-		return false
-	end
+	if not model or not model.Parent then return false end
 
 	local cfg = NpcConfig.Skill;
 
@@ -344,10 +343,7 @@ function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 	if not template then return false end
 
 	local originPos, originCF = GetOrigin(model);
-	if not originPos or not originCF then
-		Log("origin resolve failed");
-		return false
-	end
+	if not originPos or not originCF then return false end
 
 	originPos += Vector3.new(0, cfg.SpawnHeight, 0);
 
@@ -408,7 +404,7 @@ function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 
 	AliveByBoss[model] = alive + 1;
 
-	Log("fired from " .. model.Name .. " at " .. tostring(spawnCF.Position));
+	Log("fired from " .. model.Name .. " speed " .. tostring(cfg.Speed));
 
 	StartStep();
 	return true

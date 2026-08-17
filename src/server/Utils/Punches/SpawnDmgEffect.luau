@@ -5,19 +5,20 @@ local ClientModuleStorage = ReplicatedStorage:WaitForChild("ClientModuleStorage"
 local ClientDataStorage_Module = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
 
 local POPUP = {
-	BaseWidth = 3.2,
-	BaseHeight = 3.2,
-	PopScale = 1.35,
-	GrowTime = 0.18,
+	BaseWidth = 7,
+	BaseHeight = 7,
+	PopScale = 1.45,
+	GrowTime = 0.16,
 	HoldTime = 0.12,
-	FadeTime = 0.55,
-	RiseStuds = 4,
+	FadeTime = 0.6,
+	RiseStuds = 6,
 	SpreadRadius = 2.5,
-	MaxDistance = 220,
+	MaxDistance = 320,
 	BigDamage = 100000000,
-	BigMultiplier = 1.3,
+	BigMultiplier = 1.5,
 	MinScale = 1,
-	MaxScale = 6,
+	MaxScale = 9,
+	SizeReference = 2,
 };
 
 local function GetTemplate(): Instance?
@@ -37,14 +38,30 @@ local function ResolveChar(source): Model?
 	return nil
 end
 
-local function GetScale(char: Model?, valueName: string): number
-	if not char then return 1 end
+local function GetScaleValue(char: Model?, valueName: string): number
+	if not char then return 0 end
 	local hum = char:FindFirstChildOfClass("Humanoid")
-	if not hum then return 1 end
+	if not hum then return 0 end
 	local value = hum:FindFirstChild(valueName)
 	if value and value:IsA("NumberValue") and value.Value > 0 then
 		return value.Value
 	end
+	return 0
+end
+
+local function GetBodyScale(char: Model?): number
+	if not char then return 1 end
+
+	local scaled = GetScaleValue(char, "BodyHeightScale");
+	if scaled > 0 then
+		return scaled
+	end
+
+	local root = char.PrimaryPart or char:FindFirstChild("HumanoidRootPart");
+	if root and root:IsA("BasePart") and root.Size.Y > 0 then
+		return root.Size.Y / POPUP.SizeReference;
+	end
+
 	return 1
 end
 
@@ -71,7 +88,12 @@ return function(Dmger, Dmg: number, SpawnCenter: Vector3, ReciverChar: Model)
 	task.spawn(function()
 		local DmgerChar = ResolveChar(Dmger);
 
-		local spread = POPUP.SpreadRadius * GetScale(ReciverChar, "BodyWidthScale");
+		local widthScale = GetScaleValue(ReciverChar, "BodyWidthScale");
+		if widthScale <= 0 then
+			widthScale = 1;
+		end
+
+		local spread = POPUP.SpreadRadius * widthScale;
 		local angle = math.random() * math.pi * 2;
 
 		local offset = Vector3.new(
@@ -99,10 +121,7 @@ return function(Dmger, Dmg: number, SpawnCenter: Vector3, ReciverChar: Model)
 			DmgUI.Dmg.Text = "-" .. ClientDataStorage_Module.AddComas(final);
 		end
 
-		local scale = GetScale(DmgerChar, "BodyHeightScale");
-		if scale == 1 then
-			scale = GetScale(ReciverChar, "BodyHeightScale");
-		end
+		local scale = math.max(GetBodyScale(ReciverChar), GetBodyScale(DmgerChar));
 
 		if final >= POPUP.BigDamage then
 			scale *= POPUP.BigMultiplier;
@@ -131,13 +150,11 @@ return function(Dmger, Dmg: number, SpawnCenter: Vector3, ReciverChar: Model)
 		popTween:Play();
 		popTween.Completed:Wait();
 
-		local settleTween = TweenService:Create(
+		TweenService:Create(
 			DmgUI,
 			TweenInfo.new(POPUP.HoldTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{ Size = UDim2.new(targetWidth, 0, targetHeight, 0) }
-		);
-
-		settleTween:Play();
+		):Play();
 
 		local riseInfo = TweenInfo.new(POPUP.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out);
 

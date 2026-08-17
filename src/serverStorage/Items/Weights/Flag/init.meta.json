@@ -1,6 +1,6 @@
 {
   "properties": {
-    "SourceAssetId": 17597467636.0,
+    "Scale": 1.3079999685287476,
     "CanBeDropped": false,
     "ModelMeshCFrame": [
       3675.427734375,
@@ -16,6 +16,7 @@
       0.0,
       1.0
     ],
+    "SourceAssetId": 17597467636.0,
     "Grip": [
       -0.012469291687011719,
       -0.05995440483093262,
@@ -56,7 +57,6 @@
         ]
       }
     },
-    "Scale": 1.3079999685287476,
     "TextureContent": "rbxassetid://11391940110"
   },
   "className": "Tool"
