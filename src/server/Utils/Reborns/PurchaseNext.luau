@@ -32,6 +32,65 @@ local function Suffix(n: number): string
 	return n .. "Th"
 end
 
+local function IsSpecial(data)
+	return data ~= nil and (data.VipItem == true or data.GamePassItem == true)
+end
+
+local function PassKey(data)
+	if data.GamePassKey then
+		return data.GamePassKey
+	end
+	if data.VipItem then
+		return "VIP"
+	end
+	return nil
+end
+
+local function DnaOwnKey(data, id)
+	if data.GamePassItem then
+		return data.Name
+	end
+	return id
+end
+
+local function ResetOwned(dt)
+	local eq = dt.Equipments
+	local gamepasses = dt.Gamepasses
+
+	local items = { 1 }
+	local dnas = { 1 }
+
+	for id, data in ClientDataStorage.Income_Item do
+		if IsSpecial(data) then
+			local key = PassKey(data)
+			if key and gamepasses[key] == true then
+				if not table.find(items, id) then
+					table.insert(items, id)
+				end
+			end
+		end
+	end
+
+	for id, data in ClientDataStorage.Bag_Item do
+		if IsSpecial(data) then
+			local key = PassKey(data)
+			if key and gamepasses[key] == true then
+				local ownKey = DnaOwnKey(data, id)
+				if not table.find(dnas, ownKey) then
+					table.insert(dnas, ownKey)
+				end
+			end
+		end
+	end
+
+	eq.ItemsOwned = items
+	eq.OwnedDnas = dnas
+	eq.CurrentItem = 1
+	eq.BestItem = 1
+	eq.CurrentDna = 1
+	eq.BestDna = 1
+end
+
 return function(Plr: Player)
 	if Purchasing[Plr.UserId] then
 		return false
@@ -62,43 +121,9 @@ return function(Plr: Player)
 		dt.leaderstats.Stage = ResetsToStage
 		dt.leaderstats.Muscle = 0
 
+		ResetOwned(dt)
+
 		local eq = dt.Equipments
-		if type(eq.ItemsOwned) ~= "table" then eq.ItemsOwned = {1} end
-		if type(eq.OwnedDnas) ~= "table" then eq.OwnedDnas = {1} end
-		if not table.find(eq.ItemsOwned, 1) then table.insert(eq.ItemsOwned, 1) end
-		if not table.find(eq.OwnedDnas, 1) then table.insert(eq.OwnedDnas, 1) end
-
-		if dt.Gamepasses["VIP"] then
-			for id, itm in ClientDataStorage.Income_Item do
-				if itm.VipItem and not table.find(eq.ItemsOwned, id) then table.insert(eq.ItemsOwned, id) end
-			end
-			for id, dna in ClientDataStorage.Bag_Item do
-				if dna.VipItem and not table.find(eq.OwnedDnas, id) then table.insert(eq.OwnedDnas, id) end
-			end
-		end
-		if dt.Gamepasses["InfiniteSize"] then
-			for id, dna in ClientDataStorage.Bag_Item do
-				if dna.GamePassItem and dna.GamePassKey == "InfiniteSize" then
-					local store_id = id == #ClientDataStorage.Bag_Item and "Apophis" or id
-					if not table.find(eq.OwnedDnas, store_id) then table.insert(eq.OwnedDnas, store_id) end
-				end
-			end
-		end
-
-		if not eq.CurrentItem or not table.find(eq.ItemsOwned, eq.CurrentItem) then
-			eq.CurrentItem = 1
-		end
-
-		local dna_ok = false
-		if eq.CurrentDna == "Apophis" then
-			dna_ok = dt.Gamepasses["InfiniteSize"] == true
-		elseif eq.CurrentDna ~= nil then
-			dna_ok = table.find(eq.OwnedDnas, eq.CurrentDna) ~= nil
-		end
-		if not dna_ok then
-			eq.CurrentDna = 1
-		end
-
 		eq.CurrentStage = ResetsToStage
 		eq.BestStage = ResetsToStage
 
@@ -124,6 +149,11 @@ return function(Plr: Player)
 		if humanoid then
 			humanoid.WalkSpeed = fast_runner and 32 or 16
 		end
+	end
+
+	local fresh = DataManager:GetPlayerData(Plr)
+	if fresh then
+		RemoteEvent:FireClient(Plr, "UpdateLocalData", fresh)
 	end
 
 	RemoteEvent:FireClient(Plr, "UpdateBar", "Coins", 0)

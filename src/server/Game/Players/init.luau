@@ -7,6 +7,7 @@ local Players = {};
 Players.Service = game:GetService("Players");
 Players.Connections = {};
 Players.DiedConnections = {};
+Players.Processed = {};
 
 local Services  = ServerScriptService:WaitForChild("Services")
 local Utils = ServerScriptService:WaitForChild("Utils")
@@ -49,6 +50,39 @@ local function Replicate(plr: Player)
 	if data then
 		MainRemote:FireClient(plr, "UpdateLocalData", data)
 	end
+end
+
+local function GetWalkSpeed(data)
+	local StageData = ClientDataStorage_Module.Stage_Item[data.Equipments.CurrentStage + 1]
+	if not StageData then
+		return nil
+	end
+	local FinalWalkSpeed = StageData.WalkSpeed
+	if data.Gamepasses["FastRunner"] then
+		FinalWalkSpeed *= 2
+	end
+	if data.Settings.Conceal then
+		FinalWalkSpeed = data.Settings.ConcealSpeed
+	end
+	return FinalWalkSpeed
+end
+
+local function ApplyCombatStats(plr: Player, data)
+	local MaxHealth = GetMaxHealths(data)
+	plr:SetAttribute("MaxHealth", MaxHealth)
+	plr:SetAttribute("Damage", GetMaxDamage(data))
+
+	local hp_data = HealthData[plr.UserId]
+	if hp_data then
+		local previous_max = hp_data._max_health
+		hp_data._max_health = MaxHealth
+		if type(hp_data._health) ~= "number" or hp_data._health > MaxHealth or hp_data._health == previous_max then
+			hp_data._health = MaxHealth
+		end
+		hp_data:Update()
+	end
+
+	return MaxHealth
 end
 
 local function DisconnectDied(Plr: Player)
@@ -118,15 +152,8 @@ local function OnCharacterAdded(Char: Model)
 		return
 	end
 
-	local StageData = ClientDataStorage_Module.Stage_Item[PlrData.Equipments.CurrentStage + 1]
-	if StageData then
-		local FinalWalkSpeed = StageData.WalkSpeed
-		if PlrData.Gamepasses["FastRunner"] then
-			FinalWalkSpeed *= 2
-		end
-		if PlrData.Settings.Conceal then
-			FinalWalkSpeed = PlrData.Settings.ConcealSpeed
-		end
+	local FinalWalkSpeed = GetWalkSpeed(PlrData)
+	if FinalWalkSpeed then
 		Humanoid.WalkSpeed = FinalWalkSpeed
 	end
 
@@ -141,8 +168,14 @@ local function OnCharacterAdded(Char: Model)
 end
 
 function Players:OnPlayerAdded(player: Player)
+	if self.Processed[player.UserId] then
+		return
+	end
+	self.Processed[player.UserId] = true
+
 	local UserData = DataManager:LoadPlayer(player)
 	if not UserData then
+		self.Processed[player.UserId] = nil
 		return
 	end
 
@@ -156,13 +189,12 @@ function Players:OnPlayerAdded(player: Player)
 		end
 	end
 
-	CheckGps(player, UserData)
-
 	if not player:IsDescendantOf(Players.Service) then
 		return
 	end
 
 	HiddenStats.Create(player, UserData)
+	CreateLeaderstats(player, UserData.leaderstats)
 
 	local PlrMaxHealth = GetMaxHealths(UserData)
 	player:SetAttribute("MaxHealth", PlrMaxHealth)
@@ -171,11 +203,50 @@ function Players:OnPlayerAdded(player: Player)
 
 	local hp_manage = HeatlhController.register(player, PlrMaxHealth)
 
-	CreateLeaderstats(player, UserData.leaderstats)
-
 	MainRemote:FireClient(player, "UpdateLocalData", UserData)
 
 	self.Connections[player.UserId] = player.CharacterAdded:Connect(OnCharacterAdded)
+
+	task.spawn(function()
+		pcall(function()
+			CheckGps(player, UserData)
+		end)
+
+		if not player:IsDescendantOf(Players.Service) then
+			return
+		end
+
+		local granted = {}
+		if type(UserData.Gamepasses) == "table" then
+			for name, owned in pairs(UserData.Gamepasses) do
+				if owned == true then
+					granted[name] = true
+				end
+			end
+		end
+
+		DataManager:UpdatePlayerData(player, function(dt)
+			for name in pairs(granted) do
+				dt.Gamepasses[name] = true
+			end
+		end)
+
+		local data = DataManager:GetPlayerData(player)
+		if not data then
+			return
+		end
+
+		ApplyCombatStats(player, data)
+
+		local character = player.Character
+		if character then
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			local FinalWalkSpeed = GetWalkSpeed(data)
+			if humanoid and FinalWalkSpeed then
+				humanoid.WalkSpeed = FinalWalkSpeed
+			end
+		end
+	end)
 
 	task.spawn(function()
 		local ok, IsFavoritedGame = pcall(function()
@@ -192,14 +263,6 @@ function Players:OnPlayerAdded(player: Player)
 			player:SetAttribute("HasAutoClicker", true)
 		end
 	end)
-
-	player:LoadCharacterAsync()
-	if not player.Character then
-		player.CharacterAdded:Wait()
-	end
-
-	hp_manage:OnSpawn()
-	hp_manage:InitAutoHealth()
 
 	task.spawn(function()
 		local BadgeIds = {}
@@ -228,6 +291,21 @@ function Players:OnPlayerAdded(player: Player)
 		end
 	end)
 
+	pcall(function()
+		player:LoadCharacterAsync()
+	end)
+
+	if not player:IsDescendantOf(Players.Service) then
+		return
+	end
+
+	if not player.Character then
+		player.CharacterAdded:Wait()
+	end
+
+	hp_manage:OnSpawn()
+	hp_manage:InitAutoHealth()
+
 	if player.Character then
 		player.Character:WaitForChild("Humanoid", 10)
 		player.Character:WaitForChild("HumanoidRootPart", 10)
@@ -238,6 +316,7 @@ function Players:OnPlayerAdded(player: Player)
 end
 
 function Players:OnPlayerRemoved(player)
+	self.Processed[player.UserId] = nil
 	if self.Connections[player.UserId] then
 		self.Connections[player.UserId]:Disconnect()
 		self.Connections[player.UserId] = nil
@@ -259,6 +338,11 @@ function Players:Init()
 	self.Service.PlayerRemoving:Connect(function(p)
 		self:OnPlayerRemoved(p)
 	end)
+	for _, p in self.Service:GetPlayers() do
+		task.spawn(function()
+			self:OnPlayerAdded(p)
+		end)
+	end
 end
 
 return Players;

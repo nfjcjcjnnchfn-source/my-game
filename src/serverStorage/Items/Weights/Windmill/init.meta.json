@@ -1,5 +1,8 @@
 {
   "properties": {
+    "TextureContent": "rbxassetid://3702777148",
+    "ToolTip": "Lift To Gain Muscle",
+    "CanBeDropped": false,
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
@@ -26,10 +29,6 @@
         ]
       }
     },
-    "Scale": 0.8828638195991516,
-    "TextureContent": "rbxassetid://3702777148",
-    "ToolTip": "Lift To Gain Muscle",
-    "CanBeDropped": false,
     "ModelMeshCFrame": [
       3675.4248046875,
       16393.87109375,
@@ -44,6 +43,7 @@
       1.9374607518329867e-7,
       1.0000382661819458
     ],
+    "Scale": 0.8828638195991516,
     "Grip": [
       0.092315673828125,
       -29.54706573486328,
