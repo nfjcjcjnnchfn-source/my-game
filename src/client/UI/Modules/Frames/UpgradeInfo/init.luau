@@ -1,16 +1,16 @@
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
-local Lighting = game:GetService("Lighting")
-local StarterGui = game:GetService("StarterGui")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local UpgradeMenu = {};
 
-local ClickSound = SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("Click_Sound")
-local StagePurchaseSound = SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("Stage")
-local ErrorSound = SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("Error_Sound")
-local PurchaseSound = SoundService:WaitForChild("LocalSoundStorage"):WaitForChild("BuyItemSuccess_Sound")
+local LocalSoundStorage = SoundService:WaitForChild("LocalSoundStorage")
+local ClickSound = LocalSoundStorage:WaitForChild("Click_Sound")
+local StagePurchaseSound = LocalSoundStorage:WaitForChild("Stage")
+local PurchaseSound = LocalSoundStorage:WaitForChild("BuyItemSuccess_Sound")
+
 local ClientModuleStorage = ReplicatedStorage:WaitForChild("ClientModuleStorage")
 local ClientDataStorage = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -21,6 +21,7 @@ local Events = ReplicatedStorage:WaitForChild("Events")
 local MarketplaceEvents = Events:WaitForChild("Marketplace")
 local ShopEvent = Events:WaitForChild("Shop")
 local NativePurchase = MarketplaceEvents:WaitForChild("NativePurchase")
+local MainRemote = ReplicatedStorage:WaitForChild("RemoteEvent")
 local LocalData = require(Client:WaitForChild("LocalData"))
 local TransformationList = require(Public:WaitForChild("Transformations"))
 local LocalPlayer = Players.LocalPlayer
@@ -30,18 +31,107 @@ local UpdateWeightBtnVisual = require(script.UpdateWeightBtnVisual)
 local UpdateStageBtnVisual = require(script.UpdateStageBtnVisual)
 local UpdateBuyButton = require(script.UpdateBuyButton)
 local PlayButtonError = require(script.PlayButtonError)
-local SaveWaitForUpdateStageInData = require(script.SaveWaitForUpdateStageInData)
-local WaitForBestValue = require(script.WaitForBestValue)
 local UpdateDnaBtnVisual = require(script.UpdateDnaBtnVisual)
 local UpdateTransBtnVisual = require(script.UpdateTransBtnVisual)
 local GetTransformDetail = require(Utils:WaitForChild("GetTransformDetail"))
 
 local Connections = {};
 
+local function IsSpecial(data)
+	return data ~= nil and (data.VipItem == true or data.GamePassItem == true)
+end
+
+local function PassKey(data)
+	if data.GamePassKey then
+		return data.GamePassKey
+	end
+	if data.VipItem then
+		return "VIP"
+	end
+	return nil
+end
+
+local function HasPass(key)
+	if not key then
+		return false
+	end
+	local dt = LocalData.Data
+	if not dt or not dt.Gamepasses then
+		return false
+	end
+	return dt.Gamepasses[key] == true
+end
+
+local function CoinRank(list, id)
+	local rank = 0
+	for index, data in ipairs(list) do
+		if index > id then
+			break
+		end
+		if not IsSpecial(data) then
+			rank += 1
+		end
+	end
+	return rank
+end
+
+local function DnaOwnKey(data, id)
+	if data.GamePassItem then
+		return data.Name
+	end
+	return id
+end
+
+local function OwnsTool(id)
+	local data = ClientDataStorage.Income_Item[id]
+	if not data then
+		return false
+	end
+	if IsSpecial(data) then
+		return HasPass(PassKey(data))
+	end
+	return table.find(LocalData.Data.Equipments.ItemsOwned, id) ~= nil
+end
+
+local function OwnsDna(id)
+	local data = ClientDataStorage.Bag_Item[id]
+	if not data then
+		return false
+	end
+	if IsSpecial(data) then
+		return HasPass(PassKey(data))
+	end
+	return table.find(LocalData.Data.Equipments.OwnedDnas, id) ~= nil
+end
+
+local function ToolUnlocked(id)
+	local Items = ClientDataStorage.Income_Item
+	local data = Items[id]
+	if not data then
+		return false
+	end
+	if IsSpecial(data) then
+		return true
+	end
+	return CoinRank(Items, id) <= CoinRank(Items, LocalData.Data.Equipments.BestItem) + 1
+end
+
+local function DnaUnlocked(id)
+	local Bag = ClientDataStorage.Bag_Item
+	local data = Bag[id]
+	if not data then
+		return false
+	end
+	if IsSpecial(data) then
+		return true
+	end
+	return CoinRank(Bag, id) <= CoinRank(Bag, LocalData.Data.Equipments.BestDna) + 1
+end
+
 function UpgradeMenu:Init()
 	local MainGui = PlayerGui:WaitForChild("Main_Gui")
 	local UpgradeInfo = MainGui:WaitForChild("UpgradeInfo_Frame")
-	local UpgradeMenu = MainGui:WaitForChild("UpgradeMenu_Frame")
+	local UpgradeFrame = MainGui:WaitForChild("UpgradeMenu_Frame")
 	local PageList = UpgradeInfo:WaitForChild("PageList")
 	local CloseBtn = UpgradeInfo:WaitForChild("Back")
 	UpgradeInfo:WaitForChild("Detail")
@@ -50,7 +140,7 @@ function UpgradeMenu:Init()
 	closeconn = CloseBtn.Activated:Connect(function()
 		ClickSound:Play()
 		UpgradeInfo.Visible = false
-		UpgradeMenu.Visible = true
+		UpgradeFrame.Visible = true
 	end)
 	table.insert(Connections, closeconn)
 
@@ -66,8 +156,37 @@ function UpgradeMenu:Init()
 		LocalPlayer.Character:WaitForChild("Humanoid")
 	end
 
+	local Pending = nil
 	local CurrentItemImageTween = nil
 	local LastScaledItm = nil
+
+	local function RefreshWeights()
+		for Id, Itm in ClientDataStorage.Income_Item do
+			UpdateWeightBtnVisual(Itm, Page01, Id)
+		end
+	end
+
+	local function RefreshDnas()
+		for Id, Dna in ClientDataStorage.Bag_Item do
+			UpdateDnaBtnVisual(Dna, Page02, Id)
+		end
+	end
+
+	local function RefreshStages()
+		for _, Stg in ClientDataStorage.Stage_Item do
+			UpdateStageBtnVisual(Stg, Page03, Stg.ID)
+		end
+	end
+
+	local function RefreshBuyButton()
+		local Detail = UpgradeInfo.Detail
+		local ItmType = Detail.SelectedItem.Value
+		if ItmType == "Tool" or ItmType == "Dna" or ItmType == "Stage" then
+			UpdateBuyButton(ItmType, UpgradeInfo, Detail.SelectedItemNumber.Value)
+		elseif ItmType == "Transformation" and Detail.SelectedItemStr.Value ~= "" then
+			UpdateBuyButton("Transform", UpgradeInfo, Detail.SelectedItemStr.Value)
+		end
+	end
 
 	local function ConnectHoverScale(Btn)
 		local EnterConn
@@ -77,7 +196,7 @@ function UpgradeMenu:Init()
 			if not Btn:GetAttribute("OrgSize") then
 				Btn:SetAttribute("OrgSize", Btn.ItemImage.Size)
 			end
-			local ScaledSize = UDim2.new(Btn:GetAttribute("OrgSize").X.Scale * 1.2, 0, 
+			local ScaledSize = UDim2.new(Btn:GetAttribute("OrgSize").X.Scale * 1.2, 0,
 				Btn:GetAttribute("OrgSize").Y.Scale * 1.2, 0)
 			TweenService:Create(
 				Btn.ItemImage,
@@ -130,56 +249,38 @@ function UpgradeMenu:Init()
 			UpdateWeightBtnVisual(Itm, Page01, Id)
 			ConnectHoverScale(ItemBtn)
 			local itmconn
-			local itm2conn
 			itmconn = ItemBtn.Activated:Connect(function()
 				ClickSound:Play()
 				PlayButtonError.ErrorTime = nil
-				UpgradeInfo.Detail.BuyButton.Visible = true
-				UpgradeInfo.Detail.SelectedDetail.Text = "Muscle Gain: " .. ClientDataStorage.AddComas(Itm.MuscleGain)
-				UpgradeInfo.Detail.SelectedDetail.Visible = true
-				UpgradeInfo.Detail.SelectedPrice.Visible = true
-				UpgradeInfo.Detail.SelectedPrice.Text = tonumber(Itm.Price) and tonumber(Itm.Price) > 0 and ClientDataStorage.AddComas(Itm.Price) or tonumber(Itm.Price) == 0 and "Free" or Itm.Price
-				UpgradeInfo.Detail.cash.Visible = tonumber(Itm.Price) and tonumber(Itm.Price) > 0 or false
-				UpgradeInfo.Detail.SelectedName.Visible = true
-				UpgradeInfo.Detail.SelectedName.Text = Itm.Name
-				UpgradeInfo.Detail.SelectedImage.Image = ItemBtn.ItemImage.Image
-				UpgradeInfo.Detail.SelectedImage.Visible = true
-				ItemBtn.ItemImage.Size = ItemBtn:GetAttribute("OrgSize")
-				local OldEquipped = nil
-				local OldEquippedData = nil
-				if UpgradeInfo.Detail.SelectedItem.Value == "Tool" and UpgradeInfo.Detail.SelectedItemNumber.Value then
-					OldEquipped = UpgradeInfo.Detail.SelectedItemNumber.Value
-					OldEquippedData = ClientDataStorage.Income_Item[OldEquipped]
+				local Detail = UpgradeInfo.Detail
+				local OldId = nil
+				if Detail.SelectedItem.Value == "Tool" then
+					OldId = Detail.SelectedItemNumber.Value
 				end
-				UpgradeInfo.Detail.SelectedItem.Value = "Tool"
-				UpgradeInfo.Detail.SelectedItemNumber.Value = Id
-				if OldEquipped and OldEquipped ~= Id then
-					UpdateWeightBtnVisual(OldEquippedData, Page01, OldEquipped)
+				Detail.BuyButton.Visible = true
+				Detail.SelectedDetail.Text = "Muscle Gain: " .. ClientDataStorage.AddComas(Itm.MuscleGain)
+				Detail.SelectedDetail.Visible = true
+				Detail.SelectedPrice.Visible = true
+				Detail.SelectedPrice.Text = tonumber(Itm.Price) and tonumber(Itm.Price) > 0 and ClientDataStorage.AddComas(Itm.Price) or tonumber(Itm.Price) == 0 and "Free" or Itm.Price
+				Detail.cash.Visible = tonumber(Itm.Price) and tonumber(Itm.Price) > 0 or false
+				Detail.SelectedName.Visible = true
+				Detail.SelectedName.Text = Itm.Name
+				Detail.SelectedImage.Image = ItemBtn.ItemImage.Image
+				Detail.SelectedImage.Visible = true
+				Detail.SelectedGain.Visible = false
+				Detail.SelectedMuscleGain.Visible = false
+				ItemBtn.ItemImage.Size = ItemBtn:GetAttribute("OrgSize") or ItemBtn.ItemImage.Size
+				Detail.SelectedItem.Value = "Tool"
+				Detail.SelectedItemNumber.Value = Id
+				Pending = nil
+				if OldId and OldId ~= Id and ClientDataStorage.Income_Item[OldId] then
+					UpdateWeightBtnVisual(ClientDataStorage.Income_Item[OldId], Page01, OldId)
 				end
 				UpdateWeightBtnVisual(Itm, Page01, Id)
 				UpdateBuyButton("Tool", UpgradeInfo, Id)
-				if Itm.VipItem and not LocalData.Data.Gamepasses["VIP"] then
-					NativePurchase:FireServer("VIP")
-				end
 				PlayDetailImageTween()
 			end)
-			itm2conn = ItemBtn.MouseButton1Down:Connect(function()
-				local OldEquipped = nil
-				local OldEquippedData = nil
-				if UpgradeInfo.Detail.SelectedItem.Value == "Tool" and UpgradeInfo.Detail.SelectedItemNumber.Value then
-					OldEquipped = UpgradeInfo.Detail.SelectedItemNumber.Value
-					OldEquippedData = ClientDataStorage.Income_Item[OldEquipped]
-				end
-				UpgradeInfo.Detail.SelectedItem.Value = "Tool"
-				UpgradeInfo.Detail.SelectedItemNumber.Value = Id
-				if OldEquipped then
-					UpdateWeightBtnVisual(OldEquippedData, Page01, OldEquipped)
-				end
-				UpdateWeightBtnVisual(Itm, Page01, Id)
-				UpdateBuyButton("Tool", UpgradeInfo, Id)
-			end)
 			table.insert(Connections, itmconn)
-			table.insert(Connections, itm2conn)
 		end
 	end
 
@@ -194,32 +295,76 @@ function UpgradeMenu:Init()
 			stgconn = StageBtn.Activated:Connect(function()
 				ClickSound:Play()
 				PlayButtonError.ErrorTime = nil
-				local OldStage = nil
-				local OldStageData = nil
-				if UpgradeInfo.Detail.SelectedItem.Value == "Stage" and UpgradeInfo.Detail.SelectedItemNumber.Value then
-					OldStage = UpgradeInfo.Detail.SelectedItemNumber.Value
-					OldStageData = ClientDataStorage.Stage_Item[OldStage]
+				local Detail = UpgradeInfo.Detail
+				local OldId = nil
+				if Detail.SelectedItem.Value == "Stage" then
+					OldId = Detail.SelectedItemNumber.Value
 				end
-				UpgradeInfo.Detail.BuyButton.Visible = true
-				UpgradeInfo.Detail.SelectedDetail.Text = "X" .. ClientDataStorage.AddComas(Stg.Multiplier) .. ' HP, DMG, GAIN X' .. tostring(math.round(Stg.WalkSpeed/16)) .. " Speed"
-				UpgradeInfo.Detail.SelectedDetail.Visible = true
-				UpgradeInfo.Detail.SelectedPrice.Visible = true
-				UpgradeInfo.Detail.SelectedPrice.Text = tonumber(Stg.Price) and tonumber(Stg.Price) > 0 and ClientDataStorage.AddComas(Stg.Price) or tonumber(Stg.Price) == 0 and "Free" or Stg.Price
-				UpgradeInfo.Detail.cash.Visible = tonumber(Stg.Price) and tonumber(Stg.Price) > 0 or false
-				UpgradeInfo.Detail.SelectedName.Visible = true
-				UpgradeInfo.Detail.SelectedName.Text = Stg.Name
-				UpgradeInfo.Detail.SelectedImage.Image = StageBtn.ItemImage.Image
-				UpgradeInfo.Detail.SelectedImage.Visible = true
-				UpgradeInfo.Detail.SelectedItem.Value = "Stage"
-				UpgradeInfo.Detail.SelectedItemNumber.Value = Id
-				if OldStage and OldStage ~= Id then
-					UpdateStageBtnVisual(OldStageData, Page03, OldStage)
+				Detail.BuyButton.Visible = true
+				Detail.SelectedDetail.Text = "X" .. ClientDataStorage.AddComas(Stg.Multiplier) .. ' HP, DMG, GAIN X' .. tostring(math.round(Stg.WalkSpeed / 16)) .. " Speed"
+				Detail.SelectedDetail.Visible = true
+				Detail.SelectedPrice.Visible = true
+				Detail.SelectedPrice.Text = tonumber(Stg.Price) and tonumber(Stg.Price) > 0 and ClientDataStorage.AddComas(Stg.Price) or tonumber(Stg.Price) == 0 and "Free" or Stg.Price
+				Detail.cash.Visible = tonumber(Stg.Price) and tonumber(Stg.Price) > 0 or false
+				Detail.SelectedName.Visible = true
+				Detail.SelectedName.Text = Stg.Name
+				Detail.SelectedImage.Image = StageBtn.ItemImage.Image
+				Detail.SelectedImage.Visible = true
+				Detail.SelectedGain.Visible = false
+				Detail.SelectedMuscleGain.Visible = false
+				Detail.SelectedItem.Value = "Stage"
+				Detail.SelectedItemNumber.Value = Id
+				Pending = nil
+				if OldId and OldId ~= Id and ClientDataStorage.Stage_Item[OldId + 1] then
+					UpdateStageBtnVisual(ClientDataStorage.Stage_Item[OldId + 1], Page03, OldId)
 				end
 				UpdateStageBtnVisual(Stg, Page03, Id)
 				UpdateBuyButton("Stage", UpgradeInfo, Id)
 				PlayDetailImageTween()
 			end)
 			table.insert(Connections, stgconn)
+		end
+	end
+
+	for Id, Dna in ClientDataStorage.Bag_Item do
+		local DnaBtn = Page02:FindFirstChild(Dna.Name)
+		if DnaBtn then
+			DnaBtn.tlName.Text = Dna.Name
+			UpdateDnaBtnVisual(Dna, Page02, Id)
+			DnaBtn.Visible = true
+			ConnectHoverScale(DnaBtn)
+			local dnaconn
+			dnaconn = DnaBtn.Activated:Connect(function()
+				ClickSound:Play()
+				PlayButtonError.ErrorTime = nil
+				local Detail = UpgradeInfo.Detail
+				local OldId = nil
+				if Detail.SelectedItem.Value == "Dna" then
+					OldId = Detail.SelectedItemNumber.Value
+				end
+				Detail.BuyButton.Visible = true
+				Detail.SelectedDetail.Text = "Capacity: " .. ClientDataStorage.AddComas(Dna.Capacity)
+				Detail.SelectedDetail.Visible = true
+				Detail.SelectedPrice.Visible = true
+				Detail.SelectedPrice.Text = tonumber(Dna.Price) and tonumber(Dna.Price) > 0 and ClientDataStorage.AddComas(Dna.Price) or tonumber(Dna.Price) == 0 and "Free" or Dna.Price
+				Detail.cash.Visible = tonumber(Dna.Price) and tonumber(Dna.Price) > 0 or false
+				Detail.SelectedName.Visible = true
+				Detail.SelectedName.Text = Dna.Name
+				Detail.SelectedImage.Image = DnaBtn.ItemImage.Image
+				Detail.SelectedImage.Visible = true
+				Detail.SelectedGain.Visible = false
+				Detail.SelectedMuscleGain.Visible = false
+				Detail.SelectedItem.Value = "Dna"
+				Detail.SelectedItemNumber.Value = Id
+				Pending = nil
+				if OldId and OldId ~= Id and ClientDataStorage.Bag_Item[OldId] then
+					UpdateDnaBtnVisual(ClientDataStorage.Bag_Item[OldId], Page02, OldId)
+				end
+				UpdateDnaBtnVisual(Dna, Page02, Id)
+				UpdateBuyButton("Dna", UpgradeInfo, Id)
+				PlayDetailImageTween()
+			end)
+			table.insert(Connections, dnaconn)
 		end
 	end
 
@@ -233,41 +378,40 @@ function UpgradeMenu:Init()
 				ConnectHoverScale(TransBtn)
 				local transconn
 				transconn = TransBtn.Activated:Connect(function()
+					local Detail = UpgradeInfo.Detail
 					local OldTrans = nil
-					local OldTransData = nil
-					if UpgradeInfo.Detail.SelectedItem.Value == "Transformation" and UpgradeInfo.Detail.SelectedItemStr.Value then
-						OldTrans = UpgradeInfo.Detail.SelectedItemStr.Value
-						OldTransData = TransformationList[OldTrans]
+					if Detail.SelectedItem.Value == "Transformation" and Detail.SelectedItemStr.Value ~= "" then
+						OldTrans = Detail.SelectedItemStr.Value
 					end
-					UpgradeInfo.Detail.BuyButton.Visible = table.find(LocalData.Data.Equipments.OwnedTransformations, Id) or Trans.ProductID
-					UpgradeInfo.Detail.SelectedImage.Visible = true
-					UpgradeInfo.Detail.SelectedImage.Image = TransBtn.ItemImage.Image
-					UpgradeInfo.Detail.cash.Visible = false
-					UpgradeInfo.Detail.SelectedDetail.Visible = true
-					UpgradeInfo.Detail.SelectedDetail.Text = GetTransformDetail(Trans)
+					Detail.BuyButton.Visible = table.find(LocalData.Data.Equipments.OwnedTransformations, Id) ~= nil or Trans.ProductID ~= nil
+					Detail.SelectedImage.Visible = true
+					Detail.SelectedImage.Image = TransBtn.ItemImage.Image
+					Detail.cash.Visible = false
+					Detail.SelectedDetail.Visible = true
+					Detail.SelectedDetail.Text = GetTransformDetail(Trans)
 					if TransBtn:FindFirstChild("Gain") or TransBtn:FindFirstChild("Muscle") then
-						UpgradeInfo.Detail.SelectedGain.Visible = Trans.BoostingType == "Gain" and true or false
-						UpgradeInfo.Detail.SelectedMuscleGain.Visible = Trans.BoostingType == "Gain" and true or false
-						UpgradeInfo.Detail.SelectedGain.Text = "PERMA " .. (TransBtn:FindFirstChild("Gain") and TransBtn.Gain.Text .. " HP & DMG" or "")
-						UpgradeInfo.Detail.SelectedMuscleGain.Text = "PERMA " .. (TransBtn:FindFirstChild("Muscle") and TransBtn.Muscle.Text .. " GAIN" or "")
+						Detail.SelectedGain.Visible = Trans.BoostingType == "Gain" and true or false
+						Detail.SelectedMuscleGain.Visible = Trans.BoostingType == "Gain" and true or false
+						Detail.SelectedGain.Text = "PERMA " .. (TransBtn:FindFirstChild("Gain") and TransBtn.Gain.Text .. " HP & DMG" or "")
+						Detail.SelectedMuscleGain.Text = "PERMA " .. (TransBtn:FindFirstChild("Muscle") and TransBtn.Muscle.Text .. " GAIN" or "")
 					else
-						UpgradeInfo.Detail.SelectedGain.Visible = false
-						UpgradeInfo.Detail.SelectedMuscleGain.Visible = false
+						Detail.SelectedGain.Visible = false
+						Detail.SelectedMuscleGain.Visible = false
 					end
-					UpgradeInfo.Detail.SelectedName.Visible = true
-					UpgradeInfo.Detail.SelectedName.Text = TransBtn.Name
-					UpgradeInfo.Detail.SelectedPrice.Visible = false
-					UpgradeInfo.Detail.SelectedItem.Value = "Transformation"
-					UpgradeInfo.Detail.SelectedItemNumber.Value = 0
-					UpgradeInfo.Detail.SelectedItemStr.Value = Id
-					if OldTrans and OldTrans ~= Id and OldTransData then
-						UpdateTransBtnVisual(OldTransData, Page04, OldTrans)
+					Detail.SelectedName.Visible = true
+					Detail.SelectedName.Text = TransBtn.Name
+					Detail.SelectedPrice.Visible = false
+					Detail.SelectedItem.Value = "Transformation"
+					Detail.SelectedItemNumber.Value = 0
+					Detail.SelectedItemStr.Value = Id
+					Pending = nil
+					if OldTrans and OldTrans ~= Id and TransformationList[OldTrans] then
+						UpdateTransBtnVisual(TransformationList[OldTrans], Page04, OldTrans)
 					end
 					UpdateTransBtnVisual(Trans, Page04, Id)
 					UpdateBuyButton("Transform", UpgradeInfo, Id)
 					PlayDetailImageTween()
 				end)
-
 				table.insert(Connections, transconn)
 			end
 		end
@@ -275,247 +419,230 @@ function UpgradeMenu:Init()
 
 	UpdateTransform()
 
-	local ReciveTransUpdtConn
-	ReciveTransUpdtConn = Events:WaitForChild("Transform"):WaitForChild("Update").OnClientEvent:Connect(function()
-		UpdateTransform()
-	end)
-
-	table.insert(Connections, ReciveTransUpdtConn)
-
-	local ReciveVipPurchaseConn
-	ReciveVipPurchaseConn = MarketplaceEvents:WaitForChild("ClientMessage").OnClientEvent:Connect(function(tp)
-		if tp == "SuccessPurchase" then
-			local DumbbellData = ClientDataStorage.Income_Item[11]
-			local ChairData = ClientDataStorage.Income_Item[12]
-			if DumbbellData then
-				UpdateWeightBtnVisual(DumbbellData, Page01, 11)
-			end
-			if ChairData then
-				UpdateWeightBtnVisual(ChairData, Page01, 12)
-			end
+	local function StartPassPurchase(itmType, id, key)
+		if not key then
+			PlayButtonError:Play(UpgradeInfo)
+			return
 		end
-	end)
-	table.insert(Connections, ReciveVipPurchaseConn)
-
-	for Id, Dna in ClientDataStorage.Bag_Item do
-		local DnaBtn = Page02:FindFirstChild(Dna.Name)
-		if DnaBtn then
-			DnaBtn.tlName.Text = Dna.Name
-			UpdateDnaBtnVisual(Dna, Page02, Id)
-			DnaBtn.Visible = true
-			ConnectHoverScale(DnaBtn)
-			local dnaconn
-			dnaconn = DnaBtn.Activated:Connect(function()
-				ClickSound:Play()
-				PlayButtonError.ErrorTime = nil
-				local OldDna = nil
-				local OldDnaData = nil
-				if UpgradeInfo.Detail.SelectedItem.Value == "Dna" and UpgradeInfo.Detail.SelectedItemNumber.Value then
-					OldDna = UpgradeInfo.Detail.SelectedItemNumber.Value
-					OldDnaData = ClientDataStorage.Bag_Item[OldDna]
-				end
-				UpgradeInfo.Detail.BuyButton.Visible = true
-				UpgradeInfo.Detail.SelectedDetail.Text = "Capacity: " .. ClientDataStorage.AddComas(Dna.Capacity)
-				UpgradeInfo.Detail.SelectedDetail.Visible = true
-				UpgradeInfo.Detail.SelectedPrice.Visible = true
-				UpgradeInfo.Detail.SelectedPrice.Text = tonumber(Dna.Price) and tonumber(Dna.Price) > 0 and ClientDataStorage.AddComas(Dna.Price) or tonumber(Dna.Price) == 0 and "Free" or Dna.Price
-				UpgradeInfo.Detail.cash.Visible = tonumber(Dna.Price) and tonumber(Dna.Price) > 0 or false
-				UpgradeInfo.Detail.SelectedName.Visible = true
-				UpgradeInfo.Detail.SelectedName.Text = Dna.Name
-				UpgradeInfo.Detail.SelectedImage.Image = DnaBtn.ItemImage.Image
-				UpgradeInfo.Detail.SelectedImage.Visible = true
-				UpgradeInfo.Detail.SelectedItem.Value = "Dna"
-				UpgradeInfo.Detail.SelectedItemNumber.Value = Id
-				if OldDna and OldDna ~= Id then
-					UpdateDnaBtnVisual(OldDnaData, Page02, OldDna)
-				end
-				UpdateDnaBtnVisual(Dna, Page02, Id)
-				UpdateBuyButton("Dna", UpgradeInfo, Id)
-				if Dna.VipItem and not LocalData.Data.Gamepasses["VIP"] then
-					NativePurchase:FireServer("VIP")
-				elseif Dna.Name == "Apophis" and not LocalData.Data.Gamepasses["InfiniteSize"] then
-					NativePurchase:FireServer("InfiniteSize")
-				end
-				PlayDetailImageTween()
-			end)
-			table.insert(Connections, dnaconn)
-		end
+		local BuyText = UpgradeInfo.Detail.BuyButton.BuyText
+		PlayButtonError.ErrorTime = nil
+		PlayButtonError.SavedTxt = nil
+		PlayButtonError.SavedColor = nil
+		Pending = { Type = itmType, Id = id, Pass = key }
+		BuyText.Text = "Buying…"
+		BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.BuyNow
+		NativePurchase:FireServer(key)
 	end
 
-	local cnn
+	local function EquipPendingItem(entry)
+		if entry.Type == "Tool" then
+			if ShopEvent:InvokeServer("Equip", "Tool", entry.Id) then
+				PurchaseSound:Play()
+			end
+			RefreshWeights()
+		elseif entry.Type == "Dna" then
+			if ShopEvent:InvokeServer("Equip", "Dna", entry.Id) then
+				PurchaseSound:Play()
+			end
+			RefreshDnas()
+		end
+		RefreshBuyButton()
+	end
 
-	local function purchaseorequip(double: boolean?)
-		local SellectedItmType = UpgradeInfo.Detail.SelectedItem.Value
-		local SellectedItm = UpgradeInfo.Detail.SelectedItemNumber.Value
-		local SellectedItmStr = UpgradeInfo.Detail.SelectedItemStr.Value
-		local OldEquippedId = LocalData.Data.Equipments.CurrentItem
-		local OldDnaId = LocalData.Data.Equipments.CurrentDna
-		local OldTransformId = LocalData.Data.Equipments.EquippedTransformation
-		if SellectedItm and SellectedItmType then
-			ClickSound:Play()
-			if SellectedItmType == "Tool" then
-				if table.find(LocalData.Data.Equipments.ItemsOwned, SellectedItm) or SellectedItm == 11 then
-					local EquipResult = ShopEvent:InvokeServer("Equip", SellectedItmType, SellectedItm)
-					if EquipResult then
-						task.wait(.05)
-						local SelectedItmData = ClientDataStorage.Income_Item[SellectedItm]
-						local OldItemData = ClientDataStorage.Income_Item[OldEquippedId]
-						UpdateBuyButton("Tool", UpgradeInfo, SellectedItm)
-						UpdateWeightBtnVisual(SelectedItmData, Page01, SellectedItm)
-						UpdateWeightBtnVisual(OldItemData, Page01, OldEquippedId)
-						if SellectedItm == 11 then
-							local NextItemData = ClientDataStorage.Income_Item[12]
-							UpdateWeightBtnVisual(NextItemData, Page01, 12)
-						end
-					else
-						table.remove(LocalData.Data.Equipments.ItemsOwned, SellectedItm)
-						if double then
-							PlayButtonError:Play(UpgradeInfo)
-						else
-							purchaseorequip(true)
-						end
-					end
-				else
-					if LocalData.Data.Equipments.BestItem + 1 >= SellectedItm or (SellectedItm == 12 and LocalData.Data.Equipments.BestItem == 10) or SellectedItm == 11 or (LocalData.Data.Gamepasses["VIP"] and SellectedItm <= 12) then
-						local PurchaseResult = ShopEvent:InvokeServer("Purchase", SellectedItmType, SellectedItm)
-						if PurchaseResult then
-							WaitForBestValue(function() return table.find(LocalData.Data.Equipments.ItemsOwned, SellectedItm) ~= nil end, true)
-							PurchaseSound:Play()
-							local SelectedItmData = ClientDataStorage.Income_Item[SellectedItm]
-							local OldItemData = ClientDataStorage.Income_Item[OldEquippedId]
-							UpdateBuyButton("Tool", UpgradeInfo, SellectedItm)
-							UpdateWeightBtnVisual(SelectedItmData, Page01, SellectedItm)
-							UpdateWeightBtnVisual(OldItemData, Page01, OldEquippedId)
-							if SellectedItm == 10 then
-								local twentydata = ClientDataStorage.Income_Item[12]
-								UpdateWeightBtnVisual(twentydata, Page01, 12)
-							end
-							if LocalData.Data.Equipments.BestItem == SellectedItm then
-								local NextItemData = ClientDataStorage.Income_Item[SellectedItm+1]
-								UpdateWeightBtnVisual(NextItemData, Page01, SellectedItm + 1)
-							end
-						else
-							PlayButtonError:Play(UpgradeInfo)
-						end
-					else
-						PlayButtonError:Play(UpgradeInfo)
-					end
+	local function BuyOrEquip()
+		if not LocalData.IsLoaded or not LocalData.Data.Equipments then
+			return
+		end
+
+		local Detail = UpgradeInfo.Detail
+		local ItmType = Detail.SelectedItem.Value
+		local Id = Detail.SelectedItemNumber.Value
+		local Str = Detail.SelectedItemStr.Value
+		if ItmType == "" then
+			return
+		end
+
+		ClickSound:Play()
+
+		if ItmType == "Tool" then
+			local data = ClientDataStorage.Income_Item[Id]
+			if not data then
+				return
+			end
+			if IsSpecial(data) then
+				local key = PassKey(data)
+				if not HasPass(key) then
+					StartPassPurchase("Tool", Id, key)
+					return
 				end
-			elseif SellectedItmType == "Stage" then
-				if LocalData.Data.Equipments.BestStage >= SellectedItm then
-					local EquipResult = ShopEvent:InvokeServer("Equip", SellectedItmType, SellectedItm)
-					if EquipResult then
-						task.wait(.05)
-						local SelectedStageData = ClientDataStorage.Stage_Item[SellectedItm]
-						local OldStageData = ClientDataStorage.Stage_Item[OldEquippedId]
-						UpdateBuyButton("Stage", UpgradeInfo, SellectedItm)
-						UpdateStageBtnVisual(SelectedStageData, Page03, SellectedItm)
-						UpdateStageBtnVisual(OldStageData, Page03, OldEquippedId)
-					else
-						PlayButtonError:Play(UpgradeInfo)
-					end
-				elseif (LocalData.Data.Equipments.BestStage + 1 == SellectedItm) or (ClientDataStorage.Reborns[LocalData.Data.Stats.Reborns].Stage + 1 >= SellectedItm) then
-					local OldStageId = LocalData.Data.Equipments.BestStage
-					local SavedItemsOwnedData = LocalData.Data.Equipments.ItemsOwned
-					local BuyResult = ShopEvent:InvokeServer("Purchase", SellectedItmType, SellectedItm)
-					if BuyResult then
-						task.wait(.05)
-						local WaitResult = SaveWaitForUpdateStageInData(OldStageId, SellectedItm)
-						if not WaitResult then
-							LocalData.Data.Equipments.BestStage = SellectedItm
-						end
-						PurchaseSound:Play()
-						StagePurchaseSound:Play()
-						local SelectedStageData = ClientDataStorage.Stage_Item[SellectedItm+1]
-						local NextStageData = ClientDataStorage.Stage_Item[SellectedItm + 2]
-						local OldStageData = ClientDataStorage.Stage_Item[OldStageId+1]
-						UpdateBuyButton("Stage", UpgradeInfo, SellectedItm)
-						UpdateStageBtnVisual(SelectedStageData, Page03, SellectedItm)
-						UpdateStageBtnVisual(OldStageData, Page03, OldStageId)
-						UpdateStageBtnVisual(NextStageData, Page03, SellectedItm + 1)
-						for _, ItmId in SavedItemsOwnedData do
-							local ItmData = ClientDataStorage.Income_Item[ItmId]
-							UpdateWeightBtnVisual(ItmData, Page01, ItmId)
-						end
-						for Id, Itm in ClientDataStorage.Income_Item do
-							UpdateWeightBtnVisual(Itm, Page01, Id)
-						end
-					else
-						PlayButtonError:Play(UpgradeInfo)
-					end
-				elseif LocalData.Data.Equipments.BestStage + 1 < SellectedItm then
+			end
+			if OwnsTool(Id) then
+				if LocalData.Data.Equipments.CurrentItem == Id then
+					UpdateBuyButton("Tool", UpgradeInfo, Id)
+					return
+				end
+				if ShopEvent:InvokeServer("Equip", "Tool", Id) then
+					RefreshWeights()
+					UpdateBuyButton("Tool", UpgradeInfo, Id)
+				else
 					PlayButtonError:Play(UpgradeInfo)
 				end
-			elseif SellectedItmType == "Dna" then
-				if table.find(LocalData.Data.Equipments.OwnedDnas, SellectedItm) or (SellectedItm == 8 and LocalData.Data.Gamepasses["VIP"]) or (SellectedItm == #ClientDataStorage.Bag_Item and LocalData.Data.Gamepasses["InfiniteSize"]) then
-					local EquipResult = ShopEvent:InvokeServer("Equip", SellectedItmType, SellectedItm)
-					if EquipResult then
-						task.wait(.05)
-						local SelectedItmData = ClientDataStorage.Bag_Item[SellectedItm]
-						local OldItemData = ClientDataStorage.Bag_Item[OldDnaId]
-						UpdateBuyButton("Dna", UpgradeInfo, SellectedItm)
-						UpdateDnaBtnVisual(SelectedItmData, Page02, SellectedItm)
-						UpdateDnaBtnVisual(OldItemData, Page02, OldDnaId)
+			elseif ToolUnlocked(Id) then
+				if ShopEvent:InvokeServer("Purchase", "Tool", Id) then
+					PurchaseSound:Play()
+					RefreshWeights()
+					UpdateBuyButton("Tool", UpgradeInfo, Id)
+				else
+					PlayButtonError:Play(UpgradeInfo)
+				end
+			else
+				PlayButtonError:Play(UpgradeInfo)
+			end
+		elseif ItmType == "Dna" then
+			local data = ClientDataStorage.Bag_Item[Id]
+			if not data then
+				return
+			end
+			if IsSpecial(data) then
+				local key = PassKey(data)
+				if not HasPass(key) then
+					StartPassPurchase("Dna", Id, key)
+					return
+				end
+			end
+			if OwnsDna(Id) then
+				local ownKey = DnaOwnKey(data, Id)
+				if LocalData.Data.Equipments.CurrentDna == ownKey then
+					UpdateBuyButton("Dna", UpgradeInfo, Id)
+					return
+				end
+				if ShopEvent:InvokeServer("Equip", "Dna", Id) then
+					RefreshDnas()
+					UpdateBuyButton("Dna", UpgradeInfo, Id)
+				else
+					PlayButtonError:Play(UpgradeInfo)
+				end
+			elseif DnaUnlocked(Id) then
+				if ShopEvent:InvokeServer("Purchase", "Dna", Id) then
+					PurchaseSound:Play()
+					RefreshDnas()
+					UpdateBuyButton("Dna", UpgradeInfo, Id)
+				else
+					PlayButtonError:Play(UpgradeInfo)
+				end
+			else
+				PlayButtonError:Play(UpgradeInfo)
+			end
+		elseif ItmType == "Stage" then
+			local eq = LocalData.Data.Equipments
+			if eq.BestStage >= Id then
+				if eq.CurrentStage == Id then
+					UpdateBuyButton("Stage", UpgradeInfo, Id)
+					return
+				end
+				if ShopEvent:InvokeServer("Equip", "Stage", Id) then
+					RefreshStages()
+					UpdateBuyButton("Stage", UpgradeInfo, Id)
+				else
+					PlayButtonError:Play(UpgradeInfo)
+				end
+			else
+				local rebornData = ClientDataStorage.Reborns[LocalData.Data.Stats.Reborns]
+				local rebornStage = rebornData and rebornData.Stage or 0
+				if Id == eq.BestStage + 1 or rebornStage + 1 >= Id then
+					if ShopEvent:InvokeServer("Purchase", "Stage", Id) then
+						PurchaseSound:Play()
+						StagePurchaseSound:Play()
+						RefreshStages()
+						RefreshWeights()
+						RefreshDnas()
+						UpdateBuyButton("Stage", UpgradeInfo, Id)
 					else
 						PlayButtonError:Play(UpgradeInfo)
 					end
 				else
-					local CanBuy = SellectedItm <= 9 and LocalData.Data.Gamepasses["VIP"]
-					if CanBuy or LocalData.Data.Equipments.BestDna + 1 >= SellectedItm or (SellectedItm == 9 and LocalData.Data.Equipments.BestDna == 7) or SellectedItm == 8 or SellectedItm == #ClientDataStorage.Bag_Item then
-						local PurchaseResult = ShopEvent:InvokeServer("Purchase", SellectedItmType, SellectedItm)
-						if PurchaseResult then
-							WaitForBestValue(function() return LocalData.Data.Equipments.BestDna end, SellectedItm)
-							PurchaseSound:Play()
-							local SelectedItmData = ClientDataStorage.Bag_Item[SellectedItm]
-							local OldItemData = ClientDataStorage.Bag_Item[OldDnaId]
-							UpdateBuyButton("Tool", UpgradeInfo, SellectedItm)
-							UpdateDnaBtnVisual(SelectedItmData, Page02, SellectedItm)
-							UpdateDnaBtnVisual(OldItemData, Page02, OldDnaId)
-							if SellectedItm == 7 then
-								local twentydata = ClientDataStorage.Bag_Item[9]
-								UpdateDnaBtnVisual(twentydata, Page02, 9)
-							end
-							if LocalData.Data.Equipments.BestDna == SellectedItm then
-								local NextItemData = ClientDataStorage.Bag_Item[SellectedItm+1]
-								UpdateDnaBtnVisual(NextItemData, Page02, SellectedItm + 1)
-							end
-						else
-							PlayButtonError:Play(UpgradeInfo)
-						end
-					else
-						PlayButtonError:Play(UpgradeInfo)
-					end
+					PlayButtonError:Play(UpgradeInfo)
 				end
-			elseif SellectedItmType == "Transformation" and SellectedItmStr then
-				if table.find(LocalData.Data.Equipments.OwnedTransformations, SellectedItmStr) then
-					local EquipResult = ShopEvent:InvokeServer("Equip", SellectedItmType, SellectedItmStr)
-					if EquipResult then
-						task.wait(.05)
-						local SellectedTransformData = TransformationList[SellectedItmStr]
-						local OldTransformationData = TransformationList[OldTransformId]
-						UpdateBuyButton("Transform", UpgradeInfo, SellectedItmStr)
-						if not SellectedTransformData then
-							return
-						end
-						UpdateTransBtnVisual(SellectedTransformData, Page04, SellectedItmStr)
-						if OldTransformationData then
-							UpdateTransBtnVisual(OldTransformationData, Page04, OldTransformId)
-						end
-					else
-						PlayButtonError:Play(UpgradeInfo)
+			end
+		elseif ItmType == "Transformation" and Str ~= "" then
+			if table.find(LocalData.Data.Equipments.OwnedTransformations, Str) then
+				if ShopEvent:InvokeServer("Equip", "Transformation", Str) then
+					local TransData = TransformationList[Str]
+					if TransData then
+						UpdateTransBtnVisual(TransData, Page04, Str)
 					end
+					UpdateBuyButton("Transform", UpgradeInfo, Str)
 				else
-					MarketplaceEvents:FindFirstChild("NativePurchase"):FireServer(SellectedItmStr)
+					PlayButtonError:Play(UpgradeInfo)
 				end
+			else
+				NativePurchase:FireServer(Str)
 			end
 		end
 	end
 
-	cnn = UpgradeInfo.Detail.BuyButton.MouseButton1Click:Connect(function()
-		purchaseorequip()
-	end)
+	local buyconn
+	buyconn = UpgradeInfo.Detail.BuyButton.MouseButton1Click:Connect(BuyOrEquip)
+	table.insert(Connections, buyconn)
 
-	table.insert(Connections, cnn)
+	local transupdtconn
+	transupdtconn = Events:WaitForChild("Transform"):WaitForChild("Update").OnClientEvent:Connect(function()
+		UpdateTransform()
+	end)
+	table.insert(Connections, transupdtconn)
+
+	local msgconn
+	msgconn = MarketplaceEvents:WaitForChild("ClientMessage").OnClientEvent:Connect(function(tp, passName)
+		if tp ~= "SuccessPurchase" then
+			return
+		end
+		RefreshWeights()
+		RefreshDnas()
+		local entry = Pending
+		if entry and (passName == nil or passName == entry.Pass) then
+			Pending = nil
+			EquipPendingItem(entry)
+		else
+			RefreshBuyButton()
+		end
+	end)
+	table.insert(Connections, msgconn)
+
+	local promptconn
+	promptconn = MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(plr, gamePassId, wasPurchased)
+		if plr ~= LocalPlayer or wasPurchased then
+			return
+		end
+		local entry = Pending
+		if not entry then
+			return
+		end
+		local passData = ClientDataStorage.GamePass[entry.Pass]
+		if passData and passData.Id ~= gamePassId then
+			return
+		end
+		Pending = nil
+		RefreshBuyButton()
+	end)
+	table.insert(Connections, promptconn)
+
+	local dataconn
+	dataconn = MainRemote.OnClientEvent:Connect(function(tp, dt)
+		if tp ~= "UpdateLocalData" then
+			return
+		end
+		if type(dt) == "table" then
+			LocalData.Data = dt
+			LocalData.IsLoaded = true
+		end
+		RefreshWeights()
+		RefreshDnas()
+		RefreshStages()
+		if not Pending then
+			RefreshBuyButton()
+		end
+	end)
+	table.insert(Connections, dataconn)
 end
 
 function UpgradeMenu:Stop()

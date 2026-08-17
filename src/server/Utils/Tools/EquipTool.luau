@@ -1,6 +1,5 @@
 local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local MarketplaceService = game:GetService("MarketplaceService")
 
 local Services = ServerScriptService:WaitForChild("Services")
 local MainRemote = ReplicatedStorage:WaitForChild("RemoteEvent")
@@ -13,13 +12,12 @@ local RemoveFunc = require("./RemoveWeight")
 local EquipFunc = require("../GiveAndLoadTool")
 
 local Items = ClientDataStorageMdl.Income_Item
-local GamePasses = ClientDataStorageMdl.GamePass
 
 local function IsSpecial(data)
 	return data ~= nil and (data.VipItem == true or data.GamePassItem == true)
 end
 
-local function RequiredPass(data)
+local function PassKey(data)
 	if data.GamePassKey then
 		return data.GamePassKey
 	end
@@ -30,52 +28,44 @@ local function RequiredPass(data)
 end
 
 return function(plr: Player, ToolId: number)
-	local ItmData = Items[ToolId]
-	if not ItmData then
+	if type(ToolId) ~= "number" or ToolId % 1 ~= 0 or ToolId < 1 then
 		return false
 	end
 
-	local special = IsSpecial(ItmData)
-	local passKey = special and RequiredPass(ItmData) or nil
-
-	if special then
-		local passData = passKey and GamePasses[passKey]
-		if not passData then
-			return false
-		end
-		local pdata = DataManager:GetPlayerData(plr)
-		if not pdata then
-			return false
-		end
-		if not pdata.Gamepasses[passKey] then
-			pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, plr, passData.Id)
-			return false
-		end
+	local data = Items[ToolId]
+	if not data then
+		return false
 	end
 
-	local EquipResult = false
+	local equipped = false
+
 	DataManager:UpdatePlayerData(plr, function(dt)
-		if special then
-			if not passKey or not dt.Gamepasses[passKey] then
+		local eq = dt.Equipments
+		if type(eq.ItemsOwned) ~= "table" then
+			eq.ItemsOwned = { 1 }
+		end
+		if not table.find(eq.ItemsOwned, 1) then
+			table.insert(eq.ItemsOwned, 1)
+		end
+
+		if IsSpecial(data) then
+			local key = PassKey(data)
+			if not key or not dt.Gamepasses[key] then
 				return
 			end
-			if not table.find(dt.Equipments.ItemsOwned, ToolId) then
-				table.insert(dt.Equipments.ItemsOwned, ToolId)
+			if not table.find(eq.ItemsOwned, ToolId) then
+				table.insert(eq.ItemsOwned, ToolId)
 			end
-		elseif not table.find(dt.Equipments.ItemsOwned, ToolId) then
+		elseif not table.find(eq.ItemsOwned, ToolId) then
 			return
 		end
 
-		if dt.Equipments.CurrentItem == ToolId then
-			EquipResult = true
-			return
-		end
-
-		dt.Equipments.CurrentItem = ToolId
+		eq.CurrentItem = ToolId
 		RemoveFunc(plr)
 		EquipFunc(plr, ToolId)
-		EquipResult = true
+		equipped = true
 		MainRemote:FireClient(plr, "UpdateLocalData", dt)
 	end)
-	return EquipResult
+
+	return equipped
 end

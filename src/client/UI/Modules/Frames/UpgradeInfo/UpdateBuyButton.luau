@@ -9,115 +9,104 @@ local LocalData = require(Client:WaitForChild("LocalData"))
 local ClientDataStorage = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
 local Transf = require(Public:WaitForChild("Transformations"))
 
+local function IsSpecial(data)
+	return data ~= nil and (data.VipItem == true or data.GamePassItem == true)
+end
+
+local function PassKey(data)
+	if data.GamePassKey then
+		return data.GamePassKey
+	end
+	if data.VipItem then
+		return "VIP"
+	end
+	return nil
+end
+
+local function DnaOwnKey(data, id)
+	if data.GamePassItem then
+		return data.Name
+	end
+	return id
+end
+
+local function SetState(BuyText, state)
+	if state == "Equipped" then
+		BuyText.Text = "Equipped"
+		BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equipped
+	elseif state == "Equip" then
+		BuyText.Text = "Equip"
+		BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equip
+	else
+		BuyText.Text = "Buy Now"
+		BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.BuyNow
+	end
+end
+
 return function(itm_type, UpgradeInfo, Id)
+	if not LocalData.Data or not LocalData.Data.Equipments then
+		return
+	end
+
+	local BuyButton = UpgradeInfo.Detail.BuyButton
+	local BuyText = BuyButton.BuyText
+	local Equipments = LocalData.Data.Equipments
+	local Gamepasses = LocalData.Data.Gamepasses or {}
+
 	if itm_type == "Tool" then
-		if Id == 11 then
-			local IsOwned = LocalData.Data.Gamepasses["VIP"]
-			if IsOwned then
-				if LocalData.Data.Equipments.CurrentItem == Id then
-					UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equipped"
-					UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equipped
-				else
-					UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equip"
-					UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equip
-				end
-			else
-				UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.BuyNow
-				UpgradeInfo.Detail.BuyButton.BuyText.Text = "Buy Now"
-			end
-		else
-			local IsOwned = table.find(LocalData.Data.Equipments.ItemsOwned, Id)
-			if IsOwned then
-				if LocalData.Data.Equipments.CurrentItem == Id then
-					UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equipped"
-					UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equipped
-				else
-					UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equip"
-					UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equip
-				end
-			else
-				UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.BuyNow
-				UpgradeInfo.Detail.BuyButton.BuyText.Text = "Buy Now"
-			end
-		end
-	elseif itm_type == "Stage" then
-		local IsOwned = LocalData.Data.Equipments.BestStage >= Id
-		if IsOwned then
-			if LocalData.Data.Equipments.CurrentStage == Id then
-				UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equipped"
-				UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equipped
-			else
-				UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equip"
-				UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equip
-			end
-		else
-			UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.BuyNow
-			UpgradeInfo.Detail.BuyButton.BuyText.Text = "Buy Now"
-		end
-	elseif itm_type == "Dna" then
-		if Id == #ClientDataStorage.Bag_Item then
-			local IsOwned = LocalData.Data.Gamepasses["InfiniteSize"]
-			if IsOwned then
-				if LocalData.Data.Equipments.CurrentDna == "Apophis" then
-					UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equipped"
-					UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equipped
-				else
-					UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equip"
-					UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equip
-				end
-			else
-				UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.BuyNow
-				UpgradeInfo.Detail.BuyButton.BuyText.Text = "Buy Now"
-			end
+		local data = ClientDataStorage.Income_Item[Id]
+		if not data then
 			return
 		end
-		if Id == 8 then
-			local IsOwned = LocalData.Data.Gamepasses["VIP"]
-			if IsOwned then
-				if LocalData.Data.Equipments.CurrentDna == Id then
-					UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equipped"
-					UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equipped
-				else
-					UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equip"
-					UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equip
-				end
-			else
-				UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.BuyNow
-				UpgradeInfo.Detail.BuyButton.BuyText.Text = "Buy Now"
-			end
+		BuyButton.Visible = true
+		local Owned
+		if IsSpecial(data) then
+			local key = PassKey(data)
+			Owned = key ~= nil and Gamepasses[key] == true
 		else
-			local IsOwned = table.find(LocalData.Data.Equipments.OwnedDnas, Id)
-			if IsOwned then
-				if LocalData.Data.Equipments.CurrentDna == Id then
-					UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equipped"
-					UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equipped
-				else
-					UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equip"
-					UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equip
-				end
-			else
-				UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.BuyNow
-				UpgradeInfo.Detail.BuyButton.BuyText.Text = "Buy Now"
-			end
+			Owned = table.find(Equipments.ItemsOwned, Id) ~= nil
+		end
+		if Owned then
+			SetState(BuyText, Equipments.CurrentItem == Id and "Equipped" or "Equip")
+		else
+			SetState(BuyText, "BuyNow")
+		end
+	elseif itm_type == "Dna" then
+		local data = ClientDataStorage.Bag_Item[Id]
+		if not data then
+			return
+		end
+		BuyButton.Visible = true
+		local ownKey = DnaOwnKey(data, Id)
+		local Owned
+		if IsSpecial(data) then
+			local key = PassKey(data)
+			Owned = key ~= nil and Gamepasses[key] == true
+		else
+			Owned = table.find(Equipments.OwnedDnas, ownKey) ~= nil
+		end
+		if Owned then
+			SetState(BuyText, Equipments.CurrentDna == ownKey and "Equipped" or "Equip")
+		else
+			SetState(BuyText, "BuyNow")
+		end
+	elseif itm_type == "Stage" then
+		BuyButton.Visible = true
+		if Equipments.BestStage >= Id then
+			SetState(BuyText, Equipments.CurrentStage == Id and "Equipped" or "Equip")
+		else
+			SetState(BuyText, "BuyNow")
 		end
 	elseif itm_type == "Transform" then
-		local IsOwned = table.find(LocalData.Data.Equipments.OwnedTransformations, Id)
-		local Equipped = LocalData.Data.Equipments.EquippedTransformation == Id
-		if IsOwned then
-			if Equipped then
-				UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equipped"
-				UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equipped
-			else
-				UpgradeInfo.Detail.BuyButton.BuyText.Text = "Equip"
-				UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.Equip
-			end
+		local Owned = table.find(Equipments.OwnedTransformations, Id) ~= nil
+		if Owned then
+			BuyButton.Visible = true
+			SetState(BuyText, Equipments.EquippedTransformation == Id and "Equipped" or "Equip")
+		elseif Transf[Id] and Transf[Id].ProductID then
+			BuyButton.Visible = true
+			SetState(BuyText, "BuyNow")
 		else
-			if Transf[Id].ProductID then
-				UpgradeInfo.Detail.BuyButton.BuyText.TextColor3 = ClientDataStorage.GuiBtnColor.BuyNow
-				UpgradeInfo.Detail.BuyButton.BuyText.Text = "Buy Now"
-			else
-				UpgradeInfo.Detail.BuyButton.Visible = false
-			end
+			BuyButton.Visible = false
 		end
 	end
 end

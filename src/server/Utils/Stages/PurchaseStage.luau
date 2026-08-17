@@ -14,6 +14,43 @@ local GiveAndLoadTool = require("../GiveAndLoadTool")
 local ResizePlr = require("../ResizePlr")
 local PlayPurchaseEffect = require("./PlayPurchaseEffect")
 
+local function IsSpecial(data)
+	return data ~= nil and (data.VipItem == true or data.GamePassItem == true)
+end
+
+local function KeepTool(dt, id)
+	if type(id) ~= "number" then
+		return false
+	end
+	local data = ClientDataStorage.Income_Item[id]
+	if not IsSpecial(data) then
+		return false
+	end
+	local key = data.GamePassKey or (data.VipItem and "VIP") or nil
+	return key ~= nil and dt.Gamepasses[key] == true
+end
+
+local function KeepDna(dt, entry)
+	if type(entry) == "string" then
+		for _, data in ipairs(ClientDataStorage.Bag_Item) do
+			if data.Name == entry and IsSpecial(data) then
+				local key = data.GamePassKey or (data.VipItem and "VIP") or nil
+				return key ~= nil and dt.Gamepasses[key] == true
+			end
+		end
+		return false
+	end
+	if type(entry) ~= "number" then
+		return false
+	end
+	local data = ClientDataStorage.Bag_Item[entry]
+	if not IsSpecial(data) then
+		return false
+	end
+	local key = data.GamePassKey or (data.VipItem and "VIP") or nil
+	return key ~= nil and dt.Gamepasses[key] == true
+end
+
 return function(plr: Player, stageId: number)
 	if type(stageId) ~= "number" or stageId % 1 ~= 0 or stageId < 0 then
 		return false
@@ -40,6 +77,19 @@ return function(plr: Player, stageId: number)
 			return
 		end
 
+		if type(equipments.ItemsOwned) ~= "table" then
+			equipments.ItemsOwned = { 1 }
+		end
+		if type(equipments.OwnedDnas) ~= "table" then
+			equipments.OwnedDnas = { 1 }
+		end
+		if type(equipments.BestItem) ~= "number" or equipments.BestItem < 1 then
+			equipments.BestItem = 1
+		end
+		if type(equipments.BestDna) ~= "number" or equipments.BestDna < 1 then
+			equipments.BestDna = 1
+		end
+
 		dt.Stats.Coins = 0
 		dt.Stats.CurrentMuscle = 0
 		dt.leaderstats.Muscle = 0
@@ -47,18 +97,49 @@ return function(plr: Player, stageId: number)
 		if stageId > equipments.BestStage then
 			equipments.BestStage = stageId
 		end
+		equipments.CurrentStage = stageId
+		dt.leaderstats.Stage = stageId
 
+		local keptItems = { 1 }
+		for _, id in ipairs(equipments.ItemsOwned) do
+			if id ~= 1 and KeepTool(dt, id) and not table.find(keptItems, id) then
+				table.insert(keptItems, id)
+			end
+		end
+		equipments.ItemsOwned = keptItems
 		equipments.CurrentItem = 1
-		equipments.ItemsOwned = { 1 }
 
-		RemoteEvent:FireClient(plr, "UpdateLocalData", dt)
-		RemoteEvent:FireClient(plr, "UpdateBar", "Coins", dt.Stats.Coins)
-		RemoteEvent:FireClient(plr, "UpdateBar", "Muscle", dt.Stats.CurrentMuscle)
+		local keptDnas = { 1 }
+		for _, entry in ipairs(equipments.OwnedDnas) do
+			if entry ~= 1 and KeepDna(dt, entry) and not table.find(keptDnas, entry) then
+				table.insert(keptDnas, entry)
+			end
+		end
+		equipments.OwnedDnas = keptDnas
+		equipments.CurrentDna = 1
+
+		local speed = nextStageData.WalkSpeed
+		if dt.Gamepasses["FastRunner"] then
+			speed *= 2
+		end
+		if dt.Settings.Conceal then
+			speed = dt.Settings.ConcealSpeed
+		end
+
+		local character = plr.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.WalkSpeed = speed
+		end
 
 		RemoveWeight(plr)
 		GiveAndLoadTool(plr, 1)
 		PlayPurchaseEffect(plr, stageId)
 		ResizePlr(plr, 0)
+
+		RemoteEvent:FireClient(plr, "UpdateLocalData", dt)
+		RemoteEvent:FireClient(plr, "UpdateBar", "Coins", dt.Stats.Coins)
+		RemoteEvent:FireClient(plr, "UpdateBar", "Muscle", dt.Stats.CurrentMuscle)
 
 		purchased = true
 	end)
@@ -66,14 +147,16 @@ return function(plr: Player, stageId: number)
 	if purchased then
 		local badgeId = ClientDataStorage.BadgeID["Stage" .. stageId]
 		if badgeId then
-			local ok, hasBadge = pcall(function()
-				return BadgeService:UserHasBadgeAsync(plr.UserId, badgeId)
-			end)
-			if ok and not hasBadge then
-				pcall(function()
-					BadgeService:AwardBadgeAsync(plr.UserId, badgeId)
+			task.spawn(function()
+				local ok, hasBadge = pcall(function()
+					return BadgeService:UserHasBadgeAsync(plr.UserId, badgeId)
 				end)
-			end
+				if ok and not hasBadge then
+					pcall(function()
+						BadgeService:AwardBadgeAsync(plr.UserId, badgeId)
+					end)
+				end
+			end)
 		end
 	end
 
