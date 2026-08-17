@@ -1,6 +1,5 @@
 {
   "properties": {
-    "Scale": 1.075685739517212,
     "Grip": [
       -1.1920928955078125e-7,
       1.1920928955078125e-7,
@@ -15,6 +14,10 @@
       -3.0971967213133667e-9,
       0.22006931900978088
     ],
+    "ToolTip": "Lift To Gain Muscle",
+    "Scale": 1.075685739517212,
+    "CanBeDropped": false,
+    "SourceAssetId": 77403642681542.0,
     "ModelMeshCFrame": [
       25836.9296875,
       1688.43310546875,
@@ -29,7 +32,7 @@
       -9.20154775485571e-7,
       1.0000120401382446
     ],
-    "SourceAssetId": 77403642681542.0,
+    "TextureContent": "rbxassetid://105055395115678",
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
@@ -55,10 +58,7 @@
           ]
         ]
       }
-    },
-    "TextureContent": "rbxassetid://105055395115678",
-    "ToolTip": "Lift To Gain Muscle",
-    "CanBeDropped": false
+    }
   },
   "attributes": {
     "Rojo_Target_PrimaryPart": "3557485ec814c7650a89c1330000c030"

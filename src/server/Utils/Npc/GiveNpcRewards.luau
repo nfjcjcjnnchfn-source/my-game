@@ -36,13 +36,22 @@ local function ResolveKiller(model: Model): Player?
 	return plr
 end
 
-local function MatchesPath(plr: Player, config): boolean
-	local faction = NpcConfig.GetFaction(config)
+local function GetPlayerRace(plr: Player): string?
+	local race = BloodlineData.GetRace(HiddenStats.Get(plr, "BloodlineRace"))
+	if race then
+		return race
+	end
+
+	return BloodlineData.GetRace(plr:GetAttribute("BloodlineRace"))
+end
+
+local function MatchesPath(plr: Player, config, modelName: string?): boolean
+	local faction = NpcConfig.ResolveFaction(modelName, config)
 	if not faction then
 		return true
 	end
 
-	local race = BloodlineData.GetRace(HiddenStats.Get(plr, "BloodlineRace"))
+	local race = GetPlayerRace(plr)
 	if not race then
 		return true
 	end
@@ -67,7 +76,7 @@ return function(model: Model, config): boolean
 		return true
 	end
 
-	if not MatchesPath(plr, config) then
+	if not MatchesPath(plr, config, model.Name) then
 		return false
 	end
 

@@ -96,6 +96,11 @@ NpcConfig.GodSkill = {
 	Duration = 3,
 };
 
+NpcConfig.Factions = {
+	{ Key = "angel", Name = "Angel" },
+	{ Key = "demon", Name = "Demon" },
+};
+
 NpcConfig.Configs = {
 
 	["Boss_1"] = {
@@ -139,7 +144,7 @@ NpcConfig.Configs = {
 		BloodlineCost = 10,
 		IsBoss = false,
 		GiveRewards = true,
-		Faction = nil,
+		Faction = "Angel",
 
 		WalkSpeed = 16,
 		AggroRadius = 100,
@@ -162,7 +167,7 @@ NpcConfig.Configs = {
 		BloodlineCost = 10,
 		IsBoss = false,
 		GiveRewards = true,
-		Faction = nil,
+		Faction = "Demon",
 
 		WalkSpeed = 16,
 		AggroRadius = 100,
@@ -263,7 +268,38 @@ function NpcConfig.GetFaction(config): string?
 		return nil
 	end
 
+	for _, entry in NpcConfig.Factions do
+		if faction:lower() == entry.Key then
+			return entry.Name
+		end
+	end
+
 	return faction
+end
+
+function NpcConfig.GetFactionFromName(modelName: any): string?
+	if type(modelName) ~= "string" or modelName == "" then
+		return nil
+	end
+
+	local lowered = modelName:lower();
+
+	for _, entry in NpcConfig.Factions do
+		if lowered:find(entry.Key, 1, true) then
+			return entry.Name
+		end
+	end
+
+	return nil
+end
+
+function NpcConfig.ResolveFaction(modelName: any, config): string?
+	local faction = NpcConfig.GetFaction(config);
+	if faction then
+		return faction
+	end
+
+	return NpcConfig.GetFactionFromName(modelName)
 end
 
 function NpcConfig.GetRespawnDelay(modelName: string): number

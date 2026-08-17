@@ -1,6 +1,5 @@
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Title = {};
@@ -9,84 +8,178 @@ local ServerBBStorage = ServerStorage:WaitForChild("ServerBBGuiStorage")
 local DataModule = require(ServerScriptService:WaitForChild("Services"):WaitForChild("DataManager"))
 local GetRank = require(ServerScriptService:WaitForChild("Utils"):WaitForChild("GetRank"))
 local GetFame = require(ServerScriptService:WaitForChild("Utils"):WaitForChild("GetFame"))
-local Remote = ReplicatedStorage:WaitForChild("RemoteEvent")
 
-function Title:Create(Plr, Char)
-	coroutine.wrap(function()
-		if Char:FindFirstChild("Head"):FindFirstChild("TitleGui") then
-			self:Update()
-			return
-		end
-		local PlrTitle = ServerBBStorage:FindFirstChild("TitleGui"):Clone()
-
-		PlrTitle.Parent = Char:FindFirstChild("Head")
-		local Attach = Instance.new("Attachment")
-		Attach.Name = "TitleAttachment"
-		Attach.Position = Vector3.new(0, Char.Head.Size.Y, 0)
-		Attach.Parent = Char:FindFirstChild("Head")
-
-		local DefS = Char.Humanoid.HeadScale.Value
-		PlrTitle.Size = UDim2.new(DefS * 3.2, 0, DefS, 0)
-		PlrTitle.StudsOffset = Vector3.new(0, DefS, 0)
-
-		PlrTitle.Adornee = Attach
-
-		self:Update(Plr, Char)
-	end)()
+local function SafeNumber(value: any): number
+	local number = tonumber(value)
+	if not number or number ~= number or number == math.huge or number == -math.huge or number < 0 then
+		return 0
+	end
+	return number
 end
 
-function Title:Update(Plr, Char, local_DefS : number?)
-	coroutine.wrap(function()
-		local PlrTitle = Char:FindFirstChild("Head"):FindFirstChild("TitleGui")
-		PlrTitle:FindFirstChild("tlName").Text = Plr.Name
+local function GetTitleGui(Char: Model?)
+	if not Char then
+		return nil
+	end
 
+	local Head = Char:FindFirstChild("Head")
+	if not Head then
+		return nil
+	end
+
+	return Head:FindFirstChild("TitleGui")
+end
+
+local function GetHeadScale(Char: Model?): number
+	if not Char then
+		return 1
+	end
+
+	local Humanoid = Char:FindFirstChildOfClass("Humanoid")
+	if not Humanoid then
+		return 1
+	end
+
+	local scale = Humanoid:FindFirstChild("HeadScale")
+	if not scale then
+		return 1
+	end
+
+	return scale.Value
+end
+
+local function ApplyData(Plr: Player, PlrTitle)
+	local PlrData = DataModule:GetPlayerData(Plr)
+	if not PlrData then
+		return
+	end
+
+	local nameLabel = PlrTitle:FindFirstChild("tlName")
+	if nameLabel then
+		nameLabel.Text = Plr.Name
+	end
+
+	local settings = PlrData.Settings
+	local Conceal = settings and settings.Conceal
+	local RankReveal = settings and settings.RankReveal
+
+	local rank_data
+	if Conceal and not RankReveal then
+		rank_data = GetRank(SafeNumber(settings.ConcealPower))
+	else
+		rank_data = GetRank(SafeNumber(PlrData.Stats.TotalMuscle))
+	end
+
+	local fame_data = GetFame(SafeNumber(PlrData.Stats.CurrentFame))
+
+	local rankLabel = PlrTitle:FindFirstChild("tlRank")
+	if rankLabel and rank_data then
+		rankLabel.Text = rank_data.Name
+		rankLabel.TextColor3 = rank_data.Color or Color3.fromRGB(255, 255, 255)
+	end
+
+	local fameLabel = PlrTitle:FindFirstChild("FameTxt")
+	if fameLabel and fame_data then
+		fameLabel.Text = fame_data.Title
+		fameLabel.TextColor3 = fame_data.Color or Color3.fromRGB(255, 255, 255)
+		fameLabel.TextStrokeColor3 = fame_data.StrokeColor or Color3.fromRGB(0, 0, 0)
+		fameLabel.TextStrokeTransparency = fame_data.Title == "Neutral" and 1 or 0
+	end
+
+	local rebornLabel = PlrTitle:FindFirstChild("RebornTxt")
+	if rebornLabel then
+		local reborns = SafeNumber(PlrData.Stats.Reborns)
+		if reborns > 0 then
+			local pref = (reborns == 1 and "St") or (reborns == 2 and "Nd") or (reborns == 3 and "Rd") or "Th"
+			rebornLabel.Text = reborns .. pref .. " Reborn"
+			rebornLabel.Visible = true
+		else
+			rebornLabel.Visible = false
+		end
+	end
+end
+
+function Title:Create(Plr: Player, Char: Model)
+	task.spawn(function()
+		if not Plr or not Char then
+			return
+		end
+
+		local Head = Char:FindFirstChild("Head") or Char:WaitForChild("Head", 5)
+		if not Head then
+			return
+		end
+
+		if GetTitleGui(Char) then
+			self:Update(Plr, Char)
+			return
+		end
+
+		local template = ServerBBStorage:FindFirstChild("TitleGui")
+		if not template then
+			return
+		end
+
+		local PlrTitle = template:Clone()
+		PlrTitle.Parent = Head
+
+		local Attach = Head:FindFirstChild("TitleAttachment")
+		if not Attach then
+			Attach = Instance.new("Attachment")
+			Attach.Name = "TitleAttachment"
+			Attach.Parent = Head
+		end
+		Attach.Position = Vector3.new(0, Head.Size.Y, 0)
+
+		local DefS = GetHeadScale(Char)
+		PlrTitle.Size = UDim2.new(DefS * 3.2, 0, DefS, 0)
+		PlrTitle.StudsOffset = Vector3.new(0, DefS, 0)
+		PlrTitle.Adornee = Attach
+
+		self:Update(Plr, Char, DefS)
+	end)
+end
+
+function Title:Update(Plr: Player, Char: Model?, local_DefS: number?)
+	task.spawn(function()
+		if not Plr then
+			return
+		end
+
+		local character = Char or Plr.Character
+		local PlrTitle = GetTitleGui(character)
+		if not PlrTitle then
+			return
+		end
+
+		local Head = character:FindFirstChild("Head")
 		local Attach = PlrTitle.Adornee
-		Attach.Position = Vector3.new(0, Char.Head.Size.Y, 0)
+		if Attach and Head then
+			Attach.Position = Vector3.new(0, Head.Size.Y, 0)
+		end
 
-		local DefS = local_DefS and local_DefS or Char.Humanoid.HeadScale.Value
-		local Tween = TweenService:Create(PlrTitle, TweenInfo.new(0.2, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut), {
+		local DefS = local_DefS or GetHeadScale(character)
+
+		TweenService:Create(PlrTitle, TweenInfo.new(0.2, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut), {
 			Size = UDim2.new(DefS * 3.2, 0, DefS, 0),
 			StudsOffset = Vector3.new(0, DefS, 0)
-		});
-		Tween:Play()
+		}):Play()
 
-		local PlrData = DataModule:GetPlayerData(Plr)
+		ApplyData(Plr, PlrTitle)
+	end)
+end
 
-		if PlrData then
-			local Conceal = PlrData.Settings.Conceal
-			local RankReveal = PlrData.Settings.RankReveal
-			local rank_data
-			local rank_v2 = GetRank(PlrData.Stats.TotalMuscle)
-			if Conceal and not RankReveal then
-				rank_data = GetRank(PlrData.Settings.ConcealPower)
-			else
-				rank_data = GetRank(PlrData.Stats.TotalMuscle)
-			end
-			local fame_data = GetFame(PlrData.Stats.CurrentFame)
-			local OldRankStr = PlrData.Stats.BestRank
-			if OldRankStr < rank_v2.Muscle then
-				PlrData.Stats.BestRank = rank_v2.Muscle
-				Remote:FireClient(Plr, "RankUpMuscle")
-			end
-			PlrTitle:FindFirstChild("tlRank").Text = rank_data.Name
-			PlrTitle:FindFirstChild("tlRank").TextColor3 = rank_data.Color
-			PlrTitle:FindFirstChild("FameTxt").Text = fame_data.Title
-			PlrTitle:FindFirstChild("FameTxt").TextColor3 = fame_data.Color or Color3.fromRGB(255, 255, 255)
-			PlrTitle:FindFirstChild("FameTxt").TextStrokeColor3 =  fame_data.StrokeColor or Color3.fromRGB(0, 0, 0)
-			if PlrData.Stats.Reborns > 0 then
-				PlrTitle:FindFirstChild("RebornTxt").Visible = true
-				local  pref = (PlrData.Stats.Reborns == 1 and "St") or (PlrData.Stats.Reborns == 2 and "Nd") or (PlrData.Stats.Reborns == 3 and "Rd") or "Th"
-				PlrTitle:FindFirstChild("RebornTxt").Text = PlrData.Stats.Reborns .. pref .. " Reborn"
-			else
-				PlrTitle:FindFirstChild("RebornTxt").Visible = false
-			end
-			if fame_data.Title == "Neutral" then
-				PlrTitle:FindFirstChild("FameTxt").TextStrokeTransparency = 1
-			else
-				PlrTitle:FindFirstChild("FameTxt").TextStrokeTransparency = 0
-			end
-		end
-	end)()
+function Title:Refresh(Plr: Player)
+	if not Plr then
+		return
+	end
+
+	local PlrTitle = GetTitleGui(Plr.Character)
+	if not PlrTitle then
+		return
+	end
+
+	ApplyData(Plr, PlrTitle)
 end
 
 return Title;

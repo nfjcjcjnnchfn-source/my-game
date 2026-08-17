@@ -28,6 +28,7 @@ local MainRemote = ReplicatedStorage:WaitForChild("RemoteEvent")
 
 local DataManager = require(Services:WaitForChild("DataManager"))
 local CreateLeaderstats = require(script:WaitForChild("CreateLeaderstats"))
+local StatsSync = require(script:WaitForChild("StatsSync"))
 local HiddenStats = require(script:WaitForChild("HiddenStats"))
 local ResizePlr = require(Utils:WaitForChild("ResizePlr"))
 local GiveAndLoadTool = require(Utils:WaitForChild("GiveAndLoadTool"))
@@ -170,6 +171,9 @@ local function OnCharacterAdded(Char: Model)
 	Humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
 
 	BindDied(Plr, Char)
+
+	StatsSync.Reset(Plr)
+	StatsSync.Push(Plr)
 end
 
 function Players:OnPlayerAdded(player: Player)
@@ -214,6 +218,8 @@ function Players:OnPlayerAdded(player: Player)
 
 	player:SetAttribute("DataLoaded", true)
 	MainRemote:FireClient(player, "UpdateLocalData", UserData)
+
+	StatsSync.Push(player)
 
 	self.Connections[player.UserId] = player.CharacterAdded:Connect(OnCharacterAdded)
 
@@ -323,11 +329,13 @@ function Players:OnPlayerAdded(player: Player)
 
 	Replicate(player)
 	CreateGoldConn(player)
+	StatsSync.Push(player)
 end
 
 function Players:OnPlayerRemoved(player)
 	self.Processed[player.UserId] = nil
 	player:SetAttribute("DataLoaded", nil)
+	StatsSync.Clear(player)
 	if self.Connections[player.UserId] then
 		self.Connections[player.UserId]:Disconnect()
 		self.Connections[player.UserId] = nil
@@ -344,6 +352,7 @@ end
 
 function Players:Init()
 	RaceSelect.Init()
+	StatsSync.Start()
 	self.Service.CharacterAutoLoads = false
 	self.Service.PlayerAdded:Connect(function(p)
 		self:OnPlayerAdded(p)

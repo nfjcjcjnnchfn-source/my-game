@@ -1,7 +1,5 @@
 {
   "properties": {
-    "RequiresHandle": false,
-    "Scale": 0.8246493339538574,
     "Grip": [
       -0.11941853165626526,
       1.8863868713378906,
@@ -16,6 +14,11 @@
       -0.03170228376984596,
       -0.016182390972971916
     ],
+    "ToolTip": "Lift To Gain Muscle",
+    "Scale": 0.8246493339538574,
+    "RequiresHandle": false,
+    "CanBeDropped": false,
+    "SourceAssetId": 125877719182241.0,
     "ModelMeshCFrame": [
       3675.435546875,
       16393.876953125,
@@ -30,7 +33,7 @@
       -1.748491911257588e-7,
       1.0
     ],
-    "SourceAssetId": 125877719182241.0,
+    "TextureContent": "rbxassetid://3702924118",
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
@@ -56,10 +59,7 @@
           ]
         ]
       }
-    },
-    "TextureContent": "rbxassetid://3702924118",
-    "ToolTip": "Lift To Gain Muscle",
-    "CanBeDropped": false
+    }
   },
   "className": "Tool"
 }

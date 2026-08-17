@@ -1,6 +1,5 @@
 {
   "properties": {
-    "Scale": 0.8305590748786926,
     "Grip": [
       0.0,
       0.0,
@@ -15,6 +14,10 @@
       0.017017751932144165,
       -0.9829584956169128
     ],
+    "ToolTip": "Click To Gain Power!",
+    "Scale": 0.8305590748786926,
+    "CanBeDropped": false,
+    "SourceAssetId": 128418504438457.0,
     "ModelMeshCFrame": [
       -885.2884521484375,
       12847.6904296875,
@@ -29,7 +32,7 @@
       0.008309958502650261,
       0.9882466197013855
     ],
-    "SourceAssetId": 128418504438457.0,
+    "TextureContent": "rbxassetid://11335355777",
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
@@ -55,10 +58,7 @@
           ]
         ]
       }
-    },
-    "TextureContent": "rbxassetid://11335355777",
-    "ToolTip": "Click To Gain Power!",
-    "CanBeDropped": false
+    }
   },
   "attributes": {
     "Rojo_Target_PrimaryPart": "3557485ec814c7650a89c1330000c3cc"

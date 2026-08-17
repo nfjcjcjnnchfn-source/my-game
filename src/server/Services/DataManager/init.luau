@@ -205,7 +205,36 @@ local function commitCache(player, profile)
 	DataCache[player.UserId] = deepCopy(profile.Data)
 end
 
+local function applyMuscleStat(data)
+	if type(data) ~= "table" then
+		return
+	end
+	if type(data.leaderstats) ~= "table" or type(data.Stats) ~= "table" then
+		return
+	end
+
+	local muscle = tonumber(data.Stats.CurrentMuscle) or 0
+	if muscle ~= muscle or muscle == math.huge or muscle < 0 then
+		muscle = 0
+	end
+
+	local settings = data.Settings
+	if type(settings) == "table" and settings.Conceal == true then
+		local hidden = tonumber(settings.ConcealPower) or 0
+		if hidden ~= hidden or hidden == math.huge or hidden < 0 then
+			hidden = 0
+		end
+		if hidden < muscle then
+			muscle = hidden
+		end
+	end
+
+	data.leaderstats.Muscle = muscle
+end
+
 local function syncLeaderstats(player, data)
+	applyMuscleStat(data)
+
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if not leaderstats or type(data.leaderstats) ~= "table" then
 		return
@@ -427,6 +456,7 @@ function DataManager:LoadPlayer(player: Player)
 	if isStudio and not SAVE_IN_STUDIO then
 		local data = DataCache[player.UserId] and deepCopy(DataCache[player.UserId]) or copyTemplate()
 		sanitize(data)
+		applyMuscleStat(data)
 
 		local fakeProfile = makeFakeProfile(player, data)
 		Profiles[player] = fakeProfile
@@ -504,6 +534,7 @@ function DataManager:LoadPlayer(player: Player)
 	end
 
 	sanitize(profile.Data)
+	applyMuscleStat(profile.Data)
 
 	Profiles[player] = profile
 	ProfileKeys[player] = profileKey
@@ -594,6 +625,7 @@ function DataManager:UpdatePlayerData(player, callback, options)
 	end
 
 	sanitize(data)
+	applyMuscleStat(data)
 
 	DataCache[player.UserId] = deepCopy(data)
 	Locks[player] = nil
@@ -727,6 +759,7 @@ function DataManager:GetOfflineProfile(userId)
 
 	profile:Reconcile()
 	sanitize(profile.Data)
+	applyMuscleStat(profile.Data)
 	local data = deepCopy(stripProfile(profile.Data))
 	pcall(function()
 		profile:Release()
@@ -785,6 +818,7 @@ function DataManager:UpdateOfflineProfile(userId, callback)
 
 	enforceMonotonic(snapshot, profile.Data)
 	sanitize(profile.Data)
+	applyMuscleStat(profile.Data)
 
 	pcall(function()
 		profile:Save()
