@@ -1,5 +1,6 @@
 {
   "properties": {
+    "SourceAssetId": 17622928319.0,
     "TextureContent": "rbxassetid://11359548146",
     "WorldPivotData": {
       "OptionalCFrame": {
@@ -27,7 +28,6 @@
         ]
       }
     },
-    "Scale": 2.021063804626465,
     "ModelMeshCFrame": [
       3814.028076171875,
       21789.48828125,
@@ -56,7 +56,7 @@
       0.9989016056060791,
       -0.01171997282654047
     ],
-    "SourceAssetId": 17622928319.0
+    "Scale": 2.021063804626465
   },
   "className": "Tool"
 }

@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 
 local Died = {};
 Died.conns = {};
@@ -16,8 +17,10 @@ local TEXT_NAME = "DiedTxt"
 local FADE_TIME = 0.5
 
 local Baselines = {}
-local FadeToken = 0
 local Targets = {}
+local FadeToken = 0
+local Gui = nil
+local Guarded = false
 
 local function GetPath(instance: Instance, root: Instance): string
 	local path = instance.Name
@@ -128,16 +131,51 @@ local function Fade(from: number, to: number, token: number): boolean
 	return true
 end
 
-local function GetFrame()
+local function DisableTemplateReset()
+	local template = StarterGui:FindFirstChild(GUI_NAME)
+	if template and template:IsA("ScreenGui") and template.ResetOnSpawn then
+		template.ResetOnSpawn = false
+	end
+end
+
+local function StartGuard(playerGui: Instance)
+	if Guarded then
+		return
+	end
+	Guarded = true
+
+	playerGui.ChildAdded:Connect(function(child)
+		if child.Name ~= GUI_NAME then
+			return
+		end
+		if Gui and Gui.Parent and child ~= Gui then
+			child:Destroy()
+		end
+	end)
+end
+
+local function Resolve()
 	local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	if not playerGui then
 		return nil, nil
 	end
 
-	local gui = playerGui:FindFirstChild(GUI_NAME)
+	StartGuard(playerGui)
+
+	local gui = Gui
+	if not gui or gui.Parent ~= playerGui then
+		gui = playerGui:FindFirstChild(GUI_NAME)
+	end
+
 	if not gui or not gui:IsA("ScreenGui") then
 		return nil, nil
 	end
+
+	if gui.ResetOnSpawn then
+		gui.ResetOnSpawn = false
+	end
+
+	Gui = gui
 
 	local frame = gui:FindFirstChild(FRAME_NAME)
 	if not frame then
@@ -148,7 +186,7 @@ local function GetFrame()
 end
 
 local function Show()
-	local gui, frame = GetFrame()
+	local gui, frame = Resolve()
 	if not gui or not frame then
 		return
 	end
@@ -173,7 +211,7 @@ local function Show()
 end
 
 local function Hide()
-	local gui, frame = GetFrame()
+	local gui, frame = Resolve()
 	if not gui or not frame or not gui.Enabled then
 		return
 	end
@@ -192,6 +230,8 @@ local function Hide()
 end
 
 function Died:Init()
+	DisableTemplateReset()
+
 	task.spawn(Hide)
 
 	local current_char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
@@ -205,8 +245,6 @@ function Died:Init()
 end
 
 function Died:Stop()
-	FadeToken += 1
-
 	for _, conn in Died.conns do
 		if conn.Connected then
 			conn:Disconnect()

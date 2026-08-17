@@ -26,10 +26,25 @@ local RebornShopData = require(Public:WaitForChild("RebornShop"))
 local Items = ServerStorage:WaitForChild("Items")
 local Weights = Items:WaitForChild("Weights")
 
+local StatsSyncModule = ServerScriptService:WaitForChild("Game"):WaitForChild("Players"):WaitForChild("StatsSync")
+local StatsSync = nil
+
 local ADMIN_MUSCLE_ATTRIBUTE = "AdminMuscleMultiplier"
 
 local ToolsConns = {}
 local LastClickTime = {}
+
+local function PushStats(plr: Player)
+	if not StatsSync then
+		local ok, result = pcall(require, StatsSyncModule)
+		if ok then
+			StatsSync = result
+		end
+	end
+	if StatsSync and StatsSync.Push then
+		pcall(StatsSync.Push, plr)
+	end
+end
 
 local function IsReady(plr: Player)
 	return plr:GetAttribute("DataLoaded") == true
@@ -174,6 +189,12 @@ local function ConnWeightForPlr(plr : Player, weight : Tool)
 
 			local Income = ToolIncome * AnotherBoosts
 
+			local Applied = false
+			local NewMuscle = 0
+			local SizeTarget = 0
+			local NewHealth = nil
+			local NewDamage = nil
+
 			DataManager:UpdatePlayerData(plr, function(dt)
 				if dt.Stats.CurrentMuscle + Income > DnaBag then
 					local Range = DnaBag - dt.Stats.CurrentMuscle
@@ -186,38 +207,41 @@ local function ConnWeightForPlr(plr : Player, weight : Tool)
 					dt.Stats.TotalMuscle = dt.Stats.TotalMuscle + Income
 				end
 
-				if not dt.Settings.Conceal then
-					dt.leaderstats.Muscle = dt.Stats.CurrentMuscle
+				NewMuscle = dt.Stats.CurrentMuscle
+
+				if dt.Settings.Conceal then
+					SizeTarget = dt.Settings.ConcealPower
 				else
-					dt.leaderstats.Muscle = dt.Settings.ConcealPower
+					SizeTarget = dt.Stats.CurrentMuscle
 				end
 
-				local isConceal = dt.Settings.Conceal
-				local currentConcealSize = dt.Settings.ConcealPower
-				if isConceal then
-					ResizePlr(plr, currentConcealSize)
-				else
-					ResizePlr(plr, dt.Stats.CurrentMuscle)
-				end
-
-				Remote:FireClient(plr, "UpdateBar", "Muscle", dt.Stats.CurrentMuscle)
-				Remote:FireClient(plr, "UpdateLocalData", dt)
-
-				local now_hp = GetMaxHealths(dt)
-				local now_dmg = GetMaxDamage(dt)
-				plr:SetAttribute("Damage", now_dmg)
-				plr:SetAttribute("MaxHealth", now_hp)
-
-				local hp_data = HealthsData[plr.UserId]
-				if hp_data then
-					local sett_max = old_str == 0 or hp_data._health == hp_data._max_health
-					hp_data._max_health = now_hp
-					if sett_max then
-						hp_data._health = now_hp
-					end
-					hp_data:Update()
-				end
+				NewHealth = GetMaxHealths(dt)
+				NewDamage = GetMaxDamage(dt)
+				Applied = true
 			end)
+
+			if not Applied then
+				return
+			end
+
+			plr:SetAttribute("Damage", NewDamage)
+			plr:SetAttribute("MaxHealth", NewHealth)
+
+			local hp_data = HealthsData[plr.UserId]
+			if hp_data then
+				local sett_max = old_str == 0 or hp_data._health == hp_data._max_health
+				hp_data._max_health = NewHealth
+				if sett_max then
+					hp_data._health = NewHealth
+				end
+				hp_data:Update()
+			end
+
+			Remote:FireClient(plr, "UpdateBar", "Muscle", NewMuscle)
+
+			PushStats(plr)
+
+			ResizePlr(plr, SizeTarget)
 		end
 	end)
 end
