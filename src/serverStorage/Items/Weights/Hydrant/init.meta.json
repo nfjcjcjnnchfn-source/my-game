@@ -15,10 +15,8 @@
       8.013448677957058e-7
     ],
     "ToolTip": "Lift To Gain Muscle",
-    "Scale": 1.5385931730270386,
-    "RequiresHandle": false,
-    "CanBeDropped": false,
     "SourceAssetId": 119986289918576.0,
+    "Scale": 1.5385931730270386,
     "ModelMeshCFrame": [
       3675.3271484375,
       16393.880859375,
@@ -33,7 +31,6 @@
       1.3488103862979717e-13,
       0.9995622634887695
     ],
-    "TextureContent": "rbxassetid://3702919576",
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
@@ -59,7 +56,10 @@
           ]
         ]
       }
-    }
+    },
+    "RequiresHandle": false,
+    "TextureContent": "rbxassetid://3702919576",
+    "CanBeDropped": false
   },
   "className": "Tool"
 }

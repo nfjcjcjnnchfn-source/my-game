@@ -15,8 +15,6 @@
       0.22006931900978088
     ],
     "ToolTip": "Lift To Gain Muscle",
-    "Scale": 1.075685739517212,
-    "CanBeDropped": false,
     "SourceAssetId": 77403642681542.0,
     "ModelMeshCFrame": [
       25836.9296875,
@@ -32,7 +30,7 @@
       -9.20154775485571e-7,
       1.0000120401382446
     ],
-    "TextureContent": "rbxassetid://105055395115678",
+    "Scale": 1.075685739517212,
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
@@ -58,7 +56,9 @@
           ]
         ]
       }
-    }
+    },
+    "TextureContent": "rbxassetid://105055395115678",
+    "CanBeDropped": false
   },
   "attributes": {
     "Rojo_Target_PrimaryPart": "3557485ec814c7650a89c1330000c030"

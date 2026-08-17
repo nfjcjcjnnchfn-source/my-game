@@ -232,28 +232,8 @@ local function applyMuscleStat(data)
 	data.leaderstats.Muscle = muscle
 end
 
-local function syncLeaderstats(player, data)
+local function syncLeaderstats(_, data)
 	applyMuscleStat(data)
-
-	local leaderstats = player:FindFirstChild("leaderstats")
-	if not leaderstats or type(data.leaderstats) ~= "table" then
-		return
-	end
-
-	for _, stat in leaderstats:GetChildren() do
-		local newValue = data.leaderstats[stat.Name]
-		if newValue ~= nil then
-			pcall(function()
-				if stat:IsA("StringValue") then
-					stat.Value = tostring(newValue)
-				elseif stat:IsA("NumberValue") or stat:IsA("IntValue") then
-					stat.Value = tonumber(newValue) or 0
-				else
-					stat.Value = newValue
-				end
-			end)
-		end
-	end
 end
 
 local function replicate(player, data)

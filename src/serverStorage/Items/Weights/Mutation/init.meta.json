@@ -15,8 +15,6 @@
       -0.9986703395843506
     ],
     "ToolTip": "Click To Gain Power!",
-    "Scale": 0.4814384877681732,
-    "CanBeDropped": false,
     "SourceAssetId": 128418504438457.0,
     "ModelMeshCFrame": [
       5266.423828125,
@@ -32,7 +30,7 @@
       0.00010189309250563383,
       1.0001133680343628
     ],
-    "TextureContent": "rbxassetid://12272058965",
+    "Scale": 0.4814384877681732,
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
@@ -58,7 +56,9 @@
           ]
         ]
       }
-    }
+    },
+    "TextureContent": "rbxassetid://12272058965",
+    "CanBeDropped": false
   },
   "attributes": {
     "Rojo_Target_PrimaryPart": "3557485ec814c7650a89c1330000c9bc"

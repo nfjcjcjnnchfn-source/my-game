@@ -15,8 +15,6 @@
       -0.9986400604248047
     ],
     "ToolTip": "Click To Gain Power!",
-    "Scale": 0.49564263224601746,
-    "CanBeDropped": false,
     "SourceAssetId": 128418504438457.0,
     "ModelMeshCFrame": [
       25786.75390625,
@@ -32,7 +30,7 @@
       -0.04701048508286476,
       0.9928456544876099
     ],
-    "TextureContent": "rbxassetid://13435518990",
+    "Scale": 0.49564263224601746,
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
@@ -58,7 +56,9 @@
           ]
         ]
       }
-    }
+    },
+    "TextureContent": "rbxassetid://13435518990",
+    "CanBeDropped": false
   },
   "className": "Tool"
 }
