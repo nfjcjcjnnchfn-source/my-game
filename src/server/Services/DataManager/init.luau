@@ -17,7 +17,7 @@ local PROFILE_TEMPLATE = require(script:WaitForChild("Template"));
 
 local LOAD_TIMEOUT = 30
 local LOAD_MAX_RETRIES = 5
-local LOAD_RETRY_DELAY = 2
+local LOAD_RETRY_DELAY = 1
 local SAVE_MAX_RETRIES = 4
 local SAVE_RETRY_DELAY = 2
 local AUTOSAVE_INTERVAL = 45
@@ -47,6 +47,10 @@ local function Log(message)
 	if DEBUG then
 		print("[DataManager] " .. message)
 	end
+end
+
+local function sessionLockHandler()
+	return "Steal"
 end
 
 local function deepCopy(data)
@@ -471,7 +475,7 @@ function DataManager:LoadPlayer(player: Player)
 
 	while not profile and retries < LOAD_MAX_RETRIES do
 		local success, result = pcall(function()
-			return ProfileStore:LoadProfileAsync(profileKey, "ForceLoad")
+			return ProfileStore:LoadProfileAsync(profileKey, sessionLockHandler)
 		end)
 
 		if success and result then

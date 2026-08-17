@@ -42,8 +42,30 @@ local PAGE_TYPES = {
 	["Page04"] = "Transformation",
 }
 
+local DETAIL_MANAGED = {
+	["BuyButton"] = true,
+	["SelectedImage"] = true,
+	["SelectedName"] = true,
+	["SelectedPrice"] = true,
+	["SelectedDetail"] = true,
+	["SelectedGain"] = true,
+	["SelectedMuscleGain"] = true,
+	["cash"] = true,
+	["SelectedItem"] = true,
+	["SelectedItemNumber"] = true,
+	["SelectedItemStr"] = true,
+}
+
 local Connections = {};
 local Selection = {};
+
+local function HideExtras(Detail)
+	for _, child in Detail:GetChildren() do
+		if not DETAIL_MANAGED[child.Name] and child:IsA("GuiObject") then
+			child.Visible = false
+		end
+	end
+end
 
 local function IsSpecial(data)
 	return data ~= nil and (data.VipItem == true or data.GamePassItem == true)
@@ -202,7 +224,9 @@ function UpgradeMenu:Init()
 	local UpgradeFrame = MainGui:WaitForChild("UpgradeMenu_Frame")
 	local PageList = UpgradeInfo:WaitForChild("PageList")
 	local CloseBtn = UpgradeInfo:WaitForChild("Back")
-	UpgradeInfo:WaitForChild("Detail")
+	local Detail = UpgradeInfo:WaitForChild("Detail")
+
+	HideExtras(Detail)
 
 	local closeconn
 	closeconn = CloseBtn.Activated:Connect(function()
@@ -216,13 +240,6 @@ function UpgradeMenu:Init()
 	local Page02 = PageList:WaitForChild("Page02")
 	local Page03 = PageList:WaitForChild("Page03")
 	local Page04 = PageList:WaitForChild("Page04")
-
-	if LocalPlayer.Character then
-		LocalPlayer.Character:WaitForChild("Humanoid")
-	else
-		LocalPlayer.CharacterAdded:Wait()
-		LocalPlayer.Character:WaitForChild("Humanoid")
-	end
 
 	local Pending = nil
 	local CurrentItemImageTween = nil
@@ -259,7 +276,6 @@ function UpgradeMenu:Init()
 		if not IsReady() then
 			return
 		end
-		local Detail = UpgradeInfo.Detail
 		local ItmType = Detail.SelectedItem.Value
 		if ItmType == "Tool" or ItmType == "Dna" or ItmType == "Stage" then
 			UpdateBuyButton(ItmType, UpgradeInfo, Detail.SelectedItemNumber.Value)
@@ -269,7 +285,6 @@ function UpgradeMenu:Init()
 	end
 
 	local function ClearDetail()
-		local Detail = UpgradeInfo.Detail
 		Detail.BuyButton.Visible = false
 		Detail.SelectedImage.Visible = false
 		Detail.SelectedName.Visible = false
@@ -281,6 +296,7 @@ function UpgradeMenu:Init()
 		Detail.SelectedItem.Value = ""
 		Detail.SelectedItemNumber.Value = 0
 		Detail.SelectedItemStr.Value = ""
+		HideExtras(Detail)
 	end
 
 	local function ConnectHoverScale(Btn)
@@ -321,16 +337,16 @@ function UpgradeMenu:Init()
 		if CurrentItemImageTween then
 			CurrentItemImageTween:Cancel()
 		end
-		UpgradeInfo.Detail.SelectedImage.Size = UDim2.new()
+		Detail.SelectedImage.Size = UDim2.new()
 		CurrentItemImageTween = TweenService:Create(
-			UpgradeInfo.Detail.SelectedImage,
+			Detail.SelectedImage,
 			TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{Size = UDim2.new(0.6, 0, 0.6, 0)}
 		);
 		CurrentItemImageTween:Play()
 		CurrentItemImageTween.Completed:Wait()
 		CurrentItemImageTween = TweenService:Create(
-			UpgradeInfo.Detail.SelectedImage,
+			Detail.SelectedImage,
 			TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{Size = UDim2.new(0.5, 0, 0.5, 0)}
 		);
@@ -348,8 +364,8 @@ function UpgradeMenu:Init()
 		end
 
 		PlayButtonError.ErrorTime = nil
+		HideExtras(Detail)
 
-		local Detail = UpgradeInfo.Detail
 		local OldId = Selection.Tool
 
 		Detail.BuyButton.Visible = true
@@ -396,8 +412,8 @@ function UpgradeMenu:Init()
 		end
 
 		PlayButtonError.ErrorTime = nil
+		HideExtras(Detail)
 
-		local Detail = UpgradeInfo.Detail
 		local OldId = Selection.Dna
 
 		Detail.BuyButton.Visible = true
@@ -444,8 +460,8 @@ function UpgradeMenu:Init()
 		end
 
 		PlayButtonError.ErrorTime = nil
+		HideExtras(Detail)
 
-		local Detail = UpgradeInfo.Detail
 		local OldId = Selection.Stage
 
 		Detail.BuyButton.Visible = true
@@ -497,7 +513,8 @@ function UpgradeMenu:Init()
 			return false
 		end
 
-		local Detail = UpgradeInfo.Detail
+		HideExtras(Detail)
+
 		local OldTrans = Selection.Transformation
 
 		Detail.BuyButton.Visible = table.find(LocalData.Data.Equipments.OwnedTransformations, Id) ~= nil or Trans.ProductID ~= nil
@@ -590,7 +607,10 @@ function UpgradeMenu:Init()
 		if ItemBtn then
 			ItemBtn.tlName.Text = Itm.Name
 			UpdateWeightBtnVisual(Itm, Page01, Id)
-			ConnectHoverScale(ItemBtn)
+			if not ItemBtn:GetAttribute("HoverBound") then
+				ItemBtn:SetAttribute("HoverBound", true)
+				ConnectHoverScale(ItemBtn)
+			end
 			local itmconn
 			itmconn = ItemBtn.Activated:Connect(function()
 				ClickSound:Play()
@@ -606,7 +626,10 @@ function UpgradeMenu:Init()
 			local Id = Stg.ID
 			StageBtn.tlName.Text = Stg.Name
 			UpdateStageBtnVisual(Stg, Page03, Id)
-			ConnectHoverScale(StageBtn)
+			if not StageBtn:GetAttribute("HoverBound") then
+				StageBtn:SetAttribute("HoverBound", true)
+				ConnectHoverScale(StageBtn)
+			end
 			local stgconn
 			stgconn = StageBtn.Activated:Connect(function()
 				ClickSound:Play()
@@ -622,7 +645,10 @@ function UpgradeMenu:Init()
 			DnaBtn.tlName.Text = Dna.Name
 			UpdateDnaBtnVisual(Dna, Page02, Id)
 			DnaBtn.Visible = true
-			ConnectHoverScale(DnaBtn)
+			if not DnaBtn:GetAttribute("HoverBound") then
+				DnaBtn:SetAttribute("HoverBound", true)
+				ConnectHoverScale(DnaBtn)
+			end
 			local dnaconn
 			dnaconn = DnaBtn.Activated:Connect(function()
 				ClickSound:Play()
@@ -659,7 +685,7 @@ function UpgradeMenu:Init()
 			PlayButtonError:Play(UpgradeInfo)
 			return
 		end
-		local BuyText = UpgradeInfo.Detail.BuyButton.BuyText
+		local BuyText = Detail.BuyButton.BuyText
 		PlayButtonError.ErrorTime = nil
 		PlayButtonError.SavedTxt = nil
 		PlayButtonError.SavedColor = nil
@@ -689,7 +715,6 @@ function UpgradeMenu:Init()
 			return
 		end
 
-		local Detail = UpgradeInfo.Detail
 		local ItmType = Detail.SelectedItem.Value
 		local Id = Detail.SelectedItemNumber.Value
 		local Str = Detail.SelectedItemStr.Value
@@ -817,7 +842,7 @@ function UpgradeMenu:Init()
 	end
 
 	local buyconn
-	buyconn = UpgradeInfo.Detail.BuyButton.MouseButton1Click:Connect(BuyOrEquip)
+	buyconn = Detail.BuyButton.MouseButton1Click:Connect(BuyOrEquip)
 	table.insert(Connections, buyconn)
 
 	local transupdtconn

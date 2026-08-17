@@ -49,6 +49,8 @@ local CheckGps = require(MarketPlaceUtils:WaitForChild("CheckAndLoadGp"))
 local CreateGoldConn = require(GoldUtils:WaitForChild("CreateGoldConnection"))
 
 local RESPAWN_DELAY = 5
+local SPAWN_MAX_ATTEMPTS = 4
+local SPAWN_RETRY_DELAY = 0.5
 
 local function Replicate(plr: Player)
 	local data = DataManager:GetPlayerData(plr)
@@ -176,6 +178,118 @@ local function OnCharacterAdded(Char: Model)
 	StatsSync.Push(Plr)
 end
 
+local function SpawnCharacter(player: Player)
+	for _ = 1, SPAWN_MAX_ATTEMPTS do
+		if not player:IsDescendantOf(Players.Service) then
+			return false
+		end
+		if player.Character then
+			return true
+		end
+
+		pcall(function()
+			player:LoadCharacterAsync()
+		end)
+
+		if player.Character then
+			return true
+		end
+
+		task.wait(SPAWN_RETRY_DELAY)
+	end
+
+	return player.Character ~= nil
+end
+
+local function LoadGamepasses(player: Player, UserData)
+	pcall(function()
+		CheckGps(player, UserData)
+	end)
+
+	if not player:IsDescendantOf(Players.Service) then
+		return
+	end
+
+	local granted = {}
+	if type(UserData.Gamepasses) == "table" then
+		for name, owned in pairs(UserData.Gamepasses) do
+			if owned == true then
+				granted[name] = true
+			end
+		end
+	end
+
+	DataManager:UpdatePlayerData(player, function(dt)
+		for name in pairs(granted) do
+			dt.Gamepasses[name] = true
+		end
+	end)
+
+	local data = DataManager:GetPlayerData(player)
+	if not data then
+		return
+	end
+
+	ApplyCombatStats(player, data)
+
+	local character = player.Character
+	if character then
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local FinalWalkSpeed = GetWalkSpeed(data)
+		if humanoid and FinalWalkSpeed then
+			humanoid.WalkSpeed = FinalWalkSpeed
+		end
+	end
+
+	StatsSync.Push(player)
+end
+
+local function LoadBadges(player: Player, UserData)
+	local BadgeIds = {}
+	table.insert(BadgeIds, ClientDataStorage_Module.BadgeID.StickMan)
+	for i = 1, UserData.Equipments.BestStage do
+		table.insert(BadgeIds, ClientDataStorage_Module.BadgeID["Stage" .. i])
+	end
+	for i = 1, UserData.Stats.Reborns do
+		local RebornData = ClientDataStorage_Module.Reborns[i]
+		if RebornData and RebornData.BadgeId then
+			table.insert(BadgeIds, RebornData.BadgeId)
+		end
+	end
+	for _, BadgeId in BadgeIds do
+		if not BadgeId then
+			continue
+		end
+		if not player:IsDescendantOf(Players.Service) then
+			return
+		end
+		local ok, owned = pcall(function()
+			return BadgeService:UserHasBadgeAsync(player.UserId, BadgeId)
+		end)
+		if ok and not owned then
+			pcall(function()
+				BadgeService:AwardBadgeAsync(player.UserId, BadgeId)
+			end)
+		end
+	end
+end
+
+local function LoadAutoClickerAccess(player: Player)
+	local ok, IsFavoritedGame = pcall(function()
+		return require(API:WaitForChild("CheckFavoritesInGame"))(player)
+	end)
+	if not ok or not IsFavoritedGame then
+		return
+	end
+	local inGroup = false
+	pcall(function()
+		inGroup = player:IsInGroupAsync(34674811)
+	end)
+	if inGroup then
+		player:SetAttribute("HasAutoClicker", true)
+	end
+end
+
 function Players:OnPlayerAdded(player: Player)
 	if self.Processed[player.UserId] then
 		return
@@ -216,120 +330,46 @@ function Players:OnPlayerAdded(player: Player)
 
 	local hp_manage = HeatlhController.register(player, PlrMaxHealth)
 
-	player:SetAttribute("DataLoaded", true)
-	MainRemote:FireClient(player, "UpdateLocalData", UserData)
-
-	StatsSync.Push(player)
-
 	self.Connections[player.UserId] = player.CharacterAdded:Connect(OnCharacterAdded)
 
+	player:SetAttribute("DataLoaded", true)
+	MainRemote:FireClient(player, "UpdateLocalData", UserData)
+	StatsSync.Push(player)
+
 	task.spawn(function()
-		pcall(function()
-			CheckGps(player, UserData)
-		end)
+		if not SpawnCharacter(player) then
+			return
+		end
+
+		hp_manage:OnSpawn()
+		hp_manage:InitAutoHealth()
+
+		local character = player.Character
+		if character then
+			character:WaitForChild("Humanoid", 10)
+			character:WaitForChild("HumanoidRootPart", 10)
+		end
 
 		if not player:IsDescendantOf(Players.Service) then
 			return
 		end
 
-		local granted = {}
-		if type(UserData.Gamepasses) == "table" then
-			for name, owned in pairs(UserData.Gamepasses) do
-				if owned == true then
-					granted[name] = true
-				end
-			end
-		end
-
-		DataManager:UpdatePlayerData(player, function(dt)
-			for name in pairs(granted) do
-				dt.Gamepasses[name] = true
-			end
-		end)
-
-		local data = DataManager:GetPlayerData(player)
-		if not data then
-			return
-		end
-
-		ApplyCombatStats(player, data)
-
-		local character = player.Character
-		if character then
-			local humanoid = character:FindFirstChildOfClass("Humanoid")
-			local FinalWalkSpeed = GetWalkSpeed(data)
-			if humanoid and FinalWalkSpeed then
-				humanoid.WalkSpeed = FinalWalkSpeed
-			end
-		end
+		Replicate(player)
+		CreateGoldConn(player)
+		StatsSync.Push(player)
 	end)
 
 	task.spawn(function()
-		local ok, IsFavoritedGame = pcall(function()
-			return require(API:WaitForChild("CheckFavoritesInGame"))(player)
-		end)
-		if not ok or not IsFavoritedGame then
-			return
-		end
-		local inGroup = false
-		pcall(function()
-			inGroup = player:IsInGroupAsync(34674811)
-		end)
-		if inGroup then
-			player:SetAttribute("HasAutoClicker", true)
-		end
+		LoadGamepasses(player, UserData)
 	end)
 
 	task.spawn(function()
-		local BadgeIds = {}
-		table.insert(BadgeIds, ClientDataStorage_Module.BadgeID.StickMan)
-		for i = 1, UserData.Equipments.BestStage do
-			table.insert(BadgeIds, ClientDataStorage_Module.BadgeID["Stage" .. i])
-		end
-		for i = 1, UserData.Stats.Reborns do
-			local RebornData = ClientDataStorage_Module.Reborns[i]
-			if RebornData and RebornData.BadgeId then
-				table.insert(BadgeIds, RebornData.BadgeId)
-			end
-		end
-		for _, BadgeId in BadgeIds do
-			if not BadgeId then
-				continue
-			end
-			local ok, owned = pcall(function()
-				return BadgeService:UserHasBadgeAsync(player.UserId, BadgeId)
-			end)
-			if ok and not owned then
-				pcall(function()
-					BadgeService:AwardBadgeAsync(player.UserId, BadgeId)
-				end)
-			end
-		end
+		LoadAutoClickerAccess(player)
 	end)
 
-	pcall(function()
-		player:LoadCharacterAsync()
+	task.spawn(function()
+		LoadBadges(player, UserData)
 	end)
-
-	if not player:IsDescendantOf(Players.Service) then
-		return
-	end
-
-	if not player.Character then
-		player.CharacterAdded:Wait()
-	end
-
-	hp_manage:OnSpawn()
-	hp_manage:InitAutoHealth()
-
-	if player.Character then
-		player.Character:WaitForChild("Humanoid", 10)
-		player.Character:WaitForChild("HumanoidRootPart", 10)
-	end
-
-	Replicate(player)
-	CreateGoldConn(player)
-	StatsSync.Push(player)
 end
 
 function Players:OnPlayerRemoved(player)
