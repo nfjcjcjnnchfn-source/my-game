@@ -21,6 +21,7 @@ local NUMBER_STATS = {
 
 local STRING_STATS = {
 	BloodlineRank = FIRST_TIER.Rank,
+	BloodlineRace = "",
 }
 
 local HiddenStats = {}
@@ -65,16 +66,24 @@ local function Normalize(data)
 		end
 	end
 
+	local race = BloodlineData.GetRace(branch.BloodlineRace) or ""
+	if tierIndex < BloodlineData.RaceTier then
+		race = ""
+	end
+
 	branch.Bloodline = value
 	branch.BloodlineTier = tierIndex
 	branch.BloodlineMultiplier = tier.Multiplier
 	branch.BloodlineRank = tier.Rank
+	branch.BloodlineRace = race
 
 	return {
 		Bloodline = value,
 		Tier = tierIndex,
 		Multiplier = tier.Multiplier,
 		Rank = tier.Rank,
+		Race = race,
+		Spent = 0,
 		Advanced = false,
 	}
 end
@@ -160,9 +169,11 @@ function HiddenStats.Push(plr: Player, state)
 	EnsureValue(folder, "BloodlineTier", "NumberValue", state.Tier).Value = state.Tier
 	EnsureValue(folder, "BloodlineMultiplier", "NumberValue", state.Multiplier).Value = state.Multiplier
 	EnsureValue(folder, "BloodlineRank", "StringValue", state.Rank).Value = state.Rank
+	EnsureValue(folder, "BloodlineRace", "StringValue", state.Race or "").Value = state.Race or ""
 
 	plr:SetAttribute("BloodlineMultiplier", state.Multiplier)
 	plr:SetAttribute("BloodlineRank", state.Rank)
+	plr:SetAttribute("BloodlineRace", state.Race or "")
 
 	return true
 end
@@ -170,7 +181,6 @@ end
 function HiddenStats.Create(plr: Player, data)
 	local state = Normalize(data)
 	if not state then
-		warn("[HiddenStats] Invalid profile data for " .. tostring(plr and plr.Name))
 		return nil
 	end
 
@@ -215,6 +225,8 @@ function HiddenStats.Get(plr: Player, name: string)
 		return state.Multiplier
 	elseif name == "BloodlineRank" then
 		return state.Rank
+	elseif name == "BloodlineRace" then
+		return state.Race
 	end
 
 	return nil
@@ -222,7 +234,6 @@ end
 
 function HiddenStats.Set(plr: Player, name: string, value: any)
 	if name ~= "Bloodline" then
-		warn("[HiddenStats] Direct set is only allowed for Bloodline")
 		return nil
 	end
 
@@ -244,6 +255,8 @@ function HiddenStats.Set(plr: Player, name: string, value: any)
 			Tier = state.Tier,
 			Multiplier = tier.Multiplier,
 			Rank = tier.Rank,
+			Race = state.Race,
+			Spent = 0,
 			Advanced = false,
 		}
 	end)
@@ -273,6 +286,7 @@ function HiddenStats.Consume(plr: Player, amount: number)
 
 		local tierIndex = state.Tier
 		local value = state.Bloodline - cost
+		local spent = math.min(cost, state.Bloodline)
 		local advanced = false
 
 		if value <= 0 then
@@ -289,17 +303,71 @@ function HiddenStats.Consume(plr: Player, amount: number)
 		local tier = BloodlineData.Tiers[tierIndex]
 		local branch = dt[BRANCH]
 
+		local race = state.Race
+		if tierIndex < BloodlineData.RaceTier then
+			race = ""
+		end
+
 		branch.Bloodline = value
 		branch.BloodlineTier = tierIndex
 		branch.BloodlineMultiplier = tier.Multiplier
 		branch.BloodlineRank = tier.Rank
+		branch.BloodlineRace = race
 
 		result = {
 			Bloodline = value,
 			Tier = tierIndex,
 			Multiplier = tier.Multiplier,
 			Rank = tier.Rank,
+			Race = race,
+			Spent = spent,
 			Advanced = advanced,
+		}
+	end)
+
+	if not ok or not result then
+		return nil
+	end
+
+	HiddenStats.Push(plr, result)
+
+	return result
+end
+
+function HiddenStats.SetRace(plr: Player, race: any)
+	local target = BloodlineData.GetRace(race)
+	if not target then
+		return nil
+	end
+
+	local result = nil
+
+	local ok = DataManager:UpdatePlayerData(plr, function(dt)
+		local state = Normalize(dt)
+		if not state then
+			return
+		end
+
+		if state.Tier < BloodlineData.RaceTier then
+			return
+		end
+
+		if state.Race ~= "" then
+			return
+		end
+
+		local tier = BloodlineData.Tiers[state.Tier]
+
+		dt[BRANCH].BloodlineRace = target
+
+		result = {
+			Bloodline = state.Bloodline,
+			Tier = state.Tier,
+			Multiplier = tier.Multiplier,
+			Rank = tier.Rank,
+			Race = target,
+			Spent = 0,
+			Advanced = false,
 		}
 	end)
 
@@ -314,7 +382,6 @@ end
 
 function HiddenStats.Add(plr: Player, name: string, amount: number)
 	if name ~= "Bloodline" then
-		warn("[HiddenStats] Add is only supported for Bloodline")
 		return nil
 	end
 

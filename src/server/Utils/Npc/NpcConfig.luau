@@ -41,6 +41,9 @@ NpcConfig.Punch = {
 	SoundId = "",
 	SoundVolume = 0.5,
 	SoundRange = 60,
+	SwingSound = "Punch_Sound",
+	SwingRange = 140,
+	SwingInterval = 0.05,
 };
 
 NpcConfig.Stomp = {
@@ -82,6 +85,17 @@ NpcConfig.Skill = {
 	DamageMaxPercent = nil,
 };
 
+NpcConfig.GodSkill = {
+	ToolName = "Hercules",
+	FolderName = "Combats",
+	Chance = 0.2,
+	AcquiredGui = "GodSkillAcquiredTxt",
+	FailedGui = "NoSkillAcquiredTxt",
+	AcquiredSound = "GodSkillAcquired_Sound",
+	FailedSound = "NoGodSkillAcquired_Sound",
+	Duration = 3,
+};
+
 NpcConfig.Configs = {
 
 	["Boss_1"] = {
@@ -97,7 +111,8 @@ NpcConfig.Configs = {
 
 		BloodlineCost = 0,
 		IsBoss = true,
-		GiveRewards = false,
+		GiveRewards = true,
+		GodSkill = true,
 
 		Static = true,
 		StaticAnimated = true,
@@ -124,6 +139,7 @@ NpcConfig.Configs = {
 		BloodlineCost = 10,
 		IsBoss = false,
 		GiveRewards = true,
+		Faction = nil,
 
 		WalkSpeed = 16,
 		AggroRadius = 100,
@@ -146,12 +162,59 @@ NpcConfig.Configs = {
 		BloodlineCost = 10,
 		IsBoss = false,
 		GiveRewards = true,
+		Faction = nil,
 
 		WalkSpeed = 16,
 		AggroRadius = 100,
 		AttackRange = 4,
 		AttackCooldown = 1.2,
 		RespawnDelay = 8,
+	},
+
+	["Angel_2"] = {
+		MaxHealth = 100000000,
+		AttackDamage = 50000000,
+		RecoilDamage = 5000000,
+
+		AttackMaxPercent = nil,
+		RecoilMaxPercent = nil,
+
+		RegenInterval = 2,
+		RegenDivider = 25,
+
+		BloodlineCost = 300,
+		IsBoss = false,
+		GiveRewards = true,
+		Faction = "Angel",
+
+		WalkSpeed = 18,
+		AggroRadius = 120,
+		AttackRange = 4,
+		AttackCooldown = 1.1,
+		RespawnDelay = 10,
+	},
+
+	["Demon_2"] = {
+		MaxHealth = 100000000,
+		AttackDamage = 50000000,
+		RecoilDamage = 5000000,
+
+		AttackMaxPercent = nil,
+		RecoilMaxPercent = nil,
+
+		RegenInterval = 2,
+		RegenDivider = 25,
+
+		BloodlineCost = 300,
+		IsBoss = false,
+		GiveRewards = true,
+		Faction = "Demon",
+
+		WalkSpeed = 18,
+		AggroRadius = 120,
+		AttackRange = 4,
+		AttackCooldown = 1.1,
+		RespawnDelay = 10,
 	},
 };
 
@@ -169,6 +232,7 @@ NpcConfig.Default = {
 	BloodlineCost = 10,
 	IsBoss = false,
 	GiveRewards = true,
+	Faction = nil,
 
 	WalkSpeed = 16,
 	AggroRadius = 100,
@@ -189,6 +253,17 @@ end
 function NpcConfig.IsBoss(modelName: string): boolean
 	local config = NpcConfig.Get(modelName);
 	return config.IsBoss == true
+end
+
+function NpcConfig.GetFaction(config): string?
+	if type(config) ~= "table" then return nil end
+
+	local faction = config.Faction;
+	if type(faction) ~= "string" or faction == "" then
+		return nil
+	end
+
+	return faction
 end
 
 function NpcConfig.GetRespawnDelay(modelName: string): number

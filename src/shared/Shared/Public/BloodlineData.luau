@@ -7,11 +7,23 @@ BloodlineData.Tiers = {
 
 BloodlineData.MaxTier = #BloodlineData.Tiers
 
+BloodlineData.RaceTier = 2
+BloodlineData.RaceOrder = { "Angel", "Demon" }
+BloodlineData.NoRaceText = "Human"
+
+BloodlineData.PopupTemplate = "Bloodline_Frame"
+BloodlineData.PopupLabel = "Bloodline"
+
+local RACES = {
+	angel = "Angel",
+	demon = "Demon",
+}
+
 local SUFFIXES = {
 	{ 1e12, "T" },
 	{ 1e9, "B" },
 	{ 1e6, "M" },
-	{ 1e3, "k" },
+	{ 1e3, "K" },
 }
 
 local function Trim(text: string): string
@@ -55,6 +67,23 @@ end
 function BloodlineData.GetRank(index: any): string
 	local tier = BloodlineData.GetTier(index)
 	return tier.Rank
+end
+
+function BloodlineData.GetRace(value: any): string?
+	if type(value) ~= "string" then
+		return nil
+	end
+
+	local key = value:lower():gsub("%s", "")
+	return RACES[key]
+end
+
+function BloodlineData.CanSelectRace(tierIndex: any, race: any): boolean
+	if BloodlineData.GetTierIndex(tierIndex) < BloodlineData.RaceTier then
+		return false
+	end
+
+	return BloodlineData.GetRace(race) == nil
 end
 
 function BloodlineData.Format(value: any): string

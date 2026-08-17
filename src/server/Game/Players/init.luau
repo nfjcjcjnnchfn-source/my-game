@@ -22,6 +22,7 @@ local StompUtils = Utils:WaitForChild("Stomp")
 local StagesUtils = Utils:WaitForChild("Stages")
 local MarketPlaceUtils = Utils:WaitForChild("Marketplace")
 local GoldUtils = Utils:WaitForChild("Gold")
+local NpcUtils = Utils:WaitForChild("Npc")
 local MainRemote = ReplicatedStorage:WaitForChild("RemoteEvent")
 
 local DataManager = require(Services:WaitForChild("DataManager"))
@@ -31,6 +32,7 @@ local ResizePlr = require(Utils:WaitForChild("ResizePlr"))
 local GiveAndLoadTool = require(Utils:WaitForChild("GiveAndLoadTool"))
 local GiveAndLoadFistsTool = require(PunchesUtils:WaitForChild("GiveAndLoadFistsTool"))
 local GiveAndLoadStompTool = require(StompUtils:WaitForChild("GiveAndLoadStompTool"))
+local GodSkill = require(NpcUtils:WaitForChild("GodSkill"))
 local CPP = require(Utils:WaitForChild("CPP"))
 local HeatlhController = require(Game:WaitForChild("HealthController"))
 local ClientDataStorage_Module = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
@@ -134,6 +136,7 @@ local function OnCharacterAdded(Char: Model)
 		GiveAndLoadTool(Plr, PlrData.Equipments.CurrentItem)
 		GiveAndLoadFistsTool(Plr)
 		GiveAndLoadStompTool(Plr)
+		GodSkill.LoadOnSpawn(Plr, PlrData)
 	end
 
 	LoadCharacterOnSpawn(Plr, Char)
@@ -197,6 +200,7 @@ function Players:OnPlayerAdded(player: Player)
 	end
 
 	HiddenStats.Create(player, UserData)
+	GodSkill.Push(player, UserData)
 	CreateLeaderstats(player, UserData.leaderstats)
 
 	local PlrMaxHealth = GetMaxHealths(UserData)

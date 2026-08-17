@@ -4,20 +4,20 @@ return {
 		["Kill Streak"] = 0,
 		Fame = "Neutral",
 		Stage = 0
-	};
 	Equipments = {
-		CurrentItem = 1;
-		BestItem = 1;
-		CurrentStage = 0;
-		BestStage = 0;
-		ItemsOwned = {1};
-		CurrentDna = 1;
-		BestDna = 1;
-		OwnedDnas = {1};
-		OwnedTransformations = {"Bloodline"};
-		EquippedTransformation = "Bloodline";
-		RebornShopData = {};
-	};
+			CurrentItem = 1;
+			BestItem = 1;
+			CurrentStage = 0;
+			BestStage = 0;
+			ItemsOwned = {1};
+			CurrentDna = 1;
+			BestDna = 1;
+			OwnedDnas = {1};
+			OwnedTransformations = {"Bloodline"};
+			EquippedTransformation = "Bloodline";
+			RebornShopData = {};
+			GodSkills = {};
+		};
 	Boosts = {
 		{
 			BoostType = "MoreLift",
@@ -43,6 +43,7 @@ return {
 		BloodlineTier = 1;
 		BloodlineMultiplier = 1;
 		BloodlineRank = "Commoner";
+		BloodlineRace = "";
 		BoostInventory = {};
 	};
 	Gamepasses = {

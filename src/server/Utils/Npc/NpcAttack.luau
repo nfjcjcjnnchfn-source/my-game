@@ -9,6 +9,7 @@ local DATA = ServerScriptService:WaitForChild("Data")
 local HealthsData = require(DATA:WaitForChild("HealthsData"))
 local NpcConfig = require(NpcUtils:WaitForChild("NpcConfig"))
 local PlayHitSound = require(PunchesUtils:WaitForChild("PlayHitSound"))
+local PlayPunchSound = require(PunchesUtils:WaitForChild("PlayPunchSound"))
 local SpawnDmgEffect = require(PunchesUtils:WaitForChild("SpawnDmgEffect"))
 
 local DEFAULT_FORWARD = Vector3.new(0, 0, -1);
@@ -66,6 +67,8 @@ return function(model: Model, config, scale: number?): boolean
 
 	local rootCF = root.CFrame;
 	local rootPos = rootCF.Position;
+
+	PlayPunchSound(rootPos);
 
 	local look = rootCF.LookVector;
 	local lookFlat = Vector3.new(look.X, 0, look.Z);
