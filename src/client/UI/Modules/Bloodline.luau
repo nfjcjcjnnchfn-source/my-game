@@ -192,8 +192,8 @@ local function ResolveLockImage(root: Instance)
 	return image
 end
 
-local function ResolveRemote()
-	local events = ReplicatedStorage:FindFirstChild(EVENTS_FOLDER)
+local function FindRemote()
+	local events = ReplicatedStorage:WaitForChild(EVENTS_FOLDER, STEP_TIMEOUT)
 	if not events then
 		return nil
 	end
@@ -209,6 +209,25 @@ local function ResolveRemote()
 	end
 
 	return remote
+end
+
+local function EnsureRemote()
+	local remote = Bloodline.Remote
+	if remote and remote.Parent then
+		return remote
+	end
+
+	local events = ReplicatedStorage:FindFirstChild(EVENTS_FOLDER)
+	local folder = events and events:FindFirstChild(REMOTE_FOLDER)
+	remote = folder and folder:FindFirstChild(REMOTE_NAME)
+
+	if remote and remote:IsA("RemoteEvent") then
+		Bloodline.Remote = remote
+		return remote
+	end
+
+	Bloodline.Remote = nil
+	return nil
 end
 
 local function PlayClick()
@@ -300,12 +319,13 @@ local function RequestRace(race: string)
 	end
 	Bloodline.LastClick = now
 
-	PlayClick()
-
-	local remote = Bloodline.Remote
+	local remote = EnsureRemote()
 	if not remote then
+		RefreshRaceUi()
 		return
 	end
+
+	PlayClick()
 
 	Bloodline.Pending = true
 	SetButtonsEnabled(false)
@@ -478,7 +498,21 @@ function Bloodline:Init()
 		SetText("Rank", BloodlineData.Tiers[1].Rank)
 		SetText("Race", BloodlineData.NoRaceText)
 
-		self.Remote = ResolveRemote()
+		task.spawn(function()
+			for _ = 1, MAX_RETRIES do
+				if generation ~= self.Generation then
+					return
+				end
+
+				local remote = FindRemote()
+				if remote then
+					self.Remote = remote
+					return
+				end
+
+				task.wait(RETRY_DELAY)
+			end
+		end)
 
 		local folder = Player:WaitForChild(STATS_FOLDER, STEP_TIMEOUT)
 		if not folder or generation ~= self.Generation then

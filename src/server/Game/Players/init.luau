@@ -23,6 +23,7 @@ local StagesUtils = Utils:WaitForChild("Stages")
 local MarketPlaceUtils = Utils:WaitForChild("Marketplace")
 local GoldUtils = Utils:WaitForChild("Gold")
 local NpcUtils = Utils:WaitForChild("Npc")
+local BloodlineUtils = Utils:WaitForChild("Bloodline")
 local MainRemote = ReplicatedStorage:WaitForChild("RemoteEvent")
 
 local DataManager = require(Services:WaitForChild("DataManager"))
@@ -33,6 +34,7 @@ local GiveAndLoadTool = require(Utils:WaitForChild("GiveAndLoadTool"))
 local GiveAndLoadFistsTool = require(PunchesUtils:WaitForChild("GiveAndLoadFistsTool"))
 local GiveAndLoadStompTool = require(StompUtils:WaitForChild("GiveAndLoadStompTool"))
 local GodSkill = require(NpcUtils:WaitForChild("GodSkill"))
+local RaceSelect = require(BloodlineUtils:WaitForChild("RaceSelect"))
 local CPP = require(Utils:WaitForChild("CPP"))
 local HeatlhController = require(Game:WaitForChild("HealthController"))
 local ClientDataStorage_Module = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
@@ -341,6 +343,7 @@ function Players:OnPlayerRemoved(player)
 end
 
 function Players:Init()
+	RaceSelect.Init()
 	self.Service.CharacterAutoLoads = false
 	self.Service.PlayerAdded:Connect(function(p)
 		self:OnPlayerAdded(p)
