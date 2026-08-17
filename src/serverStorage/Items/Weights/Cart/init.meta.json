@@ -26,8 +26,8 @@
         ]
       }
     },
-    "RequiresHandle": false,
     "CanBeDropped": false,
+    "RequiresHandle": false,
     "ModelMeshCFrame": [
       3675.426513671875,
       16393.87890625,
@@ -56,8 +56,8 @@
       0.010314268991351128,
       -0.09857594966888428
     ],
-    "TextureContent": "http://www.roblox.com/asset/?id=3702931394",
-    "ToolTip": "Lift To Gain Muscle"
+    "ToolTip": "Lift To Gain Muscle",
+    "TextureContent": "http://www.roblox.com/asset/?id=3702931394"
   },
   "className": "Tool"
 }

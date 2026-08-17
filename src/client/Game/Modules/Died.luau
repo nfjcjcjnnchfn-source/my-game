@@ -3,9 +3,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
-local Died = {};
-Died.conns = {};
-
 local ClientModuleStorage = ReplicatedStorage:WaitForChild("ClientModuleStorage")
 local ClientDataStorage = require(ClientModuleStorage:WaitForChild("ClientDataStorage_Module"))
 
@@ -15,12 +12,20 @@ local GUI_NAME = "Died_Gui"
 local FRAME_NAME = "Died_Frame"
 local TEXT_NAME = "DiedTxt"
 local FADE_TIME = 0.5
+local RESOLVE_TIMEOUT = 5
+
+local Died = {}
+Died.RestartOnSpawn = false
 
 local Baselines = {}
 local Targets = {}
 local FadeToken = 0
 local Gui = nil
-local Guarded = false
+local Frame = nil
+local Bonds = {}
+local CharBonds = {}
+local Booted = false
+local Shown = false
 
 local function GetPath(instance: Instance, root: Instance): string
 	local path = instance.Name
@@ -110,7 +115,7 @@ local function Fade(from: number, to: number, token: number): boolean
 	local started = os.clock()
 
 	while true do
-		if FadeToken ~= token then
+		if FadeToken ~= token or not Gui or not Gui.Parent then
 			return false
 		end
 
@@ -138,66 +143,78 @@ local function DisableTemplateReset()
 	end
 end
 
-local function StartGuard(playerGui: Instance)
-	if Guarded then
+local function HideInstant()
+	if not Gui or not Gui.Parent or not Frame or not Frame.Parent then
 		return
 	end
-	Guarded = true
-
-	playerGui.ChildAdded:Connect(function(child)
-		if child.Name ~= GUI_NAME then
-			return
-		end
-		if Gui and Gui.Parent and child ~= Gui then
-			child:Destroy()
-		end
-	end)
+	FadeToken += 1
+	Collect(Frame)
+	Apply(1)
+	Gui.Enabled = false
+	Shown = false
 end
 
-local function Resolve()
-	local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	if not playerGui then
-		return nil, nil
+local function Adopt(gui: Instance)
+	if not gui:IsA("ScreenGui") then
+		return false
 	end
 
-	StartGuard(playerGui)
-
-	local gui = Gui
-	if not gui or gui.Parent ~= playerGui then
-		gui = playerGui:FindFirstChild(GUI_NAME)
-	end
-
-	if not gui or not gui:IsA("ScreenGui") then
-		return nil, nil
+	local frame = gui:FindFirstChild(FRAME_NAME) or gui:WaitForChild(FRAME_NAME, RESOLVE_TIMEOUT)
+	if not frame then
+		return false
 	end
 
 	if gui.ResetOnSpawn then
 		gui.ResetOnSpawn = false
 	end
 
-	Gui = gui
-
-	local frame = gui:FindFirstChild(FRAME_NAME)
-	if not frame then
-		return nil, nil
+	if Gui and Gui ~= gui and Gui.Parent then
+		Gui:Destroy()
 	end
 
-	return gui, frame
+	Gui = gui
+	Frame = frame
+	FadeToken += 1
+
+	if not Shown then
+		Collect(Frame)
+		Apply(1)
+		Gui.Enabled = false
+	end
+
+	return true
+end
+
+local function Resolve()
+	if Gui and Gui.Parent and Frame and Frame.Parent then
+		return true
+	end
+
+	local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return false
+	end
+
+	local gui = playerGui:FindFirstChild(GUI_NAME)
+	if not gui then
+		return false
+	end
+
+	return Adopt(gui)
 end
 
 local function Show()
-	local gui, frame = Resolve()
-	if not gui or not frame then
+	if not Resolve() then
 		return
 	end
 
 	FadeToken += 1
 	local token = FadeToken
 
-	Collect(frame)
+	Collect(Frame)
 	Apply(0)
 
-	local label = frame:FindFirstChild(TEXT_NAME)
+	local label = Frame:FindFirstChild(TEXT_NAME)
 	if label and (label:IsA("TextLabel") or label:IsA("TextButton")) then
 		local texts = ClientDataStorage.DiedTexts
 		if type(texts) == "table" and #texts > 0 then
@@ -205,53 +222,124 @@ local function Show()
 		end
 	end
 
-	gui.Enabled = true
+	Shown = true
+	Gui.Enabled = true
 
 	Fade(0, 1, token)
 end
 
 local function Hide()
-	local gui, frame = Resolve()
-	if not gui or not frame or not gui.Enabled then
+	if not Resolve() then
+		Shown = false
+		return
+	end
+
+	if not Shown and not Gui.Enabled then
 		return
 	end
 
 	FadeToken += 1
 	local token = FadeToken
 
-	Collect(frame)
+	Collect(Frame)
+
+	if not Gui.Enabled then
+		Apply(1)
+		Shown = false
+		return
+	end
 
 	if not Fade(1, 0, token) then
 		return
 	end
 
-	gui.Enabled = false
+	Gui.Enabled = false
 	Apply(1)
+	Shown = false
+end
+
+local function DropChar()
+	for _, bond in CharBonds do
+		bond:Disconnect()
+	end
+	table.clear(CharBonds)
+end
+
+local function BindChar(char: Instance?)
+	DropChar()
+
+	if not char or not char.Parent then
+		return
+	end
+
+	local humanoid = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", RESOLVE_TIMEOUT)
+	if not humanoid or not char.Parent then
+		return
+	end
+
+	if humanoid.Health > 0 then
+		Shown = false
+		task.spawn(Hide)
+	end
+
+	CharBonds[#CharBonds + 1] = humanoid.Died:Connect(function()
+		task.spawn(Show)
+	end)
 end
 
 function Died:Init()
 	DisableTemplateReset()
 
-	task.spawn(Hide)
+	if not Booted then
+		Booted = true
 
-	local current_char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-	local humanoid = current_char:WaitForChild("Humanoid")
+		local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+			or LocalPlayer:WaitForChild("PlayerGui", RESOLVE_TIMEOUT)
 
-	local new_cnn = humanoid.Died:Connect(function()
-		task.spawn(Show)
-	end)
-
-	table.insert(Died.conns, new_cnn)
-end
-
-function Died:Stop()
-	for _, conn in Died.conns do
-		if conn.Connected then
-			conn:Disconnect()
+		if playerGui then
+			Bonds[#Bonds + 1] = playerGui.ChildAdded:Connect(function(child)
+				if child.Name ~= GUI_NAME then
+					return
+				end
+				task.defer(function()
+					if child.Parent then
+						Adopt(child)
+					end
+				end)
+			end)
 		end
 	end
 
-	Died.conns = {}
+	task.spawn(function()
+		Resolve()
+		HideInstant()
+	end)
+
+	BindChar(LocalPlayer.Character)
 end
 
-return Died;
+function Died:OnCharacterAdded(char)
+	DisableTemplateReset()
+	Resolve()
+	BindChar(char)
+end
+
+function Died:Stop()
+	DropChar()
+end
+
+function Died:Destroy()
+	DropChar()
+
+	for _, bond in Bonds do
+		bond:Disconnect()
+	end
+	table.clear(Bonds)
+
+	Booted = false
+	Gui = nil
+	Frame = nil
+	Shown = false
+end
+
+return Died

@@ -1,9 +1,14 @@
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+
+local me = Players.LocalPlayer
 
 local LocalSoundStorage = SoundService:WaitForChild("LocalSoundStorage")
 local Settings = ReplicatedStorage:WaitForChild("Events"):WaitForChild("Settings")
 local Toggle = Settings:WaitForChild("SFX")
+
+local GATE_ATTRIBUTE = "LoadingActive"
 
 local PROTECTED = {
 	Music_Sound = true,
@@ -14,7 +19,15 @@ SFX.__index = SFX
 
 local baseline = {}
 local bonds = {}
-local muted = false
+local settingOff = false
+
+local function gated()
+	return me:GetAttribute(GATE_ATTRIBUTE) == true
+end
+
+local function silenced()
+	return settingOff or gated()
+end
 
 local function manages(inst)
 	return inst:IsA("Sound") and not PROTECTED[inst.Name]
@@ -24,11 +37,11 @@ local function capture(sound)
 	if baseline[sound] == nil then
 		baseline[sound] = sound.Volume
 	end
-	sound.Volume = muted and 0 or baseline[sound]
+	sound.Volume = silenced() and 0 or baseline[sound]
 end
 
-local function apply(silence)
-	muted = silence
+local function apply()
+	local silence = silenced()
 	for sound, stored in baseline do
 		if sound.Parent then
 			sound.Volume = silence and 0 or stored
@@ -43,7 +56,8 @@ function SFX:Init()
 		return
 	end
 
-	muted = false
+	settingOff = false
+
 	for _, inst in LocalSoundStorage:GetDescendants() do
 		if manages(inst) then
 			capture(inst)
@@ -60,9 +74,14 @@ function SFX:Init()
 		baseline[inst] = nil
 	end)
 
-	bonds.toggle = Toggle.OnClientEvent:Connect(function(enabled: boolean)
-		apply(not enabled)
+	bonds.toggle = Toggle.OnClientEvent:Connect(function(enabledFlag: boolean)
+		settingOff = not enabledFlag
+		apply()
 	end)
+
+	bonds.gate = me:GetAttributeChangedSignal(GATE_ATTRIBUTE):Connect(apply)
+
+	apply()
 end
 
 function SFX:Stop()
@@ -77,7 +96,7 @@ function SFX:Stop()
 		end
 	end
 	table.clear(baseline)
-	muted = false
+	settingOff = false
 end
 
 return SFX
