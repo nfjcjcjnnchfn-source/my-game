@@ -27,10 +27,13 @@ NpcConfig.Ai = {
 };
 
 NpcConfig.Punch = {
-	HitboxSize = Vector3.new(5, 4, 5),
-	ForwardDivider = 4,
+	HitRadius = 4,
+	ForwardOffset = 2,
+	UpReach = 8,
+	DownReach = 14,
+	MinVictimRadius = 0.5,
+	MinHitRadius = 4,
 	Windup = 0.15,
-	DistanceBonus = 2,
 	MaxTargets = 8,
 	FadeIn = 0.05,
 	Alternate = true,
@@ -40,26 +43,39 @@ NpcConfig.Punch = {
 	SoundRange = 60,
 };
 
+NpcConfig.Stomp = {
+	HitRadius = 7,
+	MinHitRadius = 6,
+	UpReach = 10,
+	DownReach = 14,
+	MaxTargets = 10,
+	MinVictimRadius = 0.5,
+};
+
 NpcConfig.Skill = {
 	FolderName = "NpcAssets",
 	LionName = "Lion",
 	SoundName = "Skill1_Sound",
 	AttachmentName = "LionSpawn",
 	UseAttachmentDirection = false,
-	Cooldown = 1.5,
+	Cooldown = 2,
 	Windup = 0.35,
-	Speed = 220,
+	Speed = 600,
 	MaxLifeTime = 1.8,
 	KillLinger = 0.15,
-	HitboxPadding = Vector3.new(2, 8, 2),
+	HitRadius = 16,
+	IgnoreHeight = true,
+	UpReach = 40,
+	DownReach = 2000,
+	MinVictimRadius = 0.5,
 	SpawnForward = 5,
 	SpawnHeight = 0,
 	YawOffset = 0,
 	PitchOffset = 0,
 	MaxAlive = 4,
 	StepRate = 0,
-	TurnSpeed = 4,
-	FaceThreshold = 0.9,
+	TurnSpeed = 6,
+	FaceThreshold = 0.75,
 	Debug = false,
 	OriginParts = { "Torso", "UpperTorso", "HumanoidRootPart" },
 	Damage = 500000000,
@@ -85,10 +101,12 @@ NpcConfig.Configs = {
 
 		Static = true,
 		StaticAnimated = true,
+		CollapseOnDeath = true,
 
-		AggroRadius = 300,
-		SkillCooldown = 1.5,
+		AggroRadius = 700,
+		SkillCooldown = 2,
 		SkillDamage = 500000000,
+		DeathLinger = 4,
 		RespawnDelay = 10,
 	},
 
@@ -176,6 +194,37 @@ end
 function NpcConfig.GetRespawnDelay(modelName: string): number
 	local config = NpcConfig.Get(modelName);
 	return config.RespawnDelay or NpcConfig.Ai.RespawnDelay
+end
+
+function NpcConfig.GetDeathLinger(modelName: string): number
+	local config = NpcConfig.Get(modelName);
+	return config.DeathLinger or NpcConfig.Ai.DeathLinger
+end
+
+function NpcConfig.GetVictimRadius(root: BasePart?): number
+	local minRadius = NpcConfig.Punch.MinVictimRadius;
+	if not root then return minRadius end
+
+	local radius = math.max(root.Size.X, root.Size.Z) / 2;
+	return math.max(radius, minRadius)
+end
+
+function NpcConfig.GetPunchReach(scale: number?, victimRadius: number?, config): number
+	local punch = NpcConfig.Punch;
+	local mult = (scale and scale > 0) and scale or 1;
+
+	local radius = math.max(punch.HitRadius * mult, punch.MinHitRadius);
+	local forward = punch.ForwardOffset * mult;
+	local extra = (config and config.AttackRange or 0) * mult * 0.25;
+
+	return forward + radius + extra + (victimRadius or punch.MinVictimRadius)
+end
+
+function NpcConfig.GetStompReach(scale: number?): number
+	local stomp = NpcConfig.Stomp;
+	local mult = (scale and scale > 0) and scale or 1;
+
+	return math.max(stomp.HitRadius * mult, stomp.MinHitRadius)
 end
 
 function NpcConfig.Clamp(damage: number, percent: number?, maxHealth: number?): number

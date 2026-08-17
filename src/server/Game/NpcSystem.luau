@@ -54,11 +54,7 @@ local function GetBodyRadius(char: Model, now: number): number
 	end
 
 	local root = char.PrimaryPart or char:FindFirstChild("HumanoidRootPart");
-	local radius = 2;
-
-	if root and root:IsA("BasePart") then
-		radius = math.max(root.Size.X, root.Size.Z) / 2;
-	end
+	local radius = NpcConfig.GetVictimRadius(root and root:IsA("BasePart") and root or nil);
 
 	RadiusCache[char] = { t = now, r = radius };
 	return radius
@@ -245,18 +241,26 @@ local function CollapseModel(model: Model, humanoid: Humanoid, config)
 		humanoid.PlatformStand = true;
 	end)
 
-	local align = model.PrimaryPart and model.PrimaryPart:FindFirstChild("NpcFaceAlign");
+	local root = model.PrimaryPart;
+
+	local align = root and root:FindFirstChild("NpcFaceAlign");
 	if align then
 		align:Destroy();
 	end
 
-	if config.Static then
+	local faceAttachment = root and root:FindFirstChild("NpcFaceAttachment");
+	if faceAttachment then
+		faceAttachment:Destroy();
+	end
+
+	if config.Static and config.CollapseOnDeath == false then
 		return
 	end
 
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = false;
+			part.Massless = false;
 			pcall(function()
 				part:SetNetworkOwner(nil);
 			end)
@@ -376,9 +380,7 @@ local function StepNpc(state, now: number, snapshot)
 	if target then
 		state.mode = "chase";
 
-		local reach = (state.radius + target.radius)
-			+ ((config.AttackRange or 4) * state.scale);
-
+		local reach = NpcConfig.GetPunchReach(state.scale, target.radius, config);
 		local strike = reach * (Punch.ApproachFactor or 1);
 
 		FaceTowards(state, target.pos);
@@ -513,8 +515,11 @@ local function StartBossTurning()
 			local model = state.model;
 			if not model.Parent then continue end
 
+			local hpData = state.hpData;
+			if hpData and hpData:IsDead() then continue end
+
 			local root = state.root;
-			if not root.Parent then continue end
+			if not root.Parent or not root.Anchored then continue end
 
 			local aim = state.aimPos;
 			if not aim then continue end
@@ -607,6 +612,10 @@ function Setup(model: Model, isRespawn: boolean?)
 		model:PivotTo(spawnCF);
 	end
 
+	if isRespawn then
+		root.Anchored = config.Static == true;
+	end
+
 	local hpData = MonsterHealthController.register(
 		model,
 		config.MaxHealth,
@@ -674,9 +683,9 @@ function Setup(model: Model, isRespawn: boolean?)
 			pcall(GiveNpcRewards, model, config);
 		end
 
-		CollapseModel(model, humanoid, config);
+		pcall(CollapseModel, model, humanoid, config);
 
-		task.delay(Ai.DeathLinger, function()
+		task.delay(NpcConfig.GetDeathLinger(modelName), function()
 			hpData:Disconnect();
 			if model.Parent then
 				model:Destroy();

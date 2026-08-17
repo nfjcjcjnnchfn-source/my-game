@@ -30,6 +30,8 @@ local MOVERS = {
 	Torque = true,
 };
 
+local DEFAULT_FORWARD = Vector3.new(0, 0, -1);
+
 local Projectiles = {};
 local AliveByBoss = setmetatable({}, { __mode = "k" });
 local StepStarted = false;
@@ -188,17 +190,6 @@ local function SetPivot(entry, cf: CFrame)
 	end
 end
 
-local function ResolveChar(hit: BasePart): Model?
-	local model = hit:FindFirstAncestorOfClass("Model");
-	while model do
-		if model:FindFirstChildOfClass("Humanoid") then
-			return model
-		end
-		model = model:FindFirstAncestorOfClass("Model");
-	end
-	return nil
-end
-
 local function DamagePlayer(plr: Player, char: Model, damage: number): (boolean, boolean)
 	local hpData = HealthsData[plr.UserId];
 	if not hpData then return false, false end
@@ -256,32 +247,64 @@ local function StepProjectile(entry, dt: number, now: number): boolean
 	if now >= entry.hardExpire then return false end
 	if entry.softExpire and now >= entry.softExpire then return false end
 
+	local cfg = NpcConfig.Skill;
+
 	local current = GetPivot(entry);
+	local fromPos = current.Position;
 	local travel = entry.speed * dt;
-	local nextPos = current.Position + (entry.direction * travel);
-	local nextCF = CFrame.new(nextPos) * entry.rotation;
+	local toPos = fromPos + (entry.direction * travel);
 
-	SetPivot(entry, nextCF);
+	SetPivot(entry, CFrame.new(toPos) * entry.rotation);
 
-	local sweepCenter = current.Position + (entry.direction * (travel / 2));
-	local sweepCF = CFrame.new(sweepCenter) * entry.rotation;
-	local sweepSize = entry.hitbox + Vector3.new(0, 0, travel);
+	local dir = entry.flatDir;
+	local segLength = math.max(travel, 0.001);
 
-	local parts = workspace:GetPartBoundsInBox(sweepCF, sweepSize, entry.params);
+	local checkHeight = not cfg.IgnoreHeight;
+	local yMin = math.min(fromPos.Y, toPos.Y) - cfg.DownReach;
+	local yMax = math.max(fromPos.Y, toPos.Y) + cfg.UpReach;
 
-	for _, hit in parts do
-		local char = ResolveChar(hit);
+	for _, plr in Players:GetPlayers() do
+		if not plr.Parent then continue end
+
+		local char = plr.Character;
 		if not char then continue end
 		if entry.hitList[char] then continue end
 
-		local plr = Players:GetPlayerFromCharacter(char);
-		if not plr or not plr.Parent then continue end
+		local hum = char:FindFirstChildOfClass("Humanoid");
+		if not hum or hum.Health <= 0 then continue end
+
+		local victimRoot = char.PrimaryPart or char:FindFirstChild("HumanoidRootPart");
+		if not victimRoot then continue end
+
+		local victimPos = victimRoot.Position;
+
+		if checkHeight and (victimPos.Y < yMin or victimPos.Y > yMax) then continue end
+
+		local relX = victimPos.X - fromPos.X;
+		local relZ = victimPos.Z - fromPos.Z;
+
+		local along = math.clamp((relX * dir.X) + (relZ * dir.Z), 0, segLength);
+
+		local closestX = fromPos.X + (dir.X * along);
+		local closestZ = fromPos.Z + (dir.Z * along);
+
+		local offX = victimPos.X - closestX;
+		local offZ = victimPos.Z - closestZ;
+
+		local victimRadius = math.max(
+			math.max(victimRoot.Size.X, victimRoot.Size.Z) / 2,
+			cfg.MinVictimRadius
+		);
+
+		local limit = cfg.HitRadius + victimRadius;
+		if ((offX * offX) + (offZ * offZ)) > (limit * limit) then continue end
 
 		entry.hitList[char] = true;
 
 		local applied, killed = DamagePlayer(plr, char, entry.damage);
+
 		if applied and killed then
-			entry.softExpire = math.min(now + NpcConfig.Skill.KillLinger, entry.hardExpire);
+			entry.softExpire = math.min(now + cfg.KillLinger, entry.hardExpire);
 		end
 	end
 
@@ -363,6 +386,14 @@ function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 	rotation = rotation - rotation.Position;
 
 	local direction = rotation.LookVector;
+
+	local flatDir = Vector3.new(direction.X, 0, direction.Z);
+	if flatDir.Magnitude < 0.001 then
+		flatDir = DEFAULT_FORWARD;
+	else
+		flatDir = flatDir.Unit;
+	end
+
 	local spawnCF = CFrame.new(originPos + (direction * cfg.SpawnForward)) * rotation;
 
 	local clone = template:Clone();
@@ -379,12 +410,6 @@ function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 
 	PlaySpawnSound(clone);
 
-	local size = isModel and clone:GetExtentsSize() or clone.Size;
-
-	local params = OverlapParams.new();
-	params.FilterType = Enum.RaycastFilterType.Exclude;
-	params.FilterDescendantsInstances = { model, GetContainer() };
-
 	local now = os.clock();
 
 	table.insert(Projectiles, {
@@ -392,19 +417,18 @@ function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 		isModel = isModel,
 		boss = model,
 		direction = direction,
+		flatDir = flatDir,
 		rotation = rotation,
 		speed = cfg.Speed,
 		damage = config.SkillDamage or cfg.Damage,
-		hitbox = size + cfg.HitboxPadding,
 		hitList = {},
-		params = params,
 		hardExpire = now + cfg.MaxLifeTime,
 		softExpire = nil,
 	});
 
 	AliveByBoss[model] = alive + 1;
 
-	Log("fired from " .. model.Name .. " speed " .. tostring(cfg.Speed));
+	Log("fired speed " .. tostring(cfg.Speed) .. " radius " .. tostring(cfg.HitRadius));
 
 	StartStep();
 	return true

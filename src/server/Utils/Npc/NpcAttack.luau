@@ -11,18 +11,12 @@ local NpcConfig = require(NpcUtils:WaitForChild("NpcConfig"))
 local PlayHitSound = require(PunchesUtils:WaitForChild("PlayHitSound"))
 local SpawnDmgEffect = require(PunchesUtils:WaitForChild("SpawnDmgEffect"))
 
-local function ResolveChar(part: BasePart, ownerModel: Model): Model?
-	local model = part:FindFirstAncestorOfClass("Model");
+local DEFAULT_FORWARD = Vector3.new(0, 0, -1);
 
-	while model do
-		if model == ownerModel then return nil end
-		if model:FindFirstChildOfClass("Humanoid") then
-			return model
-		end
-		model = model:FindFirstAncestorOfClass("Model");
-	end
-
-	return nil
+local function FlatDistance(a: Vector3, b: Vector3): number
+	local dx = a.X - b.X;
+	local dz = a.Z - b.Z;
+	return math.sqrt((dx * dx) + (dz * dz))
 end
 
 local function ApplyDamage(plr: Player, char: Model, config): boolean
@@ -68,43 +62,46 @@ return function(model: Model, config, scale: number?): boolean
 	if not hum or hum.Health <= 0 then return false end
 
 	local punch = NpcConfig.Punch;
-	local mult = scale and scale > 0 and scale or 1;
+	local mult = (scale and scale > 0) and scale or 1;
 
-	local size = punch.HitboxSize * mult;
-	local cf = root.CFrame * CFrame.new(0, 0, -size.Z / punch.ForwardDivider);
+	local rootCF = root.CFrame;
+	local rootPos = rootCF.Position;
 
-	local params = OverlapParams.new();
-	params.FilterType = Enum.RaycastFilterType.Exclude;
-	params.FilterDescendantsInstances = { model };
-	params.MaxParts = 0;
+	local look = rootCF.LookVector;
+	local lookFlat = Vector3.new(look.X, 0, look.Z);
+	if lookFlat.Magnitude < 0.001 then
+		lookFlat = DEFAULT_FORWARD;
+	else
+		lookFlat = lookFlat.Unit;
+	end
 
-	local parts = workspace:GetPartBoundsInBox(cf, size, params);
-	if #parts == 0 then return false end
+	local center = rootPos + (lookFlat * (punch.ForwardOffset * mult));
+	local radius = math.max(punch.HitRadius * mult, punch.MinHitRadius);
 
-	local maxDistance = (size.Z / 2) + (punch.DistanceBonus * mult);
-	local rootPos = root.Position;
+	local upLimit = rootPos.Y + (punch.UpReach * mult);
+	local downLimit = rootPos.Y - (punch.DownReach * mult);
 
-	local seen = {};
 	local hits = 0;
 	local hitAny = false;
 
-	for _, part in parts do
+	for _, plr in Players:GetPlayers() do
 		if hits >= punch.MaxTargets then break end
+		if not plr.Parent then continue end
 
-		local char = ResolveChar(part, model);
-		if not char then continue end
-		if seen[char] then continue end
-		seen[char] = true;
+		local char = plr.Character;
+		if not char or char == model then continue end
 
-		local plr = Players:GetPlayerFromCharacter(char);
-		if not plr or not plr.Parent then continue end
+		local victimHum = char:FindFirstChildOfClass("Humanoid");
+		if not victimHum or victimHum.Health <= 0 then continue end
 
 		local victimRoot = char.PrimaryPart or char:FindFirstChild("HumanoidRootPart");
 		if not victimRoot then continue end
 
-		local dx = victimRoot.Position.X - rootPos.X;
-		local dz = victimRoot.Position.Z - rootPos.Z;
-		if math.sqrt((dx * dx) + (dz * dz)) > maxDistance + (victimRoot.Size.X / 2) then continue end
+		local victimPos = victimRoot.Position;
+		if victimPos.Y > upLimit or victimPos.Y < downLimit then continue end
+
+		local victimRadius = NpcConfig.GetVictimRadius(victimRoot);
+		if FlatDistance(victimPos, center) > (radius + victimRadius) then continue end
 
 		hits += 1;
 
