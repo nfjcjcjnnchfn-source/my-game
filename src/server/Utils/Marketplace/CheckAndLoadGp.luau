@@ -16,6 +16,7 @@ local FULL_ACCESS_IDS = {
 local GRANT_ALL_TO_ADMINS = true
 local ADMIN_GRANT_IN_STUDIO = false
 local IS_STUDIO = RunService:IsStudio()
+local CHECK_TIMEOUT = 6
 
 local function grantAll(plr_data)
 	for _, Data in ClientDataStorage.GamePass do
@@ -52,15 +53,25 @@ return function(plr: Player, plr_data)
 		return
 	end
 
+	local pending = 0
+
 	for _, Data in ClientDataStorage.GamePass do
-		if plr_data.Gamepasses[Data.Name] then
-			continue
+		if not plr_data.Gamepasses[Data.Name] and Data.Id then
+			pending += 1
+			task.spawn(function()
+				local ok, owns = pcall(function()
+					return MarketplaceService:UserOwnsGamePassAsync(plr.UserId, Data.Id)
+				end)
+				if ok and owns and plr_data.Gamepasses then
+					plr_data.Gamepasses[Data.Name] = true
+				end
+				pending -= 1
+			end)
 		end
-		local ok, owns = pcall(function()
-			return MarketplaceService:UserOwnsGamePassAsync(plr.UserId, Data.Id)
-		end)
-		if ok and owns then
-			plr_data.Gamepasses[Data.Name] = true
-		end
+	end
+
+	local deadline = os.clock() + CHECK_TIMEOUT
+	while pending > 0 and os.clock() < deadline do
+		task.wait(0.05)
 	end
 end

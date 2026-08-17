@@ -18,6 +18,28 @@ local function IsSpecial(data)
 	return data ~= nil and (data.VipItem == true or data.GamePassItem == true)
 end
 
+local function BestCoinId(list, best, owned)
+	if type(best) ~= "number" or best % 1 ~= 0 or best < 1 then
+		best = 1
+	end
+	local data = list[best]
+	if data and not IsSpecial(data) then
+		return best
+	end
+	local fallback = 1
+	if type(owned) == "table" then
+		for _, entry in ipairs(owned) do
+			if type(entry) == "number" then
+				local entryData = list[entry]
+				if entryData and not IsSpecial(entryData) and entry > fallback then
+					fallback = entry
+				end
+			end
+		end
+	end
+	return fallback
+end
+
 local function KeepTool(dt, id)
 	if type(id) ~= "number" then
 		return false
@@ -83,12 +105,9 @@ return function(plr: Player, stageId: number)
 		if type(equipments.OwnedDnas) ~= "table" then
 			equipments.OwnedDnas = { 1 }
 		end
-		if type(equipments.BestItem) ~= "number" or equipments.BestItem < 1 then
-			equipments.BestItem = 1
-		end
-		if type(equipments.BestDna) ~= "number" or equipments.BestDna < 1 then
-			equipments.BestDna = 1
-		end
+
+		equipments.BestItem = BestCoinId(ClientDataStorage.Income_Item, equipments.BestItem, equipments.ItemsOwned)
+		equipments.BestDna = BestCoinId(ClientDataStorage.Bag_Item, equipments.BestDna, equipments.OwnedDnas)
 
 		dt.Stats.Coins = 0
 		dt.Stats.CurrentMuscle = 0

@@ -1,90 +1,135 @@
 local ServerScriptService = game:GetService("ServerScriptService")
-local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
 
-local Punched = {};
+local Stomped = {};
 
 local ServerUtils = ServerScriptService:WaitForChild("Utils")
 local PunchesUtils = ServerUtils:WaitForChild("Punches")
-local Services = ServerScriptService:WaitForChild("Services")
+local DATA = ServerScriptService:WaitForChild("Data")
 
 local HitPlrByChar = require(PunchesUtils:WaitForChild("HitPlrByChar"))
 local SpawnDmgEffect = require(PunchesUtils:WaitForChild("SpawnDmgEffect"))
 local CreateGroundEffect = require(script.Parent:WaitForChild("CreateGroundEffect"))
-local DataManager = require(Services:WaitForChild("DataManager"))
+local HealthsData = require(DATA:WaitForChild("HealthsData"))
+
+local STOMP_COOLDOWN = .68
+local STOMP_DELAY = .7
+
+Players.PlayerRemoving:Connect(function(plr)
+	Stomped[plr.UserId] = nil
+end)
+
+local function GetScaleValue(humanoid: Humanoid, name: string): number
+	local value = humanoid:FindFirstChild(name)
+	if value and value:IsA("NumberValue") and value.Value > 0 then
+		return value.Value
+	end
+	return 1
+end
+
+local function ResolveTarget(part: BasePart, ownerChar: Model): Model?
+	local model = part:FindFirstAncestorOfClass("Model")
+
+	while model do
+		if model == ownerChar then return nil end
+		if model:FindFirstChildOfClass("Humanoid") then
+			return model
+		end
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+
+	return nil
+end
 
 return function(Owner: Player)
-	if Punched[Owner.UserId] then return end
-	Punched[Owner.UserId] = true
-	task.delay(.68, function()
-		Punched[Owner.UserId] = nil
+	if Stomped[Owner.UserId] then return end
+	Stomped[Owner.UserId] = true
+	task.delay(STOMP_COOLDOWN, function()
+		Stomped[Owner.UserId] = nil
 	end)
+
 	local PlrChar = Owner.Character
-	if PlrChar then
-		local Humanoid = PlrChar:WaitForChild("Humanoid")
-		if Humanoid and Humanoid.Health > 0 then
-			local PlrHitSizePropoties = {5, 4, 5};
-			local PlrHeightSize = Humanoid:WaitForChild("BodyHeightScale").Value or 1
-			PlrHitSizePropoties[1] *= PlrHeightSize
-			PlrHitSizePropoties[2] *= PlrHeightSize
-			PlrHitSizePropoties[3] *= PlrHeightSize
-			local PunchHit = Instance.new("Part")
-			PunchHit.Name = "PunchHit"
-			PunchHit.CanCollide = false
-			PunchHit.CanQuery = true
-			PunchHit.CanTouch = true
-			PunchHit.Anchored = true
-			PunchHit.Transparency = 1
-			PunchHit.Size = Vector3.new(PlrHitSizePropoties[1], PlrHitSizePropoties[2], PlrHitSizePropoties[3])
-			PunchHit.CFrame = PlrChar:GetPivot() * CFrame.new(0, -1*PlrHeightSize, 0)
-			PunchHit.Parent = workspace
-			local Overlap = OverlapParams.new()
-			Overlap.FilterType = Enum.RaycastFilterType.Exclude
-			Overlap.FilterDescendantsInstances = {PlrChar}
-			local PartsIn = workspace:GetPartsInPart(PunchHit, Overlap)
-			local Dmged = {};
-			PunchHit:Destroy()
-			local cached_plrs = {};
-			for i, v in pairs(PartsIn) do
-				local CharMdl = v.Parent
-				if Dmged[CharMdl] then
-					continue
-				end
-				if CharMdl and CharMdl:FindFirstChild("Humanoid") and CharMdl:FindFirstChild("HumanoidRootPart") and not CharMdl:GetAttribute("CantDmg") then
-					if CharMdl.Humanoid.Health > 0 then
-						if CharMdl and CharMdl.PrimaryPart then
-							Dmged[CharMdl] = CharMdl.PrimaryPart.Position
-						end
-						CharMdl:SetAttribute("DmgedBy", Owner.UserId)
-						task.delay(0.2, function()
-							if CharMdl:GetAttribute("DmgedBy") ~= Owner.UserId then
-								return
-							end
-							CharMdl:SetAttribute("DmgedBy", nil)
-						end)
-					end
-					if game.Players:GetPlayerFromCharacter(CharMdl) then
-						table.insert(cached_plrs, CharMdl)
-					else
-						--HitNPCByChar(plr, CharMdl)
-					end
-				end
+	if not PlrChar then return end
+
+	local ownerHp = HealthsData[Owner.UserId]
+	if not ownerHp or ownerHp._health <= 0 then return end
+
+	local Humanoid = PlrChar:FindFirstChildOfClass("Humanoid")
+	if not Humanoid or Humanoid.Health <= 0 then return end
+
+	local PlrHeightSize = GetScaleValue(Humanoid, "BodyHeightScale")
+	local HitSize = Vector3.new(5 * PlrHeightSize, 4 * PlrHeightSize, 5 * PlrHeightSize)
+
+	local PunchHit = Instance.new("Part")
+	PunchHit.Name = "PunchHit"
+	PunchHit.CanCollide = false
+	PunchHit.CanQuery = true
+	PunchHit.CanTouch = false
+	PunchHit.Anchored = true
+	PunchHit.Transparency = 1
+	PunchHit.Size = HitSize
+	PunchHit.CFrame = PlrChar:GetPivot() * CFrame.new(0, -1 * PlrHeightSize, 0)
+	PunchHit.Parent = workspace
+
+	local Overlap = OverlapParams.new()
+	Overlap.FilterType = Enum.RaycastFilterType.Exclude
+	Overlap.FilterDescendantsInstances = { PlrChar }
+
+	local PartsIn = workspace:GetPartsInPart(PunchHit, Overlap)
+	PunchHit:Destroy()
+
+	local Found = {};
+	local Targets = {};
+
+	for _, v in PartsIn do
+		local CharMdl = ResolveTarget(v, PlrChar)
+		if not CharMdl then continue end
+		if Found[CharMdl] then continue end
+		if CharMdl:GetAttribute("CantDmg") then continue end
+		if not CharMdl:FindFirstChild("HumanoidRootPart") then continue end
+
+		local victim = Players:GetPlayerFromCharacter(CharMdl)
+		if not victim then continue end
+
+		local victimHumanoid = CharMdl:FindFirstChildOfClass("Humanoid")
+		if not victimHumanoid or victimHumanoid.Health <= 0 then continue end
+
+		Found[CharMdl] = true
+		table.insert(Targets, CharMdl)
+
+		CharMdl:SetAttribute("DmgedBy", Owner.UserId)
+		task.delay(0.2, function()
+			if CharMdl:GetAttribute("DmgedBy") ~= Owner.UserId then
+				return
 			end
-			task.delay(.7, function()
-				CreateGroundEffect(PlrChar)
-				for _, CharMdl in cached_plrs do
-					local hit_result = HitPlrByChar(Owner, CharMdl)
-					local p = game.Players:GetPlayerFromCharacter(CharMdl)
-					if not CharMdl:GetAttribute("unkill") or p then
-						local p_data = DataManager:GetPlayerData(Owner)
-						if not p_data.Settings.AtkFriends then
-							if Owner:IsFriendsWithAsync(p.UserId) then
-								return
-							end
-						end
-						SpawnDmgEffect(Owner, Owner:GetAttribute("Damage") or 1, CharMdl.PrimaryPart.Position, CharMdl)
-					end
-				end
+			CharMdl:SetAttribute("DmgedBy", nil)
+		end)
+	end
+
+	task.delay(STOMP_DELAY, function()
+		if not Owner:IsDescendantOf(Players) then return end
+
+		local char = Owner.Character
+		if char then
+			pcall(function()
+				CreateGroundEffect(char)
 			end)
 		end
-	end
+
+		local hpData = HealthsData[Owner.UserId]
+		if not hpData or hpData._health <= 0 then return end
+
+		for _, CharMdl in Targets do
+			if not CharMdl.Parent then continue end
+
+			local hit_result = HitPlrByChar(Owner, CharMdl)
+			if not hit_result then continue end
+
+			local pivot = CharMdl.PrimaryPart
+				and CharMdl.PrimaryPart.Position
+				or CharMdl:GetPivot().Position
+
+			SpawnDmgEffect(Owner, Owner:GetAttribute("Damage") or 1, pivot, CharMdl)
+		end
+	end)
 end

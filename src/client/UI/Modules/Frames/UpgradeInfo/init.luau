@@ -62,6 +62,11 @@ local function HasPass(key)
 	return dt.Gamepasses[key] == true
 end
 
+local function IsReady()
+	local dt = LocalData.Data
+	return LocalData.IsLoaded == true and type(dt) == "table" and type(dt.Equipments) == "table"
+end
+
 local function CoinRank(list, id)
 	local rank = 0
 	for index, data in ipairs(list) do
@@ -73,6 +78,28 @@ local function CoinRank(list, id)
 		end
 	end
 	return rank
+end
+
+local function BestCoinId(list, best, owned)
+	if type(best) ~= "number" or best % 1 ~= 0 or best < 1 then
+		best = 1
+	end
+	local data = list[best]
+	if data and not IsSpecial(data) then
+		return best
+	end
+	local fallback = 1
+	if type(owned) == "table" then
+		for _, entry in ipairs(owned) do
+			if type(entry) == "number" then
+				local entryData = list[entry]
+				if entryData and not IsSpecial(entryData) and entry > fallback then
+					fallback = entry
+				end
+			end
+		end
+	end
+	return fallback
 end
 
 local function DnaOwnKey(data, id)
@@ -90,6 +117,9 @@ local function OwnsTool(id)
 	if IsSpecial(data) then
 		return HasPass(PassKey(data))
 	end
+	if not IsReady() then
+		return false
+	end
 	return table.find(LocalData.Data.Equipments.ItemsOwned, id) ~= nil
 end
 
@@ -100,6 +130,9 @@ local function OwnsDna(id)
 	end
 	if IsSpecial(data) then
 		return HasPass(PassKey(data))
+	end
+	if not IsReady() then
+		return false
 	end
 	return table.find(LocalData.Data.Equipments.OwnedDnas, id) ~= nil
 end
@@ -113,7 +146,12 @@ local function ToolUnlocked(id)
 	if IsSpecial(data) then
 		return true
 	end
-	return CoinRank(Items, id) <= CoinRank(Items, LocalData.Data.Equipments.BestItem) + 1
+	if not IsReady() then
+		return false
+	end
+	local eq = LocalData.Data.Equipments
+	local best = BestCoinId(Items, eq.BestItem, eq.ItemsOwned)
+	return CoinRank(Items, id) <= CoinRank(Items, best) + 1
 end
 
 local function DnaUnlocked(id)
@@ -125,7 +163,12 @@ local function DnaUnlocked(id)
 	if IsSpecial(data) then
 		return true
 	end
-	return CoinRank(Bag, id) <= CoinRank(Bag, LocalData.Data.Equipments.BestDna) + 1
+	if not IsReady() then
+		return false
+	end
+	local eq = LocalData.Data.Equipments
+	local best = BestCoinId(Bag, eq.BestDna, eq.OwnedDnas)
+	return CoinRank(Bag, id) <= CoinRank(Bag, best) + 1
 end
 
 function UpgradeMenu:Init()
@@ -161,24 +204,36 @@ function UpgradeMenu:Init()
 	local LastScaledItm = nil
 
 	local function RefreshWeights()
+		if not IsReady() then
+			return
+		end
 		for Id, Itm in ClientDataStorage.Income_Item do
 			UpdateWeightBtnVisual(Itm, Page01, Id)
 		end
 	end
 
 	local function RefreshDnas()
+		if not IsReady() then
+			return
+		end
 		for Id, Dna in ClientDataStorage.Bag_Item do
 			UpdateDnaBtnVisual(Dna, Page02, Id)
 		end
 	end
 
 	local function RefreshStages()
+		if not IsReady() then
+			return
+		end
 		for _, Stg in ClientDataStorage.Stage_Item do
 			UpdateStageBtnVisual(Stg, Page03, Stg.ID)
 		end
 	end
 
 	local function RefreshBuyButton()
+		if not IsReady() then
+			return
+		end
 		local Detail = UpgradeInfo.Detail
 		local ItmType = Detail.SelectedItem.Value
 		if ItmType == "Tool" or ItmType == "Dna" or ItmType == "Stage" then
@@ -378,6 +433,9 @@ function UpgradeMenu:Init()
 				ConnectHoverScale(TransBtn)
 				local transconn
 				transconn = TransBtn.Activated:Connect(function()
+					if not IsReady() then
+						return
+					end
 					local Detail = UpgradeInfo.Detail
 					local OldTrans = nil
 					if Detail.SelectedItem.Value == "Transformation" and Detail.SelectedItemStr.Value ~= "" then
@@ -450,7 +508,7 @@ function UpgradeMenu:Init()
 	end
 
 	local function BuyOrEquip()
-		if not LocalData.IsLoaded or not LocalData.Data.Equipments then
+		if not IsReady() then
 			return
 		end
 
@@ -643,6 +701,10 @@ function UpgradeMenu:Init()
 		end
 	end)
 	table.insert(Connections, dataconn)
+
+	RefreshWeights()
+	RefreshDnas()
+	RefreshStages()
 end
 
 function UpgradeMenu:Stop()
@@ -650,6 +712,7 @@ function UpgradeMenu:Stop()
 		conn:Disconnect()
 		conn = nil
 	end
+	Connections = {};
 end
 
 return UpgradeMenu;

@@ -1,5 +1,6 @@
 local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PlayersService = game:GetService("Players")
 
 local Services = ServerScriptService:WaitForChild("Services")
 local ClientModuleStorage = ReplicatedStorage:WaitForChild("ClientModuleStorage")
@@ -16,6 +17,12 @@ local BackEvent = SuperRebirthsEvents:WaitForChild("Back")
 local RemoveFunc = require(script.Parent.Parent.Tools.RemoveWeight)
 local EquipFunc = require(script.Parent.Parent.GiveAndLoadTool)
 
+local Purchasing = {};
+
+PlayersService.PlayerRemoving:Connect(function(plr)
+	Purchasing[plr.UserId] = nil
+end)
+
 local function Suffix(n: number): string
 	if n == 1 then return "1ST" end
 	if n == 2 then return "2ND" end
@@ -24,6 +31,11 @@ local function Suffix(n: number): string
 end
 
 return function(Plr: Player)
+	if Purchasing[Plr.UserId] then
+		return false
+	end
+	Purchasing[Plr.UserId] = true
+
 	local applied = false
 	local next_super_reborn = 0
 	local new_item = 1
@@ -37,7 +49,7 @@ return function(Plr: Player)
 		if dt.Equipments.CurrentStage < sr_data.Stage then return end
 		if dt.Stats.Coins < sr_data.Price then return end
 
-		dt.Stats.SuperRebirths += 1
+		dt.Stats.SuperRebirths = next_super_reborn
 		dt.Stats.Coins = 0
 		dt.Stats.CurrentMuscle = 0
 		dt.Stats.Reborns = 0
@@ -70,6 +82,7 @@ return function(Plr: Player)
 		if not eq.CurrentItem or not table.find(eq.ItemsOwned, eq.CurrentItem) then
 			eq.CurrentItem = 1
 		end
+
 		local dna_ok = false
 		if eq.CurrentDna == "Apophis" then
 			dna_ok = dt.Gamepasses["InfiniteSize"] == true
@@ -80,17 +93,21 @@ return function(Plr: Player)
 			eq.CurrentDna = 1
 		end
 
-		dt.Equipments.CurrentStage = 0
-		dt.Equipments.BestStage = 0
+		eq.CurrentStage = 0
+		eq.BestStage = 0
 
-		new_item = dt.Equipments.CurrentItem
+		new_item = eq.CurrentItem
 		fast_runner = dt.Gamepasses["FastRunner"] == true
 		applied = true
-	end)
+	end, { allowDecrease = true })
 
 	if not applied then
+		Purchasing[Plr.UserId] = nil
 		return false
 	end
+
+	DataManager:ForceSave(Plr)
+	Purchasing[Plr.UserId] = nil
 
 	pcall(function() RemoveFunc(Plr) end)
 	pcall(function() EquipFunc(Plr, new_item) end)

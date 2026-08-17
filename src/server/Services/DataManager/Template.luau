@@ -60,6 +60,7 @@ return {
 		AtkBad = true,
 		AtkGood = true,
 		AtkFriends = true,
+		PvpProtection = false,
 		CanSellMuscle = true,
 		HidePlayer = false,
 		Music = true,

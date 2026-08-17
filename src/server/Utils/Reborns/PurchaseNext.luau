@@ -1,6 +1,7 @@
 local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BadgeService = game:GetService("BadgeService")
+local PlayersService = game:GetService("Players")
 
 local Services = ServerScriptService:WaitForChild("Services")
 local ClientModuleStorage = ReplicatedStorage:WaitForChild("ClientModuleStorage")
@@ -18,6 +19,12 @@ local RemoveFunc = require(script.Parent.Parent.Tools.RemoveWeight)
 local EquipFunc = require(script.Parent.Parent.GiveAndLoadTool)
 local PlayEffect = require(script.Parent.PlayEffect)
 
+local Purchasing = {};
+
+PlayersService.PlayerRemoving:Connect(function(plr)
+	Purchasing[plr.UserId] = nil
+end)
+
 local function Suffix(n: number): string
 	if n == 1 then return "1St" end
 	if n == 2 then return "2Nd" end
@@ -26,6 +33,11 @@ local function Suffix(n: number): string
 end
 
 return function(Plr: Player)
+	if Purchasing[Plr.UserId] then
+		return false
+	end
+	Purchasing[Plr.UserId] = true
+
 	local applied = false
 	local next_reborn = 0
 	local next_reborn_data = nil
@@ -33,7 +45,8 @@ return function(Plr: Player)
 	local fast_runner = false
 
 	DataManager:UpdatePlayerData(Plr, function(dt)
-		next_reborn = dt.Stats.Reborns + 1
+		local current_reborn = dt.Stats.Reborns
+		next_reborn = current_reborn + 1
 		next_reborn_data = ClientDataStorage.Reborns[next_reborn]
 
 		if not next_reborn_data then return end
@@ -42,7 +55,7 @@ return function(Plr: Player)
 
 		local ResetsToStage = next_reborn_data.ResetsToStage or 0
 
-		dt.Stats.Reborns += 1
+		dt.Stats.Reborns = current_reborn + 1
 		dt.Stats.RebornPoints += next_reborn_data.PointsGiven
 		dt.Stats.Coins = 0
 		dt.Stats.CurrentMuscle = 0
@@ -75,6 +88,7 @@ return function(Plr: Player)
 		if not eq.CurrentItem or not table.find(eq.ItemsOwned, eq.CurrentItem) then
 			eq.CurrentItem = 1
 		end
+
 		local dna_ok = false
 		if eq.CurrentDna == "Apophis" then
 			dna_ok = dt.Gamepasses["InfiniteSize"] == true
@@ -85,17 +99,21 @@ return function(Plr: Player)
 			eq.CurrentDna = 1
 		end
 
-		dt.Equipments.CurrentStage = ResetsToStage
-		dt.Equipments.BestStage = ResetsToStage
+		eq.CurrentStage = ResetsToStage
+		eq.BestStage = ResetsToStage
 
-		new_item = dt.Equipments.CurrentItem
+		new_item = eq.CurrentItem
 		fast_runner = dt.Gamepasses["FastRunner"] == true
 		applied = true
-	end)
+	end, { allowDecrease = true })
 
 	if not applied then
+		Purchasing[Plr.UserId] = nil
 		return false
 	end
+
+	DataManager:ForceSave(Plr)
+	Purchasing[Plr.UserId] = nil
 
 	pcall(function() RemoveFunc(Plr) end)
 	pcall(function() EquipFunc(Plr, new_item) end)
@@ -121,7 +139,7 @@ return function(Plr: Player)
 		pcall(function() PlayEffect(Plr.Character, next_reborn) end)
 	end
 
-	if next_reborn_data.BadgeId then
+	if next_reborn_data and next_reborn_data.BadgeId then
 		task.spawn(function()
 			pcall(function()
 				if not BadgeService:UserHasBadgeAsync(Plr.UserId, next_reborn_data.BadgeId) then

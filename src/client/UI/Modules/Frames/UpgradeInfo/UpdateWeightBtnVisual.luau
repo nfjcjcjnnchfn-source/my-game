@@ -35,6 +35,28 @@ local function CoinRank(list, id)
 	return rank
 end
 
+local function BestCoinId(list, best, owned)
+	if type(best) ~= "number" or best % 1 ~= 0 or best < 1 then
+		best = 1
+	end
+	local data = list[best]
+	if data and not IsSpecial(data) then
+		return best
+	end
+	local fallback = 1
+	if type(owned) == "table" then
+		for _, entry in ipairs(owned) do
+			if type(entry) == "number" then
+				local entryData = list[entry]
+				if entryData and not IsSpecial(entryData) and entry > fallback then
+					fallback = entry
+				end
+			end
+		end
+	end
+	return fallback
+end
+
 return function(ItmData, Page01, Id)
 	if not ItmData or not LocalData.Data or not LocalData.Data.Equipments then
 		return
@@ -89,8 +111,9 @@ return function(ItmData, Page01, Id)
 	end
 
 	local Items = ClientDataStorage.Income_Item
+	local BestItem = BestCoinId(Items, Equipments.BestItem, Equipments.ItemsOwned)
 	local Owned = table.find(Equipments.ItemsOwned, Id) ~= nil
-	local Unlocked = CoinRank(Items, Id) <= CoinRank(Items, Equipments.BestItem) + 1
+	local Unlocked = CoinRank(Items, Id) <= CoinRank(Items, BestItem) + 1
 
 	if Owned then
 		local Equipped = Equipments.CurrentItem == Id

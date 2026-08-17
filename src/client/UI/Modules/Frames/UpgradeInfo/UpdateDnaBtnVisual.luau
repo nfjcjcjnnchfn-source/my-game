@@ -42,6 +42,28 @@ local function CoinRank(list, id)
 	return rank
 end
 
+local function BestCoinId(list, best, owned)
+	if type(best) ~= "number" or best % 1 ~= 0 or best < 1 then
+		best = 1
+	end
+	local data = list[best]
+	if data and not IsSpecial(data) then
+		return best
+	end
+	local fallback = 1
+	if type(owned) == "table" then
+		for _, entry in ipairs(owned) do
+			if type(entry) == "number" then
+				local entryData = list[entry]
+				if entryData and not IsSpecial(entryData) and entry > fallback then
+					fallback = entry
+				end
+			end
+		end
+	end
+	return fallback
+end
+
 return function(DnaData, Page02, Id)
 	if not DnaData or not LocalData.Data or not LocalData.Data.Equipments then
 		return
@@ -97,8 +119,9 @@ return function(DnaData, Page02, Id)
 	end
 
 	local Bag = ClientDataStorage.Bag_Item
+	local BestDna = BestCoinId(Bag, Equipments.BestDna, Equipments.OwnedDnas)
 	local Owned = table.find(Equipments.OwnedDnas, Id) ~= nil
-	local Unlocked = CoinRank(Bag, Id) <= CoinRank(Bag, Equipments.BestDna) + 1
+	local Unlocked = CoinRank(Bag, Id) <= CoinRank(Bag, BestDna) + 1
 
 	if Owned then
 		local Equipped = Equipments.CurrentDna == Id

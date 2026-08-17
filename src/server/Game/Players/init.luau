@@ -21,6 +21,7 @@ local StompUtils = Utils:WaitForChild("Stomp")
 local StagesUtils = Utils:WaitForChild("Stages")
 local MarketPlaceUtils = Utils:WaitForChild("Marketplace")
 local GoldUtils = Utils:WaitForChild("Gold")
+local MainRemote = ReplicatedStorage:WaitForChild("RemoteEvent")
 
 local DataManager = require(Services:WaitForChild("DataManager"))
 local CreateLeaderstats = require(script:WaitForChild("CreateLeaderstats"))
@@ -43,6 +44,13 @@ local CreateGoldConn = require(GoldUtils:WaitForChild("CreateGoldConnection"))
 
 local RESPAWN_DELAY = 5
 
+local function Replicate(plr: Player)
+	local data = DataManager:GetPlayerData(plr)
+	if data then
+		MainRemote:FireClient(plr, "UpdateLocalData", data)
+	end
+end
+
 local function DisconnectDied(Plr: Player)
 	local conn = Players.DiedConnections[Plr.UserId]
 	if conn then
@@ -54,7 +62,6 @@ end
 local function BindDied(Plr: Player, Char: Model)
 	local Humanoid = Char:FindFirstChildOfClass("Humanoid")
 	if not Humanoid then
-		warn("[Players] No humanoid to bind death handler for " .. Plr.Name)
 		return
 	end
 	DisconnectDied(Plr)
@@ -84,7 +91,6 @@ local function OnCharacterAdded(Char: Model)
 
 	local PlrData = DataManager:GetPlayerData(Plr)
 	if not PlrData then
-		warn("[Players] No data loaded for " .. Plr.Name)
 		return
 	end
 
@@ -109,7 +115,6 @@ local function OnCharacterAdded(Char: Model)
 
 	local Humanoid = Char:FindFirstChildOfClass("Humanoid") or Char:WaitForChild("Humanoid", 10)
 	if not Humanoid then
-		warn("[Players] Humanoid is missing for " .. Plr.Name)
 		return
 	end
 
@@ -123,8 +128,6 @@ local function OnCharacterAdded(Char: Model)
 			FinalWalkSpeed = PlrData.Settings.ConcealSpeed
 		end
 		Humanoid.WalkSpeed = FinalWalkSpeed
-	else
-		warn("[Players] Missing stage data for " .. Plr.Name)
 	end
 
 	if not IsTransformed then
@@ -140,7 +143,6 @@ end
 function Players:OnPlayerAdded(player: Player)
 	local UserData = DataManager:LoadPlayer(player)
 	if not UserData then
-		warn("[Players] Failed to load data for " .. player.Name)
 		return
 	end
 
@@ -156,14 +158,24 @@ function Players:OnPlayerAdded(player: Player)
 
 	CheckGps(player, UserData)
 
+	if not player:IsDescendantOf(Players.Service) then
+		return
+	end
+
 	HiddenStats.Create(player, UserData)
 
 	local PlrMaxHealth = GetMaxHealths(UserData)
 	player:SetAttribute("MaxHealth", PlrMaxHealth)
+	player:SetAttribute("Damage", GetMaxDamage(UserData))
+	player.CameraMaxZoomDistance = 3000
 
 	local hp_manage = HeatlhController.register(player, PlrMaxHealth)
 
 	CreateLeaderstats(player, UserData.leaderstats)
+
+	MainRemote:FireClient(player, "UpdateLocalData", UserData)
+
+	self.Connections[player.UserId] = player.CharacterAdded:Connect(OnCharacterAdded)
 
 	task.spawn(function()
 		local ok, IsFavoritedGame = pcall(function()
@@ -180,11 +192,6 @@ function Players:OnPlayerAdded(player: Player)
 			player:SetAttribute("HasAutoClicker", true)
 		end
 	end)
-
-	self.Connections[player.UserId] = player.CharacterAdded:Connect(OnCharacterAdded)
-
-	player:SetAttribute("Damage", GetMaxDamage(UserData))
-	player.CameraMaxZoomDistance = 3000
 
 	player:LoadCharacterAsync()
 	if not player.Character then
@@ -221,10 +228,12 @@ function Players:OnPlayerAdded(player: Player)
 		end
 	end)
 
-	player.Character:WaitForChild("Humanoid", 10)
-	player.Character:WaitForChild("HumanoidRootPart", 10)
+	if player.Character then
+		player.Character:WaitForChild("Humanoid", 10)
+		player.Character:WaitForChild("HumanoidRootPart", 10)
+	end
 
-	ReplicatedStorage:WaitForChild("RemoteEvent"):FireClient(player, "UpdateLocalData", UserData)
+	Replicate(player)
 	CreateGoldConn(player)
 end
 

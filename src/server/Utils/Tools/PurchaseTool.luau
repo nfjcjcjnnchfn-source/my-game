@@ -35,6 +35,28 @@ local function CoinRank(list, id)
 	return rank
 end
 
+local function BestCoinId(list, best, owned)
+	if type(best) ~= "number" or best % 1 ~= 0 or best < 1 then
+		best = 1
+	end
+	local data = list[best]
+	if data and not IsSpecial(data) then
+		return best
+	end
+	local fallback = 1
+	if type(owned) == "table" then
+		for _, entry in ipairs(owned) do
+			if type(entry) == "number" then
+				local entryData = list[entry]
+				if entryData and not IsSpecial(entryData) and entry > fallback then
+					fallback = entry
+				end
+			end
+		end
+	end
+	return fallback
+end
+
 return function(plr: Player, ToolId: number)
 	if type(ToolId) ~= "number" or ToolId % 1 ~= 0 or ToolId < 1 then
 		return false
@@ -56,9 +78,8 @@ return function(plr: Player, ToolId: number)
 		if not table.find(eq.ItemsOwned, 1) then
 			table.insert(eq.ItemsOwned, 1)
 		end
-		if type(eq.BestItem) ~= "number" or eq.BestItem < 1 then
-			eq.BestItem = 1
-		end
+
+		eq.BestItem = BestCoinId(Items, eq.BestItem, eq.ItemsOwned)
 
 		if IsSpecial(data) then
 			local key = PassKey(data)

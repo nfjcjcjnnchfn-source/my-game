@@ -1,5 +1,6 @@
 local ServerScriptService = game:GetService("ServerScriptService")
 local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -21,19 +22,26 @@ local SAVE_MAX_RETRIES = 4
 local SAVE_RETRY_DELAY = 2
 local AUTOSAVE_INTERVAL = 45
 local SHUTDOWN_TIMEOUT = 30
+local LOCK_TIMEOUT = 15
+local RELEASE_MEMORY_TIME = 60
+
+local MONOTONIC_STATS = { "Reborns", "SuperRebirths", "TotalKills", "TotalMuscle", "BestRank" }
+local MONOTONIC_EQUIPMENTS = { "BestItem", "BestStage", "BestDna" }
 
 local ProfileStore = ProfileService.GetProfileStore(DATA_STORE_NAME, PROFILE_TEMPLATE)
+
 local Profiles = {};
 local ProfileKeys = {};
 local ProfileReleaseCallbacks = {};
 local PlayerConnections = {};
+local Locks = {};
+local Released = {};
+local Dirty = {};
+local DataCache = {};
+local LoadingPlayers = {};
+local AutoSaveStarted = false
 
 local isStudio = RunService:IsStudio()
-
-local DataCache = {}
-local LoadingPlayers = {}
-local Dirty = {}
-local AutoSaveStarted = false
 
 local function Log(message)
 	if DEBUG then
@@ -65,8 +73,201 @@ local function stripProfile(profileData)
 	return profileData
 end
 
+local function restoreInto(target, source)
+	if type(target) ~= "table" or type(source) ~= "table" then
+		return
+	end
+
+	for key in pairs(target) do
+		if source[key] == nil then
+			target[key] = nil
+		end
+	end
+
+	for key, value in pairs(source) do
+		if type(value) == "table" then
+			if type(target[key]) ~= "table" then
+				target[key] = {}
+			end
+			restoreInto(target[key], value)
+		else
+			target[key] = value
+		end
+	end
+end
+
+local function ensureTable(container, key)
+	if type(container[key]) ~= "table" then
+		local fallback = PROFILE_TEMPLATE[key]
+		container[key] = type(fallback) == "table" and deepCopy(fallback) or {}
+	end
+end
+
+local function sanitize(data)
+	if type(data) ~= "table" then
+		return
+	end
+
+	ensureTable(data, "leaderstats")
+	ensureTable(data, "Equipments")
+	ensureTable(data, "Stats")
+	ensureTable(data, "Settings")
+	ensureTable(data, "Gamepasses")
+	ensureTable(data, "BanData")
+	ensureTable(data, "Boosts")
+	ensureTable(data, "UsedCodes")
+
+	local eq = data.Equipments
+
+	if type(eq.ItemsOwned) ~= "table" then eq.ItemsOwned = { 1 } end
+	if type(eq.OwnedDnas) ~= "table" then eq.OwnedDnas = { 1 } end
+	if type(eq.OwnedTransformations) ~= "table" then eq.OwnedTransformations = { "Bloodline" } end
+	if type(eq.RebornShopData) ~= "table" then eq.RebornShopData = {} end
+	if not table.find(eq.ItemsOwned, 1) then table.insert(eq.ItemsOwned, 1) end
+	if not table.find(eq.OwnedDnas, 1) then table.insert(eq.OwnedDnas, 1) end
+
+	if type(eq.CurrentItem) ~= "number" then eq.CurrentItem = 1 end
+	if type(eq.BestItem) ~= "number" then eq.BestItem = 1 end
+	if type(eq.CurrentStage) ~= "number" then eq.CurrentStage = 0 end
+	if type(eq.BestStage) ~= "number" then eq.BestStage = 0 end
+	if eq.CurrentDna == nil then eq.CurrentDna = 1 end
+	if eq.BestDna == nil then eq.BestDna = 1 end
+	if eq.EquippedTransformation == nil then eq.EquippedTransformation = "Bloodline" end
+
+	if eq.BestItem < eq.CurrentItem then eq.BestItem = eq.CurrentItem end
+	if eq.BestStage < eq.CurrentStage then eq.BestStage = eq.CurrentStage end
+	if type(eq.BestDna) == "number" and type(eq.CurrentDna) == "number" and eq.BestDna < eq.CurrentDna then
+		eq.BestDna = eq.CurrentDna
+	end
+
+	local stats = data.Stats
+	for _, key in MONOTONIC_STATS do
+		if type(stats[key]) ~= "number" then stats[key] = 0 end
+	end
+	if type(stats.Coins) ~= "number" then stats.Coins = 0 end
+	if type(stats.Gold) ~= "number" then stats.Gold = 0 end
+	if type(stats.CurrentMuscle) ~= "number" then stats.CurrentMuscle = 0 end
+	if type(stats.CurrentFame) ~= "number" then stats.CurrentFame = 0 end
+	if type(stats.RebornPoints) ~= "number" then stats.RebornPoints = 0 end
+
+	if type(data.Warns) ~= "number" then data.Warns = 0 end
+	if type(data.BanData.BanTime) ~= "number" then data.BanData.BanTime = 0 end
+	if type(data.BanData.BanReason) ~= "string" then data.BanData.BanReason = "" end
+end
+
+local function enforceMonotonic(oldData, newData)
+	if type(oldData) ~= "table" or type(newData) ~= "table" then
+		return
+	end
+
+	if type(oldData.Stats) == "table" and type(newData.Stats) == "table" then
+		for _, key in MONOTONIC_STATS do
+			local previous = oldData.Stats[key]
+			local current = newData.Stats[key]
+			if type(previous) == "number" and type(current) == "number" and current < previous then
+				newData.Stats[key] = previous
+			end
+		end
+	end
+
+	if type(oldData.Equipments) == "table" and type(newData.Equipments) == "table" then
+		for _, key in MONOTONIC_EQUIPMENTS do
+			local previous = oldData.Equipments[key]
+			local current = newData.Equipments[key]
+			if type(previous) == "number" and type(current) == "number" and current < previous then
+				newData.Equipments[key] = previous
+			end
+		end
+	end
+end
+
+local function waitForLock(player)
+	local start = os.clock()
+	while Locks[player] do
+		if os.clock() - start > LOCK_TIMEOUT then
+			Locks[player] = nil
+			break
+		end
+		task.wait(0.05)
+	end
+end
+
+local function markDirty(player)
+	if player then
+		Dirty[player] = true
+	end
+end
+
+local function commitCache(player, profile)
+	if not profile or type(profile.Data) ~= "table" then
+		return
+	end
+	DataCache[player.UserId] = deepCopy(profile.Data)
+end
+
+local function syncLeaderstats(player, data)
+	local leaderstats = player:FindFirstChild("leaderstats")
+	if not leaderstats or type(data.leaderstats) ~= "table" then
+		return
+	end
+
+	for _, stat in leaderstats:GetChildren() do
+		local newValue = data.leaderstats[stat.Name]
+		if newValue ~= nil then
+			pcall(function()
+				if stat:IsA("StringValue") then
+					stat.Value = tostring(newValue)
+				elseif stat:IsA("NumberValue") or stat:IsA("IntValue") then
+					stat.Value = tonumber(newValue) or 0
+				else
+					stat.Value = newValue
+				end
+			end)
+		end
+	end
+end
+
+local function replicate(player, data)
+	if not player:IsDescendantOf(Players) then
+		return
+	end
+
+	local remoteEvent = ReplicatedStorage:FindFirstChild("RemoteEvent")
+	if not remoteEvent then
+		return
+	end
+
+	pcall(function()
+		remoteEvent:FireClient(player, "UpdateLocalData", data)
+	end)
+end
+
+local function cleanupPlayer(player)
+	Locks[player] = nil
+
+	if ProfileReleaseCallbacks[player] then
+		ProfileReleaseCallbacks[player] = nil
+	end
+
+	if LoadingPlayers[player.UserId] then
+		LoadingPlayers[player.UserId] = nil
+	end
+
+	if PlayerConnections[player] then
+		PlayerConnections[player]:Disconnect()
+		PlayerConnections[player] = nil
+	end
+end
+
 local function trySave(profile)
-	if not profile or profile.IsFake then
+	if not profile then
+		return true
+	end
+
+	if profile.IsFake then
+		pcall(function()
+			profile:Save()
+		end)
 		return true
 	end
 
@@ -87,43 +288,11 @@ local function trySave(profile)
 			return true
 		end
 
-		warn(("[DataManager] Save attempt %d failed"):format(attempt))
+		Log(("Save attempt %d failed"):format(attempt))
 		task.wait(SAVE_RETRY_DELAY)
 	end
 
 	return false
-end
-
-local function markDirty(player)
-	if player then
-		Dirty[player] = true
-	end
-end
-
-local function cleanupPlayer(player)
-	if Dirty[player] then
-		Dirty[player] = nil
-	end
-
-	if ProfileReleaseCallbacks[player] then
-		ProfileReleaseCallbacks[player] = nil
-	end
-
-	if LoadingPlayers[player.UserId] then
-		LoadingPlayers[player.UserId] = nil
-	end
-
-	if PlayerConnections[player] then
-		PlayerConnections[player]:Disconnect()
-		PlayerConnections[player] = nil
-	end
-end
-
-local function commitCache(player, profile)
-	if not profile or not profile.Data then
-		return
-	end
-	DataCache[player.UserId] = deepCopy(profile.Data)
 end
 
 local function saveProfile(player, forceDataStore)
@@ -132,11 +301,7 @@ local function saveProfile(player, forceDataStore)
 		return false
 	end
 
-	if profile.IsFake then
-		commitCache(player, profile)
-		Dirty[player] = nil
-		return true
-	end
+	waitForLock(player)
 
 	local saveSuccess = true
 	if forceDataStore then
@@ -152,6 +317,47 @@ local function saveProfile(player, forceDataStore)
 	return saveSuccess
 end
 
+local function releaseProfile(player)
+	waitForLock(player)
+	Released[player] = true
+
+	local profile = Profiles[player]
+	if profile then
+		commitCache(player, profile)
+
+		if profile.IsFake then
+			pcall(function()
+				profile:Save()
+			end)
+		else
+			if type(profile.IsActive) == "function" and profile:IsActive() then
+				pcall(function()
+					profile:Save()
+				end)
+			end
+			for _ = 1, SAVE_MAX_RETRIES do
+				local ok = pcall(function()
+					profile:Release()
+				end)
+				if ok then
+					break
+				end
+				task.wait(SAVE_RETRY_DELAY)
+			end
+		end
+
+		Profiles[player] = nil
+		ProfileKeys[player] = nil
+	end
+
+	Dirty[player] = nil
+	cleanupPlayer(player)
+
+	task.delay(RELEASE_MEMORY_TIME, function()
+		Released[player] = nil
+	end)
+end
+
 local function startAutoSave()
 	if AutoSaveStarted then
 		return
@@ -161,11 +367,14 @@ local function startAutoSave()
 	task.spawn(function()
 		while task.wait(AUTOSAVE_INTERVAL) do
 			for player, profile in pairs(Profiles) do
+				if not profile then
+					Dirty[player] = nil
+					continue
+				end
 				if not Dirty[player] then
 					continue
 				end
-				if not profile then
-					Dirty[player] = nil
+				if Locks[player] then
 					continue
 				end
 
@@ -179,8 +388,6 @@ local function startAutoSave()
 					end)
 					if ok then
 						Dirty[player] = nil
-					else
-						warn("[DataManager] Autosave failed for " .. player.Name)
 					end
 				end
 			end
@@ -215,12 +422,14 @@ function DataManager:LoadPlayer(player: Player)
 		return Profiles[player].Data
 	end
 
+	Released[player] = nil
+
 	if isStudio and not SAVE_IN_STUDIO then
 		local data = DataCache[player.UserId] and deepCopy(DataCache[player.UserId]) or copyTemplate()
-		local fakeProfile = makeFakeProfile(player, data)
+		sanitize(data)
 
+		local fakeProfile = makeFakeProfile(player, data)
 		Profiles[player] = fakeProfile
-		cleanupPlayer(player)
 
 		if not PlayerConnections[player] then
 			PlayerConnections[player] = player:GetPropertyChangedSignal("Parent"):Connect(function()
@@ -259,7 +468,7 @@ function DataManager:LoadPlayer(player: Player)
 			profile = result
 		else
 			retries += 1
-			warn(("[DataManager] Load attempt %d failed for %s"):format(retries, player.Name))
+			Log(("Load attempt %d failed for %s"):format(retries, player.Name))
 			task.wait(LOAD_RETRY_DELAY)
 		end
 
@@ -276,7 +485,6 @@ function DataManager:LoadPlayer(player: Player)
 
 	if profile == nil then
 		LoadingPlayers[player.UserId] = nil
-		warn(("[DataManager] CRITICAL: Failed to load profile for %s (%d)"):format(player.Name, player.UserId))
 		cleanupPlayer(player)
 		player:Kick("Failed to load your data. Please rejoin in a minute.")
 		return nil
@@ -287,10 +495,15 @@ function DataManager:LoadPlayer(player: Player)
 
 	if not profile:IsActive() then
 		LoadingPlayers[player.UserId] = nil
-		player:Kick("Your data is currently in use on another server. Please rejoin.")
+		pcall(function()
+			profile:Release()
+		end)
 		cleanupPlayer(player)
+		player:Kick("Your data is currently in use on another server. Please rejoin.")
 		return nil
 	end
+
+	sanitize(profile.Data)
 
 	Profiles[player] = profile
 	ProfileKeys[player] = profileKey
@@ -299,6 +512,7 @@ function DataManager:LoadPlayer(player: Player)
 
 	local function onRelease()
 		Log(("Profile %s released"):format(player.Name))
+		Released[player] = true
 		if Profiles[player] then
 			Profiles[player] = nil
 			ProfileKeys[player] = nil
@@ -309,8 +523,16 @@ function DataManager:LoadPlayer(player: Player)
 	ProfileReleaseCallbacks[player] = onRelease
 	profile:ListenToRelease(onRelease)
 
+	if not PlayerConnections[player] then
+		PlayerConnections[player] = player:GetPropertyChangedSignal("Parent"):Connect(function()
+			if not player.Parent then
+				DataManager:UnloadPlayer(player)
+			end
+		end)
+	end
+
 	if not player:IsDescendantOf(Players) then
-		profile:Release()
+		DataManager:UnloadPlayer(player)
 		return nil
 	end
 
@@ -322,27 +544,12 @@ function DataManager:UnloadPlayer(player)
 		return
 	end
 
-	local profile = Profiles[player]
-
-	if profile then
-		if profile.IsFake then
-			commitCache(player, profile)
-		else
-			commitCache(player, profile)
-			pcall(function()
-				profile:Release()
-			end)
-		end
-
-		Profiles[player] = nil
-		ProfileKeys[player] = nil
-
-		if ProfileReleaseCallbacks[player] then
-			ProfileReleaseCallbacks[player] = nil
-		end
+	if not Profiles[player] then
+		cleanupPlayer(player)
+		return
 	end
 
-	cleanupPlayer(player)
+	releaseProfile(player)
 end
 
 function DataManager:GetPlayerData(player)
@@ -351,59 +558,54 @@ function DataManager:GetPlayerData(player)
 	end
 
 	local profile = Profiles[player]
-	if profile and profile.Data then
+	if profile and type(profile.Data) == "table" then
 		return profile.Data
 	end
 
 	return nil
 end
 
-function DataManager:UpdatePlayerData(player, callback)
+function DataManager:UpdatePlayerData(player, callback, options)
 	if not player or not callback then
 		return false
 	end
 
+	waitForLock(player)
+
+	if Released[player] then
+		return false
+	end
+
 	local profile = Profiles[player]
-	if not profile or not profile.Data then
-		warn("[DataManager] Cannot update data for " .. player.Name .. ": profile not found")
+	if not profile or type(profile.Data) ~= "table" then
 		return false
 	end
 
-	local oldData = deepCopy(profile.Data)
+	Locks[player] = true
 
-	local success, err = pcall(function()
-		callback(profile.Data)
-	end)
+	local data = profile.Data
+	local snapshot = deepCopy(data)
+	local ok = pcall(callback, data)
 
-	if not success then
-		warn("[DataManager] Callback error for " .. player.Name .. ": " .. tostring(err))
-		profile.Data = oldData
-		return false
+	if not ok then
+		restoreInto(data, snapshot)
+	elseif not (options and options.allowDecrease) then
+		enforceMonotonic(snapshot, data)
 	end
 
-	local leaderstats = player:FindFirstChild("leaderstats")
-	if leaderstats and profile.Data.leaderstats then
-		for _, Stat in leaderstats:GetChildren() do
-			local newValue = profile.Data.leaderstats[Stat.Name]
-			if newValue ~= nil then
-				pcall(function()
-					Stat.Value = newValue
-				end)
-			end
-		end
-	end
+	sanitize(data)
 
-	DataCache[player.UserId] = deepCopy(profile.Data)
+	DataCache[player.UserId] = deepCopy(data)
+	Locks[player] = nil
+
 	markDirty(player)
+	syncLeaderstats(player, data)
 
-	local remoteEvent = game:GetService("ReplicatedStorage"):FindFirstChild("RemoteEvent")
-	if remoteEvent then
-		pcall(function()
-			remoteEvent:FireClient(player, "UpdateLocalData", profile.Data)
-		end)
+	if not (options and options.skipReplicate) then
+		replicate(player, data)
 	end
 
-	return true
+	return ok
 end
 
 function DataManager:ForceSave(player)
@@ -415,7 +617,7 @@ end
 
 function DataManager:ForceSaveAll()
 	local successCount = 0
-	for player, _ in pairs(Profiles) do
+	for player in pairs(Profiles) do
 		if saveProfile(player, true) then
 			successCount += 1
 		end
@@ -426,30 +628,21 @@ end
 function DataManager:Shutdown()
 	Log("Shutting down")
 
-	local pending = 0
+	local state = { pending = 0 }
 
 	for player, profile in pairs(Profiles) do
 		if profile then
-			commitCache(player, profile)
-			if not profile.IsFake then
-				pending += 1
-				task.spawn(function()
-					pcall(function()
-						profile:Release()
-					end)
-					pending -= 1
-				end)
-			end
+			state.pending += 1
+			task.spawn(function()
+				releaseProfile(player)
+				state.pending -= 1
+			end)
 		end
 	end
 
 	local deadline = os.clock() + SHUTDOWN_TIMEOUT
-	while pending > 0 and os.clock() < deadline do
+	while state.pending > 0 and os.clock() < deadline do
 		task.wait(0.1)
-	end
-
-	if pending > 0 then
-		warn(("[DataManager] Shutdown timeout, %d profiles may be unsaved"):format(pending))
 	end
 
 	for _, connection in pairs(PlayerConnections) do
@@ -460,6 +653,7 @@ function DataManager:Shutdown()
 	ProfileKeys = {}
 	LoadingPlayers = {}
 	Dirty = {}
+	Locks = {}
 	ProfileReleaseCallbacks = {}
 	PlayerConnections = {}
 end
@@ -532,8 +726,11 @@ function DataManager:GetOfflineProfile(userId)
 	end
 
 	profile:Reconcile()
+	sanitize(profile.Data)
 	local data = deepCopy(stripProfile(profile.Data))
-	profile:Release()
+	pcall(function()
+		profile:Release()
+	end)
 	return data, "loaded"
 end
 
@@ -542,7 +739,7 @@ function DataManager:UpdateOfflineProfile(userId, callback)
 		return false, "Invalid arguments"
 	end
 
-	for player, profile in pairs(Profiles) do
+	for player in pairs(Profiles) do
 		if player.UserId == userId then
 			return DataManager:UpdatePlayerData(player, callback), "online"
 		end
@@ -573,22 +770,31 @@ function DataManager:UpdateOfflineProfile(userId, callback)
 	end
 
 	profile:Reconcile()
+	sanitize(profile.Data)
 
-	local oldData = deepCopy(profile.Data)
+	local snapshot = deepCopy(profile.Data)
 	local success, err = pcall(callback, profile.Data)
 
 	if not success then
-		profile.Data = oldData
-		profile:Release()
+		restoreInto(profile.Data, snapshot)
+		pcall(function()
+			profile:Release()
+		end)
 		return false, err
 	end
+
+	enforceMonotonic(snapshot, profile.Data)
+	sanitize(profile.Data)
 
 	pcall(function()
 		profile:Save()
 	end)
-	profile:Release()
 
 	DataCache[userId] = deepCopy(stripProfile(profile.Data))
+
+	pcall(function()
+		profile:Release()
+	end)
 
 	return true, "updated"
 end
