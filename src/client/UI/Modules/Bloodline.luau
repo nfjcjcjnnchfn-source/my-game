@@ -99,6 +99,8 @@ Bloodline.values = {}
 Bloodline.Count = 0
 Bloodline.Tier = 1
 Bloodline.Race = ""
+Bloodline.Gui = nil
+Bloodline.Root = nil
 Bloodline.RaceUi = nil
 Bloodline.LockImage = nil
 Bloodline.Remote = nil
@@ -159,8 +161,12 @@ local function ResolveLabel(root: Instance, target)
 	return ResolveBySearch(root, target.Container, target.Label)
 end
 
-local function ResolveRaceUi(root: Instance)
-	local frame = root:FindFirstChild(RACE_FRAME, true)
+local function ResolveRaceUi(scope: Instance?)
+	if not scope then
+		return nil
+	end
+
+	local frame = scope:FindFirstChild(RACE_FRAME) or scope:FindFirstChild(RACE_FRAME, true)
 	if not frame or not frame:IsA("GuiObject") then
 		return nil
 	end
@@ -178,13 +184,17 @@ local function ResolveRaceUi(root: Instance)
 	return { Frame = frame, Angel = angel, Demon = demon }
 end
 
-local function ResolveLockImage(root: Instance)
-	local frame = root:FindFirstChild(SKILL_FRAME, true)
+local function ResolveLockImage(scope: Instance?)
+	if not scope then
+		return nil
+	end
+
+	local frame = scope:FindFirstChild(SKILL_FRAME) or scope:FindFirstChild(SKILL_FRAME, true)
 	if not frame then
 		return nil
 	end
 
-	local image = frame:FindFirstChild(LOCK_IMAGE, true)
+	local image = frame:FindFirstChild(LOCK_IMAGE) or frame:FindFirstChild(LOCK_IMAGE, true)
 	if not image or not image:IsA("GuiObject") then
 		return nil
 	end
@@ -302,7 +312,7 @@ local function RefreshSkillUi()
 		return
 	end
 
-	image.Visible = Player:GetAttribute(SKILL_ATTRIBUTE) == true
+	image.Visible = Player:GetAttribute(SKILL_ATTRIBUTE) ~= true
 end
 
 local function RequestRace(race: string)
@@ -338,6 +348,43 @@ local function RequestRace(race: string)
 			RefreshRaceUi()
 		end
 	end)
+end
+
+local function ConnectRaceUi(generation: number): boolean
+	local ui = ResolveRaceUi(Bloodline.Root) or ResolveRaceUi(Bloodline.Gui)
+	if not ui then
+		return false
+	end
+
+	Bloodline.RaceUi = ui
+
+	Track(ui.Angel.Activated:Connect(function()
+		if generation ~= Bloodline.Generation then
+			return
+		end
+		RequestRace("Angel")
+	end))
+
+	Track(ui.Demon.Activated:Connect(function()
+		if generation ~= Bloodline.Generation then
+			return
+		end
+		RequestRace("Demon")
+	end))
+
+	RefreshRaceUi()
+	return true
+end
+
+local function ConnectSkillUi(): boolean
+	local image = ResolveLockImage(Bloodline.Root) or ResolveLockImage(Bloodline.Gui)
+	if not image then
+		return false
+	end
+
+	Bloodline.LockImage = image
+	RefreshSkillUi()
+	return true
 end
 
 local function ApplyBloodline(value: number)
@@ -419,8 +466,15 @@ function Bloodline:Init()
 			return
 		end
 
-		local resolved = 0
+		self.Gui = gui
+		self.Root = root
+		self.Race = ""
+		self.Tier = 1
+		self.Count = 0
+		self.Pending = false
+
 		local required = 0
+		local resolved = 0
 
 		for _, target in TARGETS do
 			if target.Paths then
@@ -455,42 +509,46 @@ function Bloodline:Init()
 			task.wait(RETRY_DELAY)
 		end
 
-		if resolved == 0 then
-			return
+		if not ConnectRaceUi(generation) then
+			task.spawn(function()
+				for _ = 1, MAX_RETRIES do
+					task.wait(RETRY_DELAY)
+					if generation ~= self.Generation then
+						return
+					end
+					if ConnectRaceUi(generation) then
+						return
+					end
+				end
+			end)
 		end
 
-		self.RaceUi = ResolveRaceUi(root)
-		self.LockImage = ResolveLockImage(root)
-		self.Race = ""
-		self.Tier = 1
-		self.Count = 0
-		self.Pending = false
-
-		if self.RaceUi then
-			self.RaceUi.Frame.Visible = false
-
-			Track(self.RaceUi.Angel.Activated:Connect(function()
-				if generation ~= self.Generation then
-					return
+		if not ConnectSkillUi() then
+			task.spawn(function()
+				for _ = 1, MAX_RETRIES do
+					task.wait(RETRY_DELAY)
+					if generation ~= self.Generation then
+						return
+					end
+					if ConnectSkillUi() then
+						return
+					end
 				end
-				RequestRace("Angel")
-			end))
-
-			Track(self.RaceUi.Demon.Activated:Connect(function()
-				if generation ~= self.Generation then
-					return
-				end
-				RequestRace("Demon")
-			end))
+			end)
 		end
-
-		RefreshSkillUi()
 
 		Track(Player:GetAttributeChangedSignal(SKILL_ATTRIBUTE):Connect(function()
 			if generation ~= self.Generation then
 				return
 			end
 			RefreshSkillUi()
+		end))
+
+		Track(Player:GetAttributeChangedSignal("BloodlineRace"):Connect(function()
+			if generation ~= self.Generation then
+				return
+			end
+			ApplyRace(Player:GetAttribute("BloodlineRace"), false)
 		end))
 
 		SetText("Bloodline", BloodlineData.Format(BloodlineData.Tiers[1].Start))
@@ -520,10 +578,6 @@ function Bloodline:Init()
 		end
 
 		for _, target in TARGETS do
-			if target.Paths and not self.labels[target.Id] then
-				continue
-			end
-
 			local stat = folder:WaitForChild(target.Stat, STEP_TIMEOUT)
 			if not stat then
 				continue
@@ -564,6 +618,8 @@ function Bloodline:Stop()
 	self.Count = 0
 	self.Tier = 1
 	self.Race = ""
+	self.Gui = nil
+	self.Root = nil
 	self.RaceUi = nil
 	self.LockImage = nil
 	self.Remote = nil

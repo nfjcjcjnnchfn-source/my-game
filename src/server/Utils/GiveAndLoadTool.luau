@@ -26,11 +26,21 @@ local RebornShopData = require(Public:WaitForChild("RebornShop"))
 local Items = ServerStorage:WaitForChild("Items")
 local Weights = Items:WaitForChild("Weights")
 
+local ADMIN_MUSCLE_ATTRIBUTE = "AdminMuscleMultiplier"
+
 local ToolsConns = {}
 local LastClickTime = {}
 
 local function IsReady(plr: Player)
 	return plr:GetAttribute("DataLoaded") == true
+end
+
+local function GetAdminMultiplier(plr: Player): number
+	local value = tonumber(plr:GetAttribute(ADMIN_MUSCLE_ATTRIBUTE))
+	if not value or value ~= value or value <= 0 or value == math.huge then
+		return 1
+	end
+	return value
 end
 
 local function HasTool(plr : Player, ToolId : number)
@@ -159,6 +169,8 @@ local function ConnWeightForPlr(plr : Player, weight : Tool)
 					AnotherBoosts = AnotherBoosts * sr_data.MuscleBoost
 				end
 			end
+
+			AnotherBoosts = AnotherBoosts * GetAdminMultiplier(plr)
 
 			local Income = ToolIncome * AnotherBoosts
 

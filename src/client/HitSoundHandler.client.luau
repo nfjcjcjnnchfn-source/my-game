@@ -1,18 +1,42 @@
 local SoundService = game:GetService("SoundService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local Debris = game:GetService("Debris")
+
+local Player = Players.LocalPlayer
 
 local CombatEvents = ReplicatedStorage:WaitForChild("Events"):WaitForChild("Combat")
 local LocalSoundStorage = SoundService:WaitForChild("LocalSoundStorage")
 
-local ROLLOFF_MAX = 90
+local ROLLOFF_MIN = 15
+local ROLLOFF_MAX = 260
+local LISTENER_TIMEOUT = 15
 
 local Channels = {
 	{ Remote = "HitSound", Sound = "Hit_Sound", MinInterval = 0.06 },
 	{ Remote = "PunchSound", Sound = "Punch_Sound", MinInterval = 0.05 },
 }
 
-local function Play(template: Sound, position: any, rolloff: number)
+local function BindListener(character: Model)
+	local root = character:WaitForChild("HumanoidRootPart", LISTENER_TIMEOUT)
+	if not root then
+		return
+	end
+
+	pcall(function()
+		SoundService:SetListener(Enum.ListenerType.ObjectPosition, root)
+	end)
+end
+
+if Player.Character then
+	task.spawn(BindListener, Player.Character)
+end
+
+Player.CharacterAdded:Connect(function(character)
+	task.spawn(BindListener, character)
+end)
+
+local function Play(template: Sound, position: any)
 	local sound = template:Clone()
 	sound.Name = template.Name .. "_Instance"
 	sound.Looped = false
@@ -32,7 +56,9 @@ local function Play(template: Sound, position: any, rolloff: number)
 		holder.Position = position
 		holder.Parent = workspace
 
-		sound.RollOffMaxDistance = rolloff
+		sound.RollOffMode = Enum.RollOffMode.InverseTapered
+		sound.RollOffMinDistance = ROLLOFF_MIN
+		sound.RollOffMaxDistance = ROLLOFF_MAX
 		sound.Parent = holder
 
 		Debris:AddItem(holder, lifetime)
@@ -65,7 +91,7 @@ for _, channel in Channels do
 			end
 			lastPlay = now
 
-			Play(template, position, ROLLOFF_MAX)
+			Play(template, position)
 		end)
 	end)
 end

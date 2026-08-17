@@ -42,7 +42,7 @@ NpcConfig.Punch = {
 	SoundVolume = 0.5,
 	SoundRange = 60,
 	SwingSound = "Punch_Sound",
-	SwingRange = 140,
+	SwingRange = 220,
 	SwingInterval = 0.05,
 };
 
@@ -172,9 +172,9 @@ NpcConfig.Configs = {
 	},
 
 	["Angel_2"] = {
-		MaxHealth = 100000000,
-		AttackDamage = 50000000,
-		RecoilDamage = 5000000,
+		MaxHealth = 25000000000000,
+		AttackDamage = 1300000000000,
+		RecoilDamage = 130000000000,
 
 		AttackMaxPercent = nil,
 		RecoilMaxPercent = nil,
@@ -195,9 +195,9 @@ NpcConfig.Configs = {
 	},
 
 	["Demon_2"] = {
-		MaxHealth = 100000000,
-		AttackDamage = 50000000,
-		RecoilDamage = 5000000,
+		MaxHealth = 25000000000000,
+		AttackDamage = 1300000000000,
+		RecoilDamage = 130000000000,
 
 		AttackMaxPercent = nil,
 		RecoilMaxPercent = nil,

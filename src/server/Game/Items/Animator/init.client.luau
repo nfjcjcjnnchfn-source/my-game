@@ -12,7 +12,6 @@ local Humanoid = Character:WaitForChild("Humanoid")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Client = Shared:WaitForChild("Client")
 local ClientModuleStorage = ReplicatedStorage:WaitForChild("ClientModuleStorage")
-local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Public = Shared:WaitForChild("Public")
 
 local HoldTrack = script:WaitForChild("Idle")
@@ -28,6 +27,8 @@ local RebornShopData = require(Public:WaitForChild("RebornShop"))
 local TransformDataList = require(Public:WaitForChild("Transformations"))
 
 local MainRemote = ReplicatedStorage:WaitForChild("RemoteEvent")
+
+local ADMIN_MUSCLE_ATTRIBUTE = "AdminMuscleMultiplier"
 
 local db = false
 local cd = 1
@@ -51,6 +52,14 @@ Tool.Unequipped:Connect(function()
 	LiftAnim:Stop()
 end)
 
+local function GetAdminMultiplier()
+	local value = tonumber(LocalPlayer:GetAttribute(ADMIN_MUSCLE_ATTRIBUTE))
+	if not value or value ~= value or value <= 0 or value == math.huge then
+		return 1
+	end
+	return value
+end
+
 local function GetPowers()
 	local CurrentItem = LocalData.Data.Equipments.CurrentItem
 	local CurrentStage = LocalData.Data.Equipments.CurrentStage
@@ -73,7 +82,7 @@ local function GetPowers()
 			TransformTotalBoost += transform_data.Multiplier
 		end
 	end
-	
+
 	if LocalData.Data.Equipments.RebornShopData["More Power"] then
 		if LocalData.Data.Equipments.RebornShopData["More Power"] > 1 then
 			for _, RebornItemData in RebornShopData do
@@ -94,7 +103,7 @@ local function GetPowers()
 	if LocalData.Data.Gamepasses["DoubleStrength"] then
 		AnotherBoosts *= 2
 	end
-	
+
 	for _, BoostData in LocalData.Data.Boosts do
 		if BoostData.BoostType == "MoreLift" then
 			AnotherBoosts *= 1 + (BoostData.Boost / 100)
@@ -104,7 +113,7 @@ local function GetPowers()
 	if LocalData.Data.Gamepasses["VIP"] then
 		AnotherBoosts = AnotherBoosts * 1.5
 	end
-	
+
 	local current_reborn = LocalData.Data.Stats.Reborns
 	if current_reborn > 0 then
 		local rbrn_data = ClientDataStorageModule.Reborns[current_reborn]
@@ -120,6 +129,7 @@ local function GetPowers()
 		end
 	end
 	AnotherBoosts *= StageBoost
+	AnotherBoosts *= GetAdminMultiplier()
 	return ToolIncome * AnotherBoosts
 end
 
@@ -133,7 +143,7 @@ local function UpdateCd()
 end
 
 local function GetAuto()
-	if (LocalData.Data.AutoclickerEnabled and LocalPlayer:GetAttribute("HasAutoClicker")) or (not game:GetService("UserInputService").KeyboardEnabled or game:GetService("UserInputService").TouchEnabled) then
+	if (LocalData.Data.AutoclickerEnabled and LocalPlayer:GetAttribute("HasAutoClicker")) or (not UIS.KeyboardEnabled or UIS.TouchEnabled) then
 		return false
 	end
 
@@ -160,7 +170,7 @@ end
 Tool.Activated:Connect(function()
 	LastClick = tick()
 	if not LocalPlayer or not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-	or LocalPlayer.Character:FindFirstChildOfClass("Humanoid").Health <= 0 then
+		or LocalPlayer.Character:FindFirstChildOfClass("Humanoid").Health <= 0 then
 		return
 	end
 	local HasAutoClicker = GetAuto()

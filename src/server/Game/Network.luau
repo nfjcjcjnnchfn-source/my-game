@@ -57,6 +57,8 @@ local RebornShopData = require(Public:WaitForChild("RebornShop"))
 local ReedemCode = require(Misc:WaitForChild("ReedemCode"))
 local GrantGamepass = require(Utils:WaitForChild("Marketplace"):WaitForChild("GrantGamepass"))
 
+local ADMIN_COIN_ATTRIBUTE = "AdminCoinMultiplier"
+
 local WarinngNow = {};
 local NetworkSpammers = {};
 local SafePlrs = {};
@@ -75,6 +77,14 @@ local function WaitForData(plr: Player, timeout: number?)
 	return false
 end
 
+local function GetAdminMultiplier(plr: Player, attribute: string): number
+	local value = tonumber(plr:GetAttribute(attribute))
+	if not value or value ~= value or value <= 0 or value == math.huge then
+		return 1
+	end
+	return value
+end
+
 local function SellMuscle(plr : Player)
 	if not WaitForData(plr) then
 		return false
@@ -87,7 +97,9 @@ local function SellMuscle(plr : Player)
 			return
 		end
 
-		local TotalBoost = 1 * Config.Boosts.Coins
+		local AdminCoinBoost = GetAdminMultiplier(plr, ADMIN_COIN_ATTRIBUTE)
+
+		local TotalBoost = 1 * Config.Boosts.Coins * AdminCoinBoost
 		if dt.Gamepasses["DoubleCoin"] then
 			TotalBoost *= 2
 		end
