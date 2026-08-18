@@ -14,6 +14,7 @@
       -7.79143931595172e-7,
       1.000002145767212
     ],
+    "SourceAssetId": 17622928319.0,
     "TextureContent": "rbxassetid://11359548146",
     "Scale": 2.021063804626465,
     "WorldPivotData": {
@@ -42,7 +43,6 @@
         ]
       }
     },
-    "SourceAssetId": 17622928319.0,
     "Grip": [
       -9.0,
       17.96875,

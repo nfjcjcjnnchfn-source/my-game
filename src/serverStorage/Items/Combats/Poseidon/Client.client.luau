@@ -10,12 +10,20 @@ local COOLDOWN = 2
 local TURN_TIME = 0.18
 local EQUIP_GUARD = 0.2
 
+local ARM_PITCH = 8
+local ARM_YAW = 0
+local ARM_ROLL = 0
+
+local ARM_CFRAME = CFrame.fromOrientation(math.rad(ARM_PITCH), math.rad(ARM_YAW), math.rad(ARM_ROLL))
+local RENDER_NAME = "PoseidonArm"
+
 local animator = nil
 local idle = nil
 local attack = nil
 local lastUse = 0
 local equipTime = 0
 local equipped = false
+local attacking = false
 local turnConnection = nil
 local turnRestore = nil
 
@@ -24,6 +32,24 @@ local function getAsset(name)
 	if asset and asset:IsA("Animation") and asset.AnimationId ~= "" then
 		return asset
 	end
+	return nil
+end
+
+local function getShoulder(char)
+	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	if torso then
+		local motor = torso:FindFirstChild("RightShoulder") or torso:FindFirstChild("Right Shoulder")
+		if motor and motor:IsA("Motor6D") then
+			return motor
+		end
+	end
+
+	for _, item in ipairs(char:GetDescendants()) do
+		if item:IsA("Motor6D") and (item.Name == "RightShoulder" or item.Name == "Right Shoulder") then
+			return item
+		end
+	end
+
 	return nil
 end
 
@@ -58,7 +84,7 @@ local function load()
 		local asset = getAsset("Idle")
 		if asset then
 			idle = animator:LoadAnimation(asset)
-			idle.Priority = Enum.AnimationPriority.Idle
+			idle.Priority = Enum.AnimationPriority.Action
 			idle.Looped = true
 		end
 	end
@@ -133,8 +159,23 @@ local function turnTo(direction)
 	end)
 end
 
+RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Character.Value + 1, function()
+	if not equipped or attacking then
+		return
+	end
+	local char = LocalPlayer.Character
+	if not char or Tool.Parent ~= char then
+		return
+	end
+	local shoulder = getShoulder(char)
+	if shoulder then
+		shoulder.Transform = ARM_CFRAME
+	end
+end)
+
 Tool.Equipped:Connect(function()
 	equipped = true
+	attacking = false
 	equipTime = os.clock()
 	if load() and idle then
 		idle:Play(0.2)
@@ -143,8 +184,15 @@ end)
 
 Tool.Unequipped:Connect(function()
 	equipped = false
+	attacking = false
 	stopTurn()
 	stopTracks(0.1)
+end)
+
+Tool.AncestryChanged:Connect(function()
+	if not Tool:IsDescendantOf(game) then
+		RunService:UnbindFromRenderStep(RENDER_NAME)
+	end
 end)
 
 LocalPlayer.CharacterAdded:Connect(function()
@@ -152,6 +200,7 @@ LocalPlayer.CharacterAdded:Connect(function()
 	animator = nil
 	idle = nil
 	attack = nil
+	attacking = false
 	if equipped then
 		task.defer(function()
 			if equipped and load() and idle then
@@ -186,11 +235,13 @@ Tool.Activated:Connect(function()
 	turnTo(direction)
 	Skill:FireServer(direction)
 	if load() and attack then
+		attacking = true
 		if idle then
 			idle:Stop(0.1)
 		end
 		attack:Play(0.1)
 		attack.Stopped:Once(function()
+			attacking = false
 			if equipped and idle then
 				idle:Play(0.2)
 			end
