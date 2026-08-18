@@ -2,6 +2,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
+local Debris = game:GetService("Debris")
 
 local BossSkill = {};
 
@@ -14,6 +15,8 @@ local HealthsData = require(DATA:WaitForChild("HealthsData"))
 local NpcConfig = require(NpcUtils:WaitForChild("NpcConfig"))
 local PlayHitSound = require(PunchesUtils:WaitForChild("PlayHitSound"))
 local SpawnDmgEffect = require(PunchesUtils:WaitForChild("SpawnDmgEffect"))
+
+local CONTAINER_NAME = "NpcProjectiles"
 
 local MOVERS = {
 	BodyVelocity = true,
@@ -37,21 +40,15 @@ local AliveByBoss = setmetatable({}, { __mode = "k" });
 local StepStarted = false;
 local Container = nil;
 
-local function Log(message: string)
-	if NpcConfig.Skill.Debug then
-		print("[BossSkill] " .. message);
-	end
-end
-
 local function GetContainer(): Folder
 	if Container and Container.Parent then
 		return Container
 	end
 
-	local folder = workspace:FindFirstChild("NpcProjectiles");
+	local folder = workspace:FindFirstChild(CONTAINER_NAME);
 	if not folder then
 		folder = Instance.new("Folder");
-		folder.Name = "NpcProjectiles";
+		folder.Name = CONTAINER_NAME;
 		folder.Parent = workspace;
 	end
 
@@ -59,44 +56,36 @@ local function GetContainer(): Folder
 	return folder
 end
 
-local function GetTemplate(): Instance?
-	local cfg = NpcConfig.Skill;
-
+local function GetTemplate(cfg): Instance?
 	local folder = ServerStorage:FindFirstChild(cfg.FolderName);
 	if not folder then
-		Log("folder ServerStorage." .. cfg.FolderName .. " not found");
 		return nil
 	end
 
-	local lion = folder:FindFirstChild(cfg.LionName);
-	if not lion then
-		Log(cfg.LionName .. " not found inside " .. cfg.FolderName);
+	local asset = folder:FindFirstChild(cfg.AssetName);
+	if not asset then
 		return nil
 	end
 
-	if lion:IsA("BasePart") then
-		return lion
+	if asset:IsA("BasePart") then
+		return asset
 	end
 
-	if lion:IsA("Model") then
-		if not lion.PrimaryPart then
-			local part = lion:FindFirstChildWhichIsA("BasePart", true);
+	if asset:IsA("Model") then
+		if not asset.PrimaryPart then
+			local part = asset:FindFirstChildWhichIsA("BasePart", true);
 			if not part then
-				Log(cfg.LionName .. " model has no BasePart");
 				return nil
 			end
-			lion.PrimaryPart = part;
+			asset.PrimaryPart = part;
 		end
-		return lion
+		return asset
 	end
 
-	Log(cfg.LionName .. " must be a MeshPart or a Model");
 	return nil
 end
 
-local function GetOrigin(model: Model): (Vector3?, CFrame?)
-	local cfg = NpcConfig.Skill;
-
+local function GetOrigin(model: Model, cfg): (Vector3?, CFrame?)
 	local attachment = model:FindFirstChild(cfg.AttachmentName, true);
 	if attachment and attachment:IsA("Attachment") then
 		return attachment.WorldPosition, attachment.WorldCFrame
@@ -143,6 +132,7 @@ local function LockPart(part: BasePart)
 	part.CanTouch = false;
 	part.CanQuery = false;
 	part.Massless = true;
+	part.CastShadow = false;
 	part.AssemblyLinearVelocity = Vector3.zero;
 	part.AssemblyAngularVelocity = Vector3.zero;
 end
@@ -161,18 +151,57 @@ local function LockProjectile(instance: Instance)
 	end
 end
 
-local function PlaySpawnSound(instance: Instance)
-	local sound = instance:FindFirstChild(NpcConfig.Skill.SoundName, true);
-	if not sound or not sound:IsA("Sound") then return end
+local function RemoveSounds(instance: Instance)
+	for _, item in instance:GetDescendants() do
+		if item:IsA("Sound") then
+			item:Destroy();
+		end
+	end
+end
 
+local function EnableEmitters(instance: Instance)
+	for _, item in instance:GetDescendants() do
+		if item:IsA("ParticleEmitter") then
+			item.Enabled = true;
+		end
+	end
+end
+
+local function PlaySkillSound(cfg, template: Instance, position: Vector3)
+	local source = template:FindFirstChild(cfg.SoundName, true)
+		or template:FindFirstChildWhichIsA("Sound", true);
+
+	if not source or not source:IsA("Sound") then
+		return
+	end
+
+	local part = Instance.new("Part");
+	part.Name = "SkillSound";
+	part.Anchored = true;
+	part.CanCollide = false;
+	part.CanQuery = false;
+	part.CanTouch = false;
+	part.CastShadow = false;
+	part.Transparency = 1;
+	part.Size = Vector3.new(1, 1, 1);
+	part.Position = position;
+	part.Parent = GetContainer();
+
+	local sound = source:Clone();
 	sound.Looped = false;
 	sound.PlayOnRemove = false;
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered;
+	sound.RollOffMinDistance = cfg.SoundRollOffMin;
+	sound.RollOffMaxDistance = cfg.SoundRollOffMax;
 
-	pcall(function()
-		sound:Stop();
-		sound.TimePosition = 0;
-		sound:Play();
-	end)
+	if sound.Volume < cfg.SoundMinVolume then
+		sound.Volume = cfg.SoundMinVolume;
+	end
+
+	sound.Parent = part;
+	sound:Play();
+
+	Debris:AddItem(part, math.max(sound.TimeLength, 1) + 0.5);
 end
 
 local function GetPivot(entry): CFrame
@@ -190,7 +219,7 @@ local function SetPivot(entry, cf: CFrame)
 	end
 end
 
-local function DamagePlayer(plr: Player, char: Model, damage: number): (boolean, boolean)
+local function DamagePlayer(entry, plr: Player, char: Model, damage: number): (boolean, boolean)
 	local hpData = HealthsData[plr.UserId];
 	if not hpData then return false, false end
 	if hpData._god_mode then return false, false end
@@ -200,7 +229,7 @@ local function DamagePlayer(plr: Player, char: Model, damage: number): (boolean,
 	if not hum or hum.Health <= 0 then return false, false end
 
 	local maxHealth = hpData._max_health or 0;
-	local final = NpcConfig.Clamp(damage, NpcConfig.Skill.DamageMaxPercent, maxHealth);
+	local final = NpcConfig.Clamp(damage, entry.cfg.DamageMaxPercent, maxHealth);
 	if final <= 0 then return false, false end
 
 	hpData:TakeDamage(final);
@@ -209,10 +238,9 @@ local function DamagePlayer(plr: Player, char: Model, damage: number): (boolean,
 	local position = root and root.Position or nil;
 
 	if position then
-		SpawnDmgEffect(plr, final, position, char);
+		pcall(SpawnDmgEffect, entry.boss, final, position, char);
+		pcall(PlayHitSound, plr, position);
 	end
-
-	PlayHitSound(plr, position);
 
 	return true, (hpData._health or 0) <= 0
 end
@@ -247,7 +275,7 @@ local function StepProjectile(entry, dt: number, now: number): boolean
 	if now >= entry.hardExpire then return false end
 	if entry.softExpire and now >= entry.softExpire then return false end
 
-	local cfg = NpcConfig.Skill;
+	local cfg = entry.cfg;
 
 	local current = GetPivot(entry);
 	local fromPos = current.Position;
@@ -301,7 +329,7 @@ local function StepProjectile(entry, dt: number, now: number): boolean
 
 		entry.hitList[char] = true;
 
-		local applied, killed = DamagePlayer(plr, char, entry.damage);
+		local applied, killed = DamagePlayer(entry, plr, char, entry.damage);
 
 		if applied and killed then
 			entry.softExpire = math.min(now + cfg.KillLinger, entry.hardExpire);
@@ -341,9 +369,6 @@ local function StartStep()
 		for index = #Projectiles, 1, -1 do
 			local entry = Projectiles[index];
 			local ok, alive = pcall(StepProjectile, entry, step, now);
-			if not ok then
-				Log("step error: " .. tostring(alive));
-			end
 			if not ok or not alive then
 				Release(entry, index);
 			end
@@ -354,18 +379,17 @@ end
 function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 	if not model or not model.Parent then return false end
 
-	local cfg = NpcConfig.Skill;
+	local cfg = NpcConfig.GetSkill(config and config.SkillProfile);
 
 	local alive = AliveByBoss[model] or 0;
 	if alive >= cfg.MaxAlive then
-		Log("limit reached");
 		return false
 	end
 
-	local template = GetTemplate();
+	local template = GetTemplate(cfg);
 	if not template then return false end
 
-	local originPos, originCF = GetOrigin(model);
+	local originPos, originCF = GetOrigin(model, cfg);
 	if not originPos or not originCF then return false end
 
 	originPos += Vector3.new(0, cfg.SpawnHeight, 0);
@@ -394,12 +418,16 @@ function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 		flatDir = flatDir.Unit;
 	end
 
-	local spawnCF = CFrame.new(originPos + (direction * cfg.SpawnForward)) * rotation;
+	local spawnPos = originPos + (direction * cfg.SpawnForward);
+	local spawnCF = CFrame.new(spawnPos) * rotation;
 
 	local clone = template:Clone();
 	local isModel = clone:IsA("Model");
 
 	LockProjectile(clone);
+	RemoveSounds(clone);
+	EnableEmitters(clone);
+
 	clone.Parent = GetContainer();
 
 	if isModel then
@@ -408,7 +436,7 @@ function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 		clone.CFrame = spawnCF;
 	end
 
-	PlaySpawnSound(clone);
+	PlaySkillSound(cfg, template, spawnPos);
 
 	local now = os.clock();
 
@@ -416,19 +444,18 @@ function BossSkill.Fire(model: Model, config, targetPos: Vector3?): boolean
 		instance = clone,
 		isModel = isModel,
 		boss = model,
+		cfg = cfg,
 		direction = direction,
 		flatDir = flatDir,
 		rotation = rotation,
 		speed = cfg.Speed,
-		damage = config.SkillDamage or cfg.Damage,
+		damage = (config and config.SkillDamage) or cfg.Damage,
 		hitList = {},
 		hardExpire = now + cfg.MaxLifeTime,
 		softExpire = nil,
 	});
 
 	AliveByBoss[model] = alive + 1;
-
-	Log("fired speed " .. tostring(cfg.Speed) .. " radius " .. tostring(cfg.HitRadius));
 
 	StartStep();
 	return true

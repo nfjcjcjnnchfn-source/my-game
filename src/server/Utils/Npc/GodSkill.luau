@@ -9,6 +9,7 @@ local Items = ServerStorage:WaitForChild("Items")
 
 local DataManager = require(Services:WaitForChild("DataManager"))
 local NpcConfig = require(NpcUtils:WaitForChild("NpcConfig"))
+local ToolOrder = require(Utils:WaitForChild("ToolOrder"))
 
 local BRANCH = "Equipments"
 local LIST_NAME = "GodSkills"
@@ -99,7 +100,9 @@ function GodSkill.Push(plr: Player, data)
 		end
 	end
 
-	plr:SetAttribute(ATTRIBUTE_PREFIX .. NpcConfig.GodSkill.ToolName, owned[NpcConfig.GodSkill.ToolName] == true)
+	for _, entry in NpcConfig.GodSkills do
+		plr:SetAttribute(ATTRIBUTE_PREFIX .. entry.ToolName, owned[entry.ToolName] == true)
+	end
 
 	return owned
 end
@@ -140,19 +143,26 @@ function GodSkill.GiveTool(plr: Player, name: string): boolean
 
 	local tool = template:Clone()
 	tool.Enabled = true
-	tool.Parent = backpack
+
+	ToolOrder.Insert(plr, tool)
 
 	return true
 end
 
 function GodSkill.LoadOnSpawn(plr: Player, data)
-	local name = NpcConfig.GodSkill.ToolName
+	local loaded = false
 
-	if not GodSkill.Owns(data, name) then
-		return false
+	for _, entry in NpcConfig.GodSkills do
+		if GodSkill.Owns(data, entry.ToolName) then
+			if GodSkill.GiveTool(plr, entry.ToolName) then
+				loaded = true
+			end
+		end
 	end
 
-	return GodSkill.GiveTool(plr, name)
+	ToolOrder.Schedule(plr)
+
+	return loaded
 end
 
 function GodSkill.Notify(plr: Player, gui: string, sound: string)
@@ -163,7 +173,7 @@ function GodSkill.Notify(plr: Player, gui: string, sound: string)
 	Remote:FireClient(plr, gui, sound, NpcConfig.GodSkill.Duration)
 end
 
-function GodSkill.TryDrop(plr: Player): boolean
+function GodSkill.TryDrop(plr: Player, skillName: string?): boolean
 	if not plr or not plr.Parent then
 		return false
 	end
@@ -171,18 +181,23 @@ function GodSkill.TryDrop(plr: Player): boolean
 		return false
 	end
 
-	local cfg = NpcConfig.GodSkill
+	local shared = NpcConfig.GodSkill
+	local entry = NpcConfig.GetGodSkill(skillName)
+	if not entry then
+		return false
+	end
+
 	local data = DataManager:GetPlayerData(plr)
 	if not data then
 		return false
 	end
 
-	if GodSkill.Owns(data, cfg.ToolName) then
+	if GodSkill.Owns(data, entry.ToolName) then
 		return false
 	end
 
-	if Generator:NextNumber() > cfg.Chance then
-		GodSkill.Notify(plr, cfg.FailedGui, cfg.FailedSound)
+	if Generator:NextNumber() > entry.Chance then
+		GodSkill.Notify(plr, shared.FailedGui, shared.FailedSound)
 		return false
 	end
 
@@ -193,10 +208,10 @@ function GodSkill.TryDrop(plr: Player): boolean
 		if not list then
 			return
 		end
-		if table.find(list, cfg.ToolName) then
+		if table.find(list, entry.ToolName) then
 			return
 		end
-		table.insert(list, cfg.ToolName)
+		table.insert(list, entry.ToolName)
 		saved = true
 	end)
 
@@ -205,8 +220,8 @@ function GodSkill.TryDrop(plr: Player): boolean
 	end
 
 	GodSkill.Push(plr, DataManager:GetPlayerData(plr))
-	GodSkill.GiveTool(plr, cfg.ToolName)
-	GodSkill.Notify(plr, cfg.AcquiredGui, cfg.AcquiredSound)
+	GodSkill.GiveTool(plr, entry.ToolName)
+	GodSkill.Notify(plr, shared.AcquiredGui, shared.AcquiredSound)
 
 	return true
 end

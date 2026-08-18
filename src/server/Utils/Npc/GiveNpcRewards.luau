@@ -71,7 +71,7 @@ return function(model: Model, config): boolean
 
 	if config.IsBoss == true then
 		if config.GodSkill == true then
-			GodSkill.TryDrop(plr)
+			GodSkill.TryDrop(plr, config.GodSkillName or config.SkillProfile)
 		end
 		return true
 	end

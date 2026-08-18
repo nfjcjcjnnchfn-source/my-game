@@ -1,4 +1,5 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Remotes = ReplicatedStorage:WaitForChild("Events")
@@ -7,7 +8,10 @@ local Public = Shared:WaitForChild("Public")
 local TransformFolder = Remotes:WaitForChild("Transform")
 local Event = TransformFolder:WaitForChild("Event")
 
+local Utils = ServerScriptService:WaitForChild("Utils")
+
 local TransformList = require(Public:WaitForChild("Transformations"))
+local ToolOrder = require(Utils:WaitForChild("ToolOrder"))
 local Transformations = ServerStorage:WaitForChild("Transformations")
 
 local STASH_NAME = "TransformStash"
@@ -33,25 +37,37 @@ local function StashTools(plr: Player, char: Model?): string?
 	local stash = GetStash(plr)
 	local equippedName = nil
 
-	if char then
-		for _, item in char:GetChildren() do
-			if item:IsA("Tool") then
-				if not equippedName then
-					equippedName = item.Name
-				end
-				item.Parent = stash
-			end
+	local order = tonumber(stash:GetAttribute("NextOrder")) or 0
+
+	local function Keep(item: Instance)
+		order += 1
+		if item:GetAttribute("ToolOrderIndex") == nil then
+			item:SetAttribute("ToolOrderIndex", order)
 		end
+		item.Parent = stash
 	end
 
 	local backpack = plr:FindFirstChildOfClass("Backpack")
 	if backpack then
 		for _, item in backpack:GetChildren() do
 			if item:IsA("Tool") then
-				item.Parent = stash
+				Keep(item)
 			end
 		end
 	end
+
+	if char then
+		for _, item in char:GetChildren() do
+			if item:IsA("Tool") then
+				if not equippedName then
+					equippedName = item.Name
+				end
+				Keep(item)
+			end
+		end
+	end
+
+	stash:SetAttribute("NextOrder", order)
 
 	return equippedName
 end
@@ -62,12 +78,30 @@ local function MoveBack(plr: Player, stash: Folder): boolean
 		return false
 	end
 
-	local kept = {}
+	local list = {}
 
 	for _, item in stash:GetChildren() do
 		if item:IsA("Tool") then
-			kept[item.Name] = true
+			list[#list + 1] = {
+				tool = item,
+				name = item.Name,
+				stored = tonumber(item:GetAttribute("ToolOrderIndex")) or 0,
+			}
 		end
+	end
+
+	if #list == 0 then
+		return true
+	end
+
+	table.sort(list, function(a, b)
+		return a.stored < b.stored
+	end)
+
+	local kept = {}
+
+	for _, entry in list do
+		kept[entry.name] = true
 	end
 
 	for _, item in backpack:GetChildren() do
@@ -76,11 +110,16 @@ local function MoveBack(plr: Player, stash: Folder): boolean
 		end
 	end
 
-	for _, item in stash:GetChildren() do
-		if item:IsA("Tool") then
-			item.Parent = backpack
-		end
+	ToolOrder.Sort(list)
+
+	for _, entry in list do
+		entry.tool:SetAttribute("ToolOrderIndex", nil)
+		entry.tool.Parent = backpack
 	end
+
+	stash:SetAttribute("NextOrder", nil)
+
+	ToolOrder.Apply(plr)
 
 	return true
 end
@@ -125,6 +164,8 @@ local function RestoreTools(plr: Player, equippedName: string?)
 			break
 		end
 	end
+
+	pcall(ToolOrder.Apply, plr)
 
 	if not equippedName then
 		return

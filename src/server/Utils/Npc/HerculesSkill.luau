@@ -12,45 +12,63 @@ local HpUtils = Utils:WaitForChild("HealthAndDamage")
 local MonsterHealthController = require(HpUtils:WaitForChild("MonsterHealthController"))
 
 local ASSET_FOLDER = "NpcAssets"
-local LION_NAME = "Lion"
-local SOUND_NAME = "Skill1_Sound"
-local SPAWN_NAME = "LionSpawn"
 local CONTAINER_NAME = "HerculesLions"
 local CACHE_NAME = "HerculesLionCache"
-local CACHE_VERSION = 8
+local CACHE_VERSION = 11
+
+local DEFAULT_PROFILE = "Hercules"
+
+local PROFILES = {
+	Hercules = {
+		Asset = "Lion",
+		Sound = "Skill1_Sound",
+		Spawn = "LionSpawn",
+		PlayerRatio = 0.62,
+		NpcRatio = 1.6,
+	},
+	Ares = {
+		Asset = "Orb",
+		Sound = "Skill2_Sound",
+		Spawn = "OrbSpawn",
+		PlayerRatio = 0.5,
+		NpcRatio = 1.4,
+	},
+}
 
 local ANCHORED = true
 local SHOW_POPUP = true
 
-local POPUP_MAX_DISTANCE = 280
-local POPUP_MERGE_RADIUS = 14
-local POPUP_BATCH_DELAY = 0.08
-local POPUP_MAX_PER_FLUSH = 2
-local POPUP_BUDGET = 4
+local POPUP_MAX_DISTANCE_BASE = 320
+local POPUP_DISTANCE_PER_HEIGHT = 30
+local POPUP_MERGE_RATIO = 2.2
+local POPUP_MERGE_MIN = 12
+local POPUP_BATCH_DELAY = 0.07
+local POPUP_MAX_PER_FLUSH = 3
+local POPUP_BUDGET = 6
 local POPUP_MIN_DAMAGE = 1
 
-local SPEED_PER_HEIGHT = 90
-local MIN_SPEED = 60
-local MAX_SPEED = 30000
-local PLAYER_SPEED_MULT = 0.93
+local TRAVEL_HEIGHTS = 12
+local MIN_SPEED = 40
+local MAX_SPEED = 6000
+local PLAYER_SPEED_MULT = 0.95
 
 local PLAYER_LIFE_TIME = 1.5
 local NPC_LIFE_TIME = 1.8
 
-local PLAYER_LION_RATIO = 0.5
-local NPC_LION_RATIO = 1.6
 local DEFAULT_HEIGHT = 5
 local SCALE_MIN = 0.02
 local SCALE_MAX = 12
 local SCALE_EPSILON = 0.01
 local MIN_AXIS = 0.05
 
-local SOUND_ROLLOFF_MIN = 15
-local SOUND_ROLLOFF_MAX = 900
-local SOUND_MIN_VOLUME = 0.35
+local SOUND_ROLLOFF_MIN_BASE = 18
+local SOUND_ROLLOFF_MAX_BASE = 900
+local SOUND_ROLLOFF_PER_HEIGHT = 40
+local SOUND_ROLLOFF_MAX_LIMIT = 20000
+local SOUND_MIN_VOLUME = 0.45
 
-local FLY_HEIGHT_RATIO = 0.35
-local SPAWN_FORWARD_RATIO = 0.5
+local FLY_HEIGHT_RATIO = 0.1
+local SPAWN_FORWARD_RATIO = 0.12
 local HIT_RADIUS_RATIO = 1.1
 local MIN_HIT_RADIUS = 5
 local MAX_HIT_RADIUS = 60
@@ -61,9 +79,6 @@ local DOWN_REACH_RATIO = 30
 local MAX_ALIVE = 3
 
 local SWEEP_INTERVAL = 1
-
-local POPUP_MAX_DISTANCE_SQ = POPUP_MAX_DISTANCE * POPUP_MAX_DISTANCE
-local POPUP_MERGE_RADIUS_SQ = POPUP_MERGE_RADIUS * POPUP_MERGE_RADIUS
 
 local MOVERS = {
 	BodyVelocity = true,
@@ -83,7 +98,7 @@ local MOVERS = {
 local DEFAULT_FORWARD = Vector3.new(0, 0, -1)
 
 local Projectiles = {}
-local Live = {}
+local Live = setmetatable({}, { __mode = "k" })
 local AliveByChar = setmetatable({}, { __mode = "k" })
 local Cache = setmetatable({}, { __mode = "k" })
 
@@ -97,6 +112,13 @@ local SweepClock = 0
 local SpawnDmgEffect = nil
 local PlayHitSound = nil
 local EffectsRequested = false
+
+local function GetProfile(name: any)
+	if type(name) == "string" and PROFILES[name] then
+		return PROFILES[name], name
+	end
+	return PROFILES[DEFAULT_PROFILE], DEFAULT_PROFILE
+end
 
 local function LoadEffects()
 	if EffectsRequested or not SHOW_POPUP then
@@ -178,30 +200,30 @@ local function GetNpcFolder(): Instance?
 	return NpcFolder
 end
 
-local function GetTemplate(): (Instance?, boolean)
+local function GetTemplate(profile): (Instance?, boolean)
 	local folder = ServerStorage:FindFirstChild(ASSET_FOLDER)
 	if not folder then
 		return nil, false
 	end
 
-	local lion = folder:FindFirstChild(LION_NAME)
-	if not lion then
+	local asset = folder:FindFirstChild(profile.Asset)
+	if not asset then
 		return nil, false
 	end
 
-	if lion:IsA("BasePart") then
-		return lion, false
+	if asset:IsA("BasePart") then
+		return asset, false
 	end
 
-	if lion:IsA("Model") then
-		if not lion.PrimaryPart then
-			local part = lion:FindFirstChildWhichIsA("BasePart", true)
+	if asset:IsA("Model") then
+		if not asset.PrimaryPart then
+			local part = asset:FindFirstChildWhichIsA("BasePart", true)
 			if not part then
 				return nil, false
 			end
-			lion.PrimaryPart = part
+			asset.PrimaryPart = part
 		end
-		return lion, true
+		return asset, true
 	end
 
 	return nil, false
@@ -244,8 +266,6 @@ local function ScalePart(part: BasePart, scale: number)
 	for _, item in part:GetChildren() do
 		if item:IsA("Attachment") then
 			item.Position = item.Position * scale
-		elseif item:IsA("ParticleEmitter") then
-			item.Size = NumberSequence.new(1 * scale)
 		end
 	end
 end
@@ -277,26 +297,18 @@ local function ApplyScale(instance: Instance, isModel: boolean, scale: number)
 	end
 end
 
-local function TuneSound(sound: Sound)
-	sound.Looped = false
-	sound.PlayOnRemove = false
-	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	sound.RollOffMinDistance = SOUND_ROLLOFF_MIN
-	sound.RollOffMaxDistance = SOUND_ROLLOFF_MAX
-
-	if sound.Volume < SOUND_MIN_VOLUME then
-		sound.Volume = SOUND_MIN_VOLUME
+local function RemoveSounds(instance: Instance)
+	for _, item in instance:GetDescendants() do
+		if item:IsA("Sound") then
+			item:Destroy()
+		end
 	end
 end
 
-local function NormalizeSounds(instance: Instance)
-	if instance:IsA("Sound") then
-		pcall(TuneSound, instance)
-	end
-
+local function EnableEmitters(instance: Instance)
 	for _, item in instance:GetDescendants() do
-		if item:IsA("Sound") then
-			pcall(TuneSound, item)
+		if item:IsA("ParticleEmitter") then
+			item.Enabled = true
 		end
 	end
 end
@@ -349,17 +361,18 @@ local function FreezeMotion(instance: Instance)
 	end
 end
 
-local function FindSound(instance: Instance): Sound?
-	if instance:IsA("Sound") then
-		return instance
+local function GetSoundSource(profile): Sound?
+	local template = GetTemplate(profile)
+	if not template then
+		return nil
 	end
 
-	local named = instance:FindFirstChild(SOUND_NAME, true)
+	local named = template:FindFirstChild(profile.Sound, true)
 	if named and named:IsA("Sound") then
 		return named
 	end
 
-	local any = instance:FindFirstChildWhichIsA("Sound", true)
+	local any = template:FindFirstChildWhichIsA("Sound", true)
 	if any and any:IsA("Sound") then
 		return any
 	end
@@ -367,18 +380,45 @@ local function FindSound(instance: Instance): Sound?
 	return nil
 end
 
-local function PlaySpawnSound(instance: Instance)
-	local sound = FindSound(instance)
-	if not sound then
+local function PlaySkillSound(profile, position: Vector3, height: number)
+	local source = GetSoundSource(profile)
+	if not source then
 		return
 	end
 
-	pcall(function()
-		TuneSound(sound)
-		sound:Stop()
-		sound.TimePosition = 0
-		sound:Play()
-	end)
+	local part = Instance.new("Part")
+	part.Name = "SkillSound"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(1, 1, 1)
+	part.Position = position
+	part.Parent = GetContainer()
+
+	Live[part] = true
+
+	local sound = source:Clone()
+	sound.Looped = false
+	sound.PlayOnRemove = false
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.RollOffMinDistance = math.max(SOUND_ROLLOFF_MIN_BASE, height * 2)
+	sound.RollOffMaxDistance = math.clamp(
+		math.max(SOUND_ROLLOFF_MAX_BASE, height * SOUND_ROLLOFF_PER_HEIGHT),
+		SOUND_ROLLOFF_MAX_BASE,
+		SOUND_ROLLOFF_MAX_LIMIT
+	)
+
+	if sound.Volume < SOUND_MIN_VOLUME then
+		sound.Volume = SOUND_MIN_VOLUME
+	end
+
+	sound.Parent = part
+	sound:Play()
+
+	Debris:AddItem(part, math.max(sound.TimeLength, 1) + 0.5)
 end
 
 local function GetRoot(char: Model): BasePart?
@@ -414,12 +454,13 @@ local function DistanceSq(a: Vector3, b: Vector3): number
 end
 
 local function IsVisible(entry, position: Vector3): boolean
+	local limitSq = entry.popupDistanceSq
 	local owner = entry.player
 
 	if owner and owner.Parent then
 		local char = owner.Character
 		local root = char and GetRoot(char)
-		if root and DistanceSq(root.Position, position) <= POPUP_MAX_DISTANCE_SQ then
+		if root and DistanceSq(root.Position, position) <= limitSq then
 			return true
 		end
 	end
@@ -430,7 +471,7 @@ local function IsVisible(entry, position: Vector3): boolean
 
 		local char = listener.Character
 		local root = char and GetRoot(char)
-		if root and DistanceSq(root.Position, position) <= POPUP_MAX_DISTANCE_SQ then
+		if root and DistanceSq(root.Position, position) <= limitSq then
 			return true
 		end
 	end
@@ -438,9 +479,9 @@ local function IsVisible(entry, position: Vector3): boolean
 	return false
 end
 
-local function GetTargetScale(char: Model, isPlayer: boolean, templateHeight: number): number
+local function GetTargetScale(char: Model, isPlayer: boolean, templateHeight: number, profile): number
 	local height = GetCharHeight(char)
-	local ratio = isPlayer and PLAYER_LION_RATIO or NPC_LION_RATIO
+	local ratio = isPlayer and profile.PlayerRatio or profile.NpcRatio
 	local target = height * ratio
 
 	if templateHeight <= 0 then
@@ -450,31 +491,42 @@ local function GetTargetScale(char: Model, isPlayer: boolean, templateHeight: nu
 	return math.clamp(target / templateHeight, SCALE_MIN, SCALE_MAX)
 end
 
-local function GetSpeed(height: number, isPlayer: boolean): number
-	local speed = math.clamp(height * SPEED_PER_HEIGHT, MIN_SPEED, MAX_SPEED)
+local function GetSpeed(height: number, lifeTime: number, isPlayer: boolean): number
+	local life = (lifeTime and lifeTime > 0) and lifeTime or 1.5
+	local speed = (height * TRAVEL_HEIGHTS) / life
 
 	if isPlayer then
 		speed = speed * PLAYER_SPEED_MULT
 	end
 
-	return math.max(speed, MIN_SPEED)
+	return math.clamp(speed, MIN_SPEED, MAX_SPEED)
 end
 
-local function BuildCache(char: Model, isPlayer: boolean)
-	local template, isModel = GetTemplate()
+local function GetProfileCache(char: Model)
+	local store = Cache[char]
+	if not store then
+		store = {}
+		Cache[char] = store
+	end
+	return store
+end
+
+local function BuildCache(char: Model, isPlayer: boolean, profileName: string, profile)
+	local template, isModel = GetTemplate(profile)
 	if not template then
 		return nil
 	end
 
 	local templateHeight = GetInstanceHeight(template, isModel)
-	local scale = GetTargetScale(char, isPlayer, templateHeight)
+	local scale = GetTargetScale(char, isPlayer, templateHeight, profile)
 
 	local clone = template:Clone()
-	clone.Name = LION_NAME
+	clone.Name = profile.Asset
 
 	ApplyScale(clone, isModel, scale)
 	LockProjectile(clone)
-	NormalizeSounds(clone)
+	RemoveSounds(clone)
+	EnableEmitters(clone)
 
 	clone.Parent = GetCacheFolder()
 
@@ -484,19 +536,21 @@ local function BuildCache(char: Model, isPlayer: boolean)
 		instance = clone,
 	}
 
-	Cache[char] = entry
+	GetProfileCache(char)[profileName] = entry
 	return entry
 end
 
-local function GetCached(char: Model, isPlayer: boolean)
-	local template, isModel = GetTemplate()
+local function GetCached(char: Model, isPlayer: boolean, profileName: string, profile)
+	local template, isModel = GetTemplate(profile)
 	if not template then
 		return nil
 	end
 
 	local templateHeight = GetInstanceHeight(template, isModel)
-	local scale = GetTargetScale(char, isPlayer, templateHeight)
-	local entry = Cache[char]
+	local scale = GetTargetScale(char, isPlayer, templateHeight, profile)
+
+	local store = GetProfileCache(char)
+	local entry = store[profileName]
 
 	if entry and entry.instance and entry.instance.Parent and math.abs(entry.scale - scale) <= SCALE_EPSILON then
 		return entry
@@ -506,8 +560,8 @@ local function GetCached(char: Model, isPlayer: boolean)
 		entry.instance:Destroy()
 	end
 
-	Cache[char] = nil
-	return BuildCache(char, isPlayer)
+	store[profileName] = nil
+	return BuildCache(char, isPlayer, profileName, profile)
 end
 
 local function DamageNpc(model: Model, damage: number, userId: number?): boolean
@@ -563,6 +617,7 @@ local function FlushPopups(entry)
 	end
 
 	local groups = {}
+	local mergeSq = entry.mergeRadiusSq
 
 	for _, hit in pending do
 		if not IsVisible(entry, hit.pos) then
@@ -570,7 +625,7 @@ local function FlushPopups(entry)
 		end
 
 		local target = nil
-		local bestSq = POPUP_MERGE_RADIUS_SQ
+		local bestSq = mergeSq
 
 		for _, group in groups do
 			local distSq = DistanceSq(group.pos, hit.pos)
@@ -683,7 +738,7 @@ local function DropCount(char)
 	end
 end
 
-local function Release(entry, index: number)
+local function Release(entry, index: number?)
 	pcall(FinishPopups, entry)
 	DropCount(entry.char)
 
@@ -820,10 +875,16 @@ end
 local function BindPlayer(plr: Player)
 	plr.CharacterRemoving:Connect(function(char)
 		ReleaseByChar(char)
-		local entry = Cache[char]
-		if entry and entry.instance then
-			entry.instance:Destroy()
+
+		local store = Cache[char]
+		if store then
+			for _, entry in store do
+				if entry.instance then
+					entry.instance:Destroy()
+				end
+			end
 		end
+
 		Cache[char] = nil
 	end)
 end
@@ -891,21 +952,21 @@ local function FlattenDirection(value: Vector3?, fallback: CFrame): Vector3
 	return flat.Unit
 end
 
-local function GetOrigin(char: Model): (Vector3?, CFrame?)
+local function GetOrigin(char: Model, profile): (Vector3?, CFrame?)
 	local root = GetRoot(char)
 	if not root then
 		return nil, nil
 	end
 
-	local spawn = char:FindFirstChild(SPAWN_NAME, true)
+	local spawn = char:FindFirstChild(profile.Spawn, true)
 	if spawn and spawn:IsA("Attachment") then
-		return Vector3.new(spawn.WorldPosition.X, root.Position.Y, spawn.WorldPosition.Z), root.CFrame
+		return spawn.WorldPosition, root.CFrame
 	end
 
 	return root.Position, root.CFrame
 end
 
-function HerculesSkill.Prepare(char: Model?, isPlayer: boolean?): boolean
+function HerculesSkill.Prepare(char: Model?, isPlayer: boolean?, profileName: string?): boolean
 	if not char or not char.Parent then
 		return false
 	end
@@ -913,25 +974,42 @@ function HerculesSkill.Prepare(char: Model?, isPlayer: boolean?): boolean
 	LoadEffects()
 	SetupHooks()
 
-	return GetCached(char, isPlayer == true) ~= nil
+	local profile, name = GetProfile(profileName)
+
+	return GetCached(char, isPlayer == true, name, profile) ~= nil
 end
 
-function HerculesSkill.Clear(char: Model?)
+function HerculesSkill.Clear(char: Model?, profileName: string?)
 	if not char then
 		return
 	end
 
 	ReleaseByChar(char)
 
-	local entry = Cache[char]
-	if entry and entry.instance then
-		entry.instance:Destroy()
+	local store = Cache[char]
+	if not store then
+		return
+	end
+
+	if profileName and store[profileName] then
+		local entry = store[profileName]
+		if entry.instance then
+			entry.instance:Destroy()
+		end
+		store[profileName] = nil
+		return
+	end
+
+	for _, entry in store do
+		if entry.instance then
+			entry.instance:Destroy()
+		end
 	end
 
 	Cache[char] = nil
 end
 
-function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vector3?): boolean
+function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vector3?, profileName: string?): boolean
 	if not char or not char.Parent then
 		return false
 	end
@@ -946,7 +1024,9 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 		return false
 	end
 
-	local originPos, originCF = GetOrigin(char)
+	local profile, name = GetProfile(profileName)
+
+	local originPos, originCF = GetOrigin(char, profile)
 	if not originPos or not originCF then
 		return false
 	end
@@ -955,7 +1035,7 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 	SetupHooks()
 
 	local isPlayer = plr ~= nil
-	local cached = GetCached(char, isPlayer)
+	local cached = GetCached(char, isPlayer, name, profile)
 	if not cached then
 		return false
 	end
@@ -975,6 +1055,9 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 		+ (direction * height * SPAWN_FORWARD_RATIO)
 		+ Vector3.new(0, height * FLY_HEIGHT_RATIO, 0)
 
+	local popupDistance = POPUP_MAX_DISTANCE_BASE + (height * POPUP_DISTANCE_PER_HEIGHT)
+	local mergeRadius = math.max(POPUP_MERGE_MIN, height * POPUP_MERGE_RATIO)
+
 	local entry = {
 		instance = clone,
 		isModel = cached.isModel,
@@ -983,7 +1066,7 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 		userId = plr and plr.UserId or nil,
 		direction = direction,
 		rotation = rotation,
-		speed = GetSpeed(height, isPlayer),
+		speed = GetSpeed(height, lifeTime, isPlayer),
 		radius = math.clamp(height * HIT_RADIUS_RATIO, MIN_HIT_RADIUS, MAX_HIT_RADIUS),
 		upReach = UP_REACH_BASE + (height * UP_REACH_RATIO),
 		downReach = math.max(DOWN_REACH_BASE, height * DOWN_REACH_RATIO),
@@ -992,6 +1075,8 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 		hitList = {},
 		pending = {},
 		popupBudget = POPUP_BUDGET,
+		popupDistanceSq = popupDistance * popupDistance,
+		mergeRadiusSq = mergeRadius * mergeRadius,
 		overflow = 0,
 		overflowPos = nil,
 		overflowModel = nil,
@@ -1005,12 +1090,11 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 	local ok = pcall(function()
 		SetPivot(entry, CFrame.new(spawnPos) * rotation)
 		FreezeMotion(clone)
-		PlaySpawnSound(clone)
+		PlaySkillSound(profile, spawnPos, height)
 	end)
 
 	if not ok then
-		local index = table.find(Projectiles, entry)
-		Release(entry, index)
+		Release(entry, table.find(Projectiles, entry))
 		return false
 	end
 

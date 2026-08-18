@@ -13,6 +13,7 @@ local NpcUtils = Utils:WaitForChild("Npc")
 local HerculesSkill = require(NpcUtils:WaitForChild("HerculesSkill"))
 
 local GEAR_NAME = "HerculesGear"
+local SKILL_PROFILE = "Hercules"
 local COOLDOWN = 2
 local EQUIP_GUARD = 0.25
 
@@ -66,7 +67,7 @@ local function detach(char)
 		return
 	end
 
-	pcall(HerculesSkill.Clear, char)
+	pcall(HerculesSkill.Clear, char, SKILL_PROFILE)
 
 	local old = char:FindFirstChild(GEAR_NAME)
 	while old do
@@ -132,7 +133,7 @@ local function prepare(char)
 	end
 
 	task.spawn(function()
-		pcall(HerculesSkill.Prepare, char, true)
+		pcall(HerculesSkill.Prepare, char, true, SKILL_PROFILE)
 	end)
 end
 
@@ -273,5 +274,5 @@ Skill.OnServerEvent:Connect(function(plr, aim)
 		end
 	end
 
-	HerculesSkill.Fire(char, plr, getDamage(plr), direction)
+	HerculesSkill.Fire(char, plr, getDamage(plr), direction, SKILL_PROFILE)
 end)

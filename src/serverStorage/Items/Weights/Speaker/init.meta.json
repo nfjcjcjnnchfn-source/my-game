@@ -14,6 +14,7 @@
       -7.79143931595172e-7,
       1.000002145767212
     ],
+    "Scale": 2.021063804626465,
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
@@ -40,6 +41,7 @@
         ]
       }
     },
+    "TextureContent": "rbxassetid://11359548146",
     "Grip": [
       -9.0,
       17.96875,
@@ -54,9 +56,7 @@
       0.9989016056060791,
       -0.01171997282654047
     ],
-    "Scale": 2.021063804626465,
-    "SourceAssetId": 17622928319.0,
-    "TextureContent": "rbxassetid://11359548146"
+    "SourceAssetId": 17622928319.0
   },
   "className": "Tool"
 }

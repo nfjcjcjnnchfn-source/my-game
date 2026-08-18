@@ -23,9 +23,12 @@ local RACE_FRAME = "RaceSelect_Frame"
 local ANGEL_BUTTON = "AngelBtn"
 local DEMON_BUTTON = "DemonBtn"
 
-local SKILL_FRAME = "Skill_Frame_1"
 local LOCK_IMAGE = "Locked_Img"
-local SKILL_ATTRIBUTE = "GodSkill_Hercules"
+
+local SKILLS = {
+	{ Id = "Hercules", Frame = "Skill_Frame_1", Attribute = "GodSkill_Hercules" },
+	{ Id = "Ares", Frame = "Skill_Frame_2", Attribute = "GodSkill_Ares" },
+}
 
 local SOUND_FOLDER = "LocalSoundStorage"
 local CLICK_SOUND = "Click_Sound"
@@ -96,13 +99,13 @@ local Bloodline = {}
 Bloodline.connections = {}
 Bloodline.labels = {}
 Bloodline.values = {}
+Bloodline.LockImages = {}
 Bloodline.Count = 0
 Bloodline.Tier = 1
 Bloodline.Race = ""
 Bloodline.Gui = nil
 Bloodline.Root = nil
 Bloodline.RaceUi = nil
-Bloodline.LockImage = nil
 Bloodline.Remote = nil
 Bloodline.Pending = false
 Bloodline.LastClick = 0
@@ -184,12 +187,12 @@ local function ResolveRaceUi(scope: Instance?)
 	return { Frame = frame, Angel = angel, Demon = demon }
 end
 
-local function ResolveLockImage(scope: Instance?)
+local function ResolveLockImage(scope: Instance?, frameName: string)
 	if not scope then
 		return nil
 	end
 
-	local frame = scope:FindFirstChild(SKILL_FRAME) or scope:FindFirstChild(SKILL_FRAME, true)
+	local frame = scope:FindFirstChild(frameName) or scope:FindFirstChild(frameName, true)
 	if not frame then
 		return nil
 	end
@@ -306,13 +309,35 @@ local function RefreshRaceUi()
 	SetButtonsEnabled(needsChoice and not Bloodline.Pending)
 end
 
-local function RefreshSkillUi()
-	local image = Bloodline.LockImage
-	if not image or not image.Parent then
-		return
+local function RefreshSkillUi(skillId: string?)
+	for _, skill in SKILLS do
+		if skillId and skill.Id ~= skillId then
+			continue
+		end
+
+		local image = Bloodline.LockImages[skill.Id]
+		if image and image.Parent then
+			image.Visible = Player:GetAttribute(skill.Attribute) ~= true
+		end
+	end
+end
+
+local function ConnectSkillUi(skill): boolean
+	if Bloodline.LockImages[skill.Id] and Bloodline.LockImages[skill.Id].Parent then
+		RefreshSkillUi(skill.Id)
+		return true
 	end
 
-	image.Visible = Player:GetAttribute(SKILL_ATTRIBUTE) ~= true
+	local image = ResolveLockImage(Bloodline.Root, skill.Frame)
+		or ResolveLockImage(Bloodline.Gui, skill.Frame)
+
+	if not image then
+		return false
+	end
+
+	Bloodline.LockImages[skill.Id] = image
+	RefreshSkillUi(skill.Id)
+	return true
 end
 
 local function RequestRace(race: string)
@@ -373,17 +398,6 @@ local function ConnectRaceUi(generation: number): boolean
 	end))
 
 	RefreshRaceUi()
-	return true
-end
-
-local function ConnectSkillUi(): boolean
-	local image = ResolveLockImage(Bloodline.Root) or ResolveLockImage(Bloodline.Gui)
-	if not image then
-		return false
-	end
-
-	Bloodline.LockImage = image
-	RefreshSkillUi()
 	return true
 end
 
@@ -473,6 +487,8 @@ function Bloodline:Init()
 		self.Count = 0
 		self.Pending = false
 
+		table.clear(self.LockImages)
+
 		local required = 0
 		local resolved = 0
 
@@ -523,26 +539,28 @@ function Bloodline:Init()
 			end)
 		end
 
-		if not ConnectSkillUi() then
-			task.spawn(function()
-				for _ = 1, MAX_RETRIES do
-					task.wait(RETRY_DELAY)
-					if generation ~= self.Generation then
-						return
+		for _, skill in SKILLS do
+			if not ConnectSkillUi(skill) then
+				task.spawn(function()
+					for _ = 1, MAX_RETRIES do
+						task.wait(RETRY_DELAY)
+						if generation ~= self.Generation then
+							return
+						end
+						if ConnectSkillUi(skill) then
+							return
+						end
 					end
-					if ConnectSkillUi() then
-						return
-					end
-				end
-			end)
-		end
-
-		Track(Player:GetAttributeChangedSignal(SKILL_ATTRIBUTE):Connect(function()
-			if generation ~= self.Generation then
-				return
+				end)
 			end
-			RefreshSkillUi()
-		end))
+
+			Track(Player:GetAttributeChangedSignal(skill.Attribute):Connect(function()
+				if generation ~= self.Generation then
+					return
+				end
+				RefreshSkillUi(skill.Id)
+			end))
+		end
 
 		Track(Player:GetAttributeChangedSignal("BloodlineRace"):Connect(function()
 			if generation ~= self.Generation then
@@ -614,6 +632,7 @@ function Bloodline:Stop()
 	table.clear(self.connections)
 	table.clear(self.labels)
 	table.clear(self.values)
+	table.clear(self.LockImages)
 
 	self.Count = 0
 	self.Tier = 1
@@ -621,7 +640,6 @@ function Bloodline:Stop()
 	self.Gui = nil
 	self.Root = nil
 	self.RaceUi = nil
-	self.LockImage = nil
 	self.Remote = nil
 	self.Pending = false
 end

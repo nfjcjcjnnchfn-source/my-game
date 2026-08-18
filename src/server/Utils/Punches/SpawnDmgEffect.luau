@@ -14,12 +14,17 @@ local POPUP = {
 	RiseStuds = 6,
 	SpreadRadius = 2.5,
 	MaxDistance = 320,
+	DistancePerScale = 220,
+	MaxDistanceLimit = 20000,
 	BigDamage = 100000000,
 	BigMultiplier = 1.5,
 	MinScale = 1,
 	MaxScale = 9,
 	SizeReference = 2,
+	MaxActive = 45,
 };
+
+local Active = 0;
 
 local function GetTemplate(): Instance?
 	local assets = ReplicatedStorage:FindFirstChild("Assets");
@@ -85,111 +90,138 @@ return function(Dmger, Dmg: number, SpawnCenter: Vector3, ReciverChar: Model)
 	local template = GetTemplate();
 	if not template then return end
 
+	if Active >= POPUP.MaxActive then return end
+
+	local final = math.floor(tonumber(Dmg) or 0);
+	if final <= 0 then return end
+
+	Active += 1;
+
 	task.spawn(function()
-		local DmgerChar = ResolveChar(Dmger);
+		local DmgPart = nil;
 
-		local widthScale = GetScaleValue(ReciverChar, "BodyWidthScale");
-		if widthScale <= 0 then
-			widthScale = 1;
-		end
+		local ok = pcall(function()
+			local DmgerChar = ResolveChar(Dmger);
 
-		local spread = POPUP.SpreadRadius * widthScale;
-		local angle = math.random() * math.pi * 2;
-
-		local offset = Vector3.new(
-			math.cos(angle) * math.random() * spread,
-			(math.random() - 0.5) * spread,
-			math.sin(angle) * math.random() * spread
-		);
-
-		local DmgPart = Instance.new("Part");
-		DmgPart.Name = "DmgPopup";
-		DmgPart.Anchored = true;
-		DmgPart.CanCollide = false;
-		DmgPart.CanQuery = false;
-		DmgPart.CanTouch = false;
-		DmgPart.Transparency = 1;
-		DmgPart.Size = Vector3.new(1, 1, 1);
-		DmgPart.Position = SpawnCenter + offset;
-		DmgPart.Parent = workspace;
-
-		local DmgUI = template:Clone();
-		DmgUI.Parent = DmgPart;
-
-		local final = math.floor(Dmg);
-		if DmgUI:FindFirstChild("Dmg") then
-			DmgUI.Dmg.Text = "-" .. ClientDataStorage_Module.AddComas(final);
-		end
-
-		local scale = math.max(GetBodyScale(ReciverChar), GetBodyScale(DmgerChar));
-
-		if final >= POPUP.BigDamage then
-			scale *= POPUP.BigMultiplier;
-		end
-
-		scale = math.clamp(scale, POPUP.MinScale, POPUP.MaxScale);
-
-		local targetWidth = POPUP.BaseWidth * scale;
-		local targetHeight = POPUP.BaseHeight * scale;
-
-		if DmgUI:IsA("BillboardGui") then
-			DmgUI.AlwaysOnTop = true;
-			DmgUI.MaxDistance = POPUP.MaxDistance;
-			DmgUI.LightInfluence = 0;
-			DmgUI.StudsOffsetWorldSpace = Vector3.zero;
-		end
-
-		DmgUI.Size = UDim2.new(0, 0, 0, 0);
-
-		local popTween = TweenService:Create(
-			DmgUI,
-			TweenInfo.new(POPUP.GrowTime, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-			{ Size = UDim2.new(targetWidth * POPUP.PopScale, 0, targetHeight * POPUP.PopScale, 0) }
-		);
-
-		popTween:Play();
-		popTween.Completed:Wait();
-
-		TweenService:Create(
-			DmgUI,
-			TweenInfo.new(POPUP.HoldTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = UDim2.new(targetWidth, 0, targetHeight, 0) }
-		):Play();
-
-		local riseInfo = TweenInfo.new(POPUP.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out);
-
-		if DmgUI:IsA("BillboardGui") then
-			TweenService:Create(DmgUI, riseInfo, {
-				StudsOffset = DmgUI.StudsOffset + Vector3.new(0, POPUP.RiseStuds * scale, 0),
-			}):Play();
-		else
-			TweenService:Create(DmgPart, riseInfo, {
-				Position = DmgPart.Position + Vector3.new(0, POPUP.RiseStuds * scale, 0),
-			}):Play();
-		end
-
-		local last = nil;
-
-		for _, entry in CollectFadeTargets(DmgUI) do
-			if entry.kind == "text" then
-				last = TweenService:Create(entry.obj, riseInfo, {
-					TextTransparency = 1,
-					TextStrokeTransparency = 1,
-				});
-			else
-				last = TweenService:Create(entry.obj, riseInfo, {
-					ImageTransparency = 1,
-				});
+			local widthScale = GetScaleValue(ReciverChar, "BodyWidthScale");
+			if widthScale <= 0 then
+				widthScale = 1;
 			end
-			last:Play();
+
+			local spread = POPUP.SpreadRadius * widthScale;
+			local angle = math.random() * math.pi * 2;
+
+			local offset = Vector3.new(
+				math.cos(angle) * math.random() * spread,
+				(math.random() - 0.5) * spread,
+				math.sin(angle) * math.random() * spread
+			);
+
+			DmgPart = Instance.new("Part");
+			DmgPart.Name = "DmgPopup";
+			DmgPart.Anchored = true;
+			DmgPart.CanCollide = false;
+			DmgPart.CanQuery = false;
+			DmgPart.CanTouch = false;
+			DmgPart.CastShadow = false;
+			DmgPart.Transparency = 1;
+			DmgPart.Size = Vector3.new(1, 1, 1);
+			DmgPart.Position = SpawnCenter + offset;
+			DmgPart.Parent = workspace;
+
+			local DmgUI = template:Clone();
+			DmgUI.Parent = DmgPart;
+
+			if DmgUI:FindFirstChild("Dmg") then
+				DmgUI.Dmg.Text = "-" .. ClientDataStorage_Module.AddComas(final);
+			end
+
+			local scale = math.max(GetBodyScale(ReciverChar), GetBodyScale(DmgerChar));
+
+			if final >= POPUP.BigDamage then
+				scale *= POPUP.BigMultiplier;
+			end
+
+			scale = math.clamp(scale, POPUP.MinScale, POPUP.MaxScale);
+
+			local targetWidth = POPUP.BaseWidth * scale;
+			local targetHeight = POPUP.BaseHeight * scale;
+
+			if DmgUI:IsA("BillboardGui") then
+				DmgUI.AlwaysOnTop = true;
+				DmgUI.LightInfluence = 0;
+				DmgUI.StudsOffsetWorldSpace = Vector3.zero;
+				DmgUI.MaxDistance = math.clamp(
+					POPUP.MaxDistance + (scale * POPUP.DistancePerScale),
+					POPUP.MaxDistance,
+					POPUP.MaxDistanceLimit
+				);
+			end
+
+			DmgUI.Size = UDim2.new(0, 0, 0, 0);
+
+			local popTween = TweenService:Create(
+				DmgUI,
+				TweenInfo.new(POPUP.GrowTime, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Size = UDim2.new(targetWidth * POPUP.PopScale, 0, targetHeight * POPUP.PopScale, 0) }
+			);
+
+			popTween:Play();
+			popTween.Completed:Wait();
+
+			TweenService:Create(
+				DmgUI,
+				TweenInfo.new(POPUP.HoldTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ Size = UDim2.new(targetWidth, 0, targetHeight, 0) }
+			):Play();
+
+			local riseInfo = TweenInfo.new(POPUP.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out);
+
+			if DmgUI:IsA("BillboardGui") then
+				TweenService:Create(DmgUI, riseInfo, {
+					StudsOffset = DmgUI.StudsOffset + Vector3.new(0, POPUP.RiseStuds * scale, 0),
+				}):Play();
+			else
+				TweenService:Create(DmgPart, riseInfo, {
+					Position = DmgPart.Position + Vector3.new(0, POPUP.RiseStuds * scale, 0),
+				}):Play();
+			end
+
+			local last = nil;
+
+			for _, entry in CollectFadeTargets(DmgUI) do
+				if entry.kind == "text" then
+					last = TweenService:Create(entry.obj, riseInfo, {
+						TextTransparency = 1,
+						TextStrokeTransparency = 1,
+					});
+				else
+					last = TweenService:Create(entry.obj, riseInfo, {
+						ImageTransparency = 1,
+					});
+				end
+				last:Play();
+			end
+
+			if last then
+				last.Completed:Wait();
+			else
+				task.wait(POPUP.FadeTime);
+			end
+		end)
+
+		if DmgPart and DmgPart.Parent then
+			DmgPart:Destroy();
 		end
 
-		if last then
-			last.Completed:Wait();
-		else
-			task.wait(POPUP.FadeTime);
+		Active -= 1;
+
+		if Active < 0 then
+			Active = 0;
 		end
 
-		DmgPart:Destroy();
+		if not ok then
+			return
+		end
 	end)
 end

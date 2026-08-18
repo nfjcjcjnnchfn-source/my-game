@@ -57,6 +57,7 @@ NpcConfig.Stomp = {
 
 NpcConfig.Skill = {
 	FolderName = "NpcAssets",
+	AssetName = "Lion",
 	LionName = "Lion",
 	SoundName = "Skill1_Sound",
 	AttachmentName = "LionSpawn",
@@ -71,7 +72,7 @@ NpcConfig.Skill = {
 	UpReach = 40,
 	DownReach = 2000,
 	MinVictimRadius = 0.5,
-	SpawnForward = 5,
+	SpawnForward = 2,
 	SpawnHeight = 0,
 	YawOffset = 0,
 	PitchOffset = 0,
@@ -80,20 +81,58 @@ NpcConfig.Skill = {
 	TurnSpeed = 6,
 	FaceThreshold = 0.75,
 	Debug = false,
+	SoundRollOffMin = 20,
+	SoundRollOffMax = 1400,
+	SoundMinVolume = 0.4,
 	OriginParts = { "Torso", "UpperTorso", "HumanoidRootPart" },
 	Damage = 500000000,
 	DamageMaxPercent = nil,
 };
 
+NpcConfig.Skills = {
+
+	["Hercules"] = {
+		AssetName = "Lion",
+		SoundName = "Skill1_Sound",
+		AttachmentName = "LionSpawn",
+		Speed = 600,
+		Damage = 500000000,
+	},
+
+	["Ares"] = {
+		AssetName = "Orb",
+		SoundName = "Skill2_Sound",
+		AttachmentName = "OrbSpawn",
+		Speed = 620,
+		HitRadius = 18,
+		Damage = 29500000000000,
+	},
+};
+
 NpcConfig.GodSkill = {
-	ToolName = "Hercules",
 	FolderName = "Combats",
-	Chance = 0.2,
 	AcquiredGui = "GodSkillAcquiredTxt",
 	FailedGui = "NoSkillAcquiredTxt",
 	AcquiredSound = "GodSkillAcquired_Sound",
 	FailedSound = "NoGodSkillAcquired_Sound",
 	Duration = 3,
+	ToolName = "Hercules",
+	Chance = 0.2,
+};
+
+NpcConfig.GodSkills = {
+
+	["Hercules"] = {
+		ToolName = "Hercules",
+		Chance = 0.2,
+		Slot = 5,
+	},
+
+	["Ares"] = {
+		ToolName = "Ares",
+		Chance = 0.1,
+		Slot = 6,
+	},
 };
 
 NpcConfig.Factions = {
@@ -118,6 +157,8 @@ NpcConfig.Configs = {
 		IsBoss = true,
 		GiveRewards = true,
 		GodSkill = true,
+		GodSkillName = "Hercules",
+		SkillProfile = "Hercules",
 
 		Static = true,
 		StaticAnimated = true,
@@ -126,8 +167,37 @@ NpcConfig.Configs = {
 		AggroRadius = 700,
 		SkillCooldown = 2,
 		SkillDamage = 500000000,
-		DeathLinger = 4,
-		RespawnDelay = 10,
+		DeathLinger = 3,
+		RespawnDelay = 5,
+	},
+
+	["Boss_2"] = {
+		MaxHealth = 700000000000000,
+		AttackDamage = 29500000000000,
+		RecoilDamage = 2000000000000,
+
+		AttackMaxPercent = nil,
+		RecoilMaxPercent = nil,
+
+		RegenInterval = 2,
+		RegenDivider = 25,
+
+		BloodlineCost = 0,
+		IsBoss = true,
+		GiveRewards = true,
+		GodSkill = true,
+		GodSkillName = "Ares",
+		SkillProfile = "Ares",
+
+		Static = true,
+		StaticAnimated = true,
+		CollapseOnDeath = true,
+
+		AggroRadius = 700,
+		SkillCooldown = 2,
+		SkillDamage = 29500000000000,
+		DeathLinger = 3,
+		RespawnDelay = 5,
 	},
 
 	["Angel_1"] = {
@@ -245,6 +315,47 @@ NpcConfig.Default = {
 	AttackCooldown = 1.2,
 	RespawnDelay = 8,
 };
+
+local SkillCache = {};
+
+function NpcConfig.GetSkill(profile: any)
+	local name = (type(profile) == "string" and profile ~= "") and profile or "Hercules";
+
+	local cached = SkillCache[name];
+	if cached then
+		return cached
+	end
+
+	local merged = {};
+
+	for key, value in NpcConfig.Skill do
+		merged[key] = value;
+	end
+
+	local overrides = NpcConfig.Skills[name];
+	if overrides then
+		for key, value in overrides do
+			merged[key] = value;
+		end
+	end
+
+	merged.Profile = name;
+	merged.LionName = merged.AssetName;
+
+	SkillCache[name] = merged;
+	return merged
+end
+
+function NpcConfig.GetGodSkill(profile: any)
+	local name = (type(profile) == "string" and profile ~= "") and profile or "Hercules";
+	local entry = NpcConfig.GodSkills[name];
+
+	if entry then
+		return entry, name
+	end
+
+	return NpcConfig.GodSkills["Hercules"], "Hercules"
+end
 
 function NpcConfig.GetBaseName(modelName: string): string
 	return modelName:match("^(.-)_SpawnPart") or modelName
