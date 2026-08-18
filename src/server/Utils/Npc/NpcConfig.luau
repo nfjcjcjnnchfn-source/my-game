@@ -107,6 +107,16 @@ NpcConfig.Skills = {
 		HitRadius = 18,
 		Damage = 29500000000000,
 	},
+
+	["Poseidon"] = {
+		AssetName = "Poseidon",
+		SoundName = "Skill3_Sound",
+		AttachmentName = "PoseidonSpawn",
+		Speed = 640,
+		HitRadius = 20,
+		MaxAlive = 3,
+		Damage = 5190000000000000000,
+	},
 };
 
 NpcConfig.GodSkill = {
@@ -130,8 +140,14 @@ NpcConfig.GodSkills = {
 
 	["Ares"] = {
 		ToolName = "Ares",
-		Chance = 0.5,
+		Chance = 0.1,
 		Slot = 6,
+	},
+
+	["Poseidon"] = {
+		ToolName = "Poseidon",
+		Chance = 0.5,
+		Slot = 7,
 	},
 };
 
@@ -196,6 +212,35 @@ NpcConfig.Configs = {
 		AggroRadius = 700,
 		SkillCooldown = 2,
 		SkillDamage = 29500000000000,
+		DeathLinger = 3,
+		RespawnDelay = 5,
+	},
+
+	["Boss_3"] = {
+		MaxHealth = 500000000000000000000,
+		AttackDamage = 5190000000000000000,
+		RecoilDamage = 519000000000000000,
+
+		AttackMaxPercent = nil,
+		RecoilMaxPercent = nil,
+
+		RegenInterval = 2,
+		RegenDivider = 25,
+
+		BloodlineCost = 0,
+		IsBoss = true,
+		GiveRewards = true,
+		GodSkill = true,
+		GodSkillName = "Poseidon",
+		SkillProfile = "Poseidon",
+
+		Static = true,
+		StaticAnimated = true,
+		CollapseOnDeath = true,
+
+		AggroRadius = 700,
+		SkillCooldown = 2,
+		SkillDamage = 5190000000000000000,
 		DeathLinger = 3,
 		RespawnDelay = 5,
 	},
@@ -290,6 +335,52 @@ NpcConfig.Configs = {
 		AttackRange = 4,
 		AttackCooldown = 1.1,
 		RespawnDelay = 10,
+	},
+
+	["Angel_3"] = {
+		MaxHealth = 3000000000000000000,
+		AttackDamage = 155000000000000000,
+		RecoilDamage = 15500000000000000,
+
+		AttackMaxPercent = nil,
+		RecoilMaxPercent = nil,
+
+		RegenInterval = 2,
+		RegenDivider = 20,
+
+		BloodlineCost = 5000,
+		IsBoss = false,
+		GiveRewards = true,
+		Faction = "Angel",
+
+		WalkSpeed = 20,
+		AggroRadius = 140,
+		AttackRange = 5,
+		AttackCooldown = 1,
+		RespawnDelay = 12,
+	},
+
+	["Demon_3"] = {
+		MaxHealth = 3000000000000000000,
+		AttackDamage = 155000000000000000,
+		RecoilDamage = 15500000000000000,
+
+		AttackMaxPercent = nil,
+		RecoilMaxPercent = nil,
+
+		RegenInterval = 2,
+		RegenDivider = 20,
+
+		BloodlineCost = 5000,
+		IsBoss = false,
+		GiveRewards = true,
+		Faction = "Demon",
+
+		WalkSpeed = 20,
+		AggroRadius = 140,
+		AttackRange = 5,
+		AttackCooldown = 1,
+		RespawnDelay = 12,
 	},
 };
 

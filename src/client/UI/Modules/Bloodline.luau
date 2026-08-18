@@ -28,6 +28,7 @@ local LOCK_IMAGE = "Locked_Img"
 local SKILLS = {
 	{ Id = "Hercules", Frame = "Skill_Frame_1", Attribute = "GodSkill_Hercules" },
 	{ Id = "Ares", Frame = "Skill_Frame_2", Attribute = "GodSkill_Ares" },
+	{ Id = "Poseidon", Frame = "Skill_Frame_3", Attribute = "GodSkill_Poseidon" },
 }
 
 local SOUND_FOLDER = "LocalSoundStorage"

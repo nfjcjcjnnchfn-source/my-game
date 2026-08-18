@@ -91,7 +91,8 @@ local function getDirection(root)
 	local hit = Mouse.Hit
 	if hit then
 		local flat = Vector3.new(hit.Position.X - root.Position.X, 0, hit.Position.Z - root.Position.Z)
-		if flat.Magnitude == flat.Magnitude and flat.Magnitude > 0.05 and flat.Magnitude < math.huge then
+		local magnitude = flat.Magnitude
+		if magnitude == magnitude and magnitude > 0.05 and magnitude < math.huge then
 			return flat.Unit
 		end
 	end

@@ -14,7 +14,7 @@ local MonsterHealthController = require(HpUtils:WaitForChild("MonsterHealthContr
 local ASSET_FOLDER = "NpcAssets"
 local CONTAINER_NAME = "HerculesLions"
 local CACHE_NAME = "HerculesLionCache"
-local CACHE_VERSION = 12
+local CACHE_VERSION = 15
 
 local DEFAULT_PROFILE = "Hercules"
 
@@ -32,6 +32,13 @@ local PROFILES = {
 		Spawn = "OrbSpawn",
 		PlayerRatio = 0.5,
 		NpcRatio = 1.4,
+	},
+	Poseidon = {
+		Asset = "Poseidon",
+		Sound = "Skill3_Sound",
+		Spawn = "PoseidonSpawn",
+		PlayerRatio = 0.7,
+		NpcRatio = 1.5,
 	},
 }
 
@@ -84,6 +91,8 @@ local DOWN_REACH_RATIO = 30
 local MAX_ALIVE = 3
 
 local SWEEP_INTERVAL = 1
+local PREPARE_THROTTLE = 0.15
+local MAX_PROJECTILES = 60
 
 local MOVERS = {
 	BodyVelocity = true,
@@ -104,19 +113,23 @@ local DEFAULT_FORWARD = Vector3.new(0, 0, -1)
 
 local Projectiles = {}
 local Live = setmetatable({}, { __mode = "k" })
-local AliveByChar = setmetatable({}, { __mode = "k" })
+local CacheLive = setmetatable({}, { __mode = "k" })
 local Cache = setmetatable({}, { __mode = "k" })
+local Building = setmetatable({}, { __mode = "k" })
+local LastPrepare = setmetatable({}, { __mode = "k" })
 
 local Container = nil
 local CacheFolder = nil
 local NpcFolder = nil
-local Started = false
+local StepConnection = nil
 local HooksReady = false
 local SweepClock = 0
 
 local SpawnDmgEffect = nil
 local PlayHitSound = nil
 local EffectsRequested = false
+
+local StartStep
 
 local function GetProfile(name: any)
 	if type(name) == "string" and PROFILES[name] then
@@ -161,8 +174,18 @@ local function GetContainer(): Folder
 	end
 
 	local folder = workspace:FindFirstChild(CONTAINER_NAME)
+
+	if folder and not folder:IsA("Folder") then
+		folder:Destroy()
+		folder = nil
+	end
+
 	if folder then
-		folder:ClearAllChildren()
+		for _, child in ipairs(folder:GetChildren()) do
+			if not Live[child] then
+				child:Destroy()
+			end
+		end
 	else
 		folder = Instance.new("Folder")
 		folder.Name = CONTAINER_NAME
@@ -180,7 +203,7 @@ local function GetCacheFolder(): Folder
 
 	local folder = ServerStorage:FindFirstChild(CACHE_NAME)
 
-	if folder and folder:GetAttribute("Version") ~= CACHE_VERSION then
+	if folder and (not folder:IsA("Folder") or folder:GetAttribute("Version") ~= CACHE_VERSION) then
 		folder:Destroy()
 		folder = nil
 	end
@@ -268,7 +291,7 @@ local function ScalePart(part: BasePart, scale: number)
 		mesh.Scale = mesh.Scale * scale
 	end
 
-	for _, item in part:GetChildren() do
+	for _, item in ipairs(part:GetChildren()) do
 		if item:IsA("Attachment") then
 			item.Position = item.Position * scale
 		end
@@ -289,7 +312,7 @@ local function ApplyScale(instance: Instance, isModel: boolean, scale: number)
 			return
 		end
 
-		for _, item in instance:GetDescendants() do
+		for _, item in ipairs(instance:GetDescendants()) do
 			if item:IsA("BasePart") then
 				ScalePart(item, scale)
 			end
@@ -305,7 +328,7 @@ end
 local function ScaleNumberSequence(sequence: NumberSequence, factor: number): NumberSequence
 	local keys = {}
 
-	for index, key in sequence.Keypoints do
+	for index, key in ipairs(sequence.Keypoints) do
 		keys[index] = NumberSequenceKeypoint.new(
 			key.Time,
 			math.clamp(key.Value * factor, 0, EMITTER_SIZE_LIMIT),
@@ -344,7 +367,7 @@ local function PrepareEmitters(instance: Instance, scale: number)
 	local factor = math.clamp(scale, EMITTER_SCALE_MIN, EMITTER_SCALE_MAX)
 	local needsScale = math.abs(factor - 1) > 0.01
 
-	for _, item in instance:GetDescendants() do
+	for _, item in ipairs(instance:GetDescendants()) do
 		if not item:IsA("ParticleEmitter") then
 			continue
 		end
@@ -372,7 +395,7 @@ local function PrepareEmitters(instance: Instance, scale: number)
 end
 
 local function RemoveSounds(instance: Instance)
-	for _, item in instance:GetDescendants() do
+	for _, item in ipairs(instance:GetDescendants()) do
 		if item:IsA("Sound") then
 			item:Destroy()
 		end
@@ -391,7 +414,7 @@ local function LockPart(part: BasePart)
 end
 
 local function LockProjectile(instance: Instance)
-	for _, item in instance:GetDescendants() do
+	for _, item in ipairs(instance:GetDescendants()) do
 		if MOVERS[item.ClassName] then
 			item:Destroy()
 		end
@@ -401,7 +424,7 @@ local function LockProjectile(instance: Instance)
 		LockPart(instance)
 	end
 
-	for _, item in instance:GetDescendants() do
+	for _, item in ipairs(instance:GetDescendants()) do
 		if item:IsA("BasePart") then
 			LockPart(item)
 		end
@@ -419,7 +442,7 @@ local function FreezeMotion(instance: Instance)
 		return
 	end
 
-	for _, item in instance:GetDescendants() do
+	for _, item in ipairs(instance:GetDescendants()) do
 		if item:IsA("BasePart") then
 			item.AssemblyLinearVelocity = Vector3.zero
 			item.AssemblyAngularVelocity = Vector3.zero
@@ -531,7 +554,7 @@ local function IsVisible(entry, position: Vector3): boolean
 		end
 	end
 
-	for _, listener in Players:GetPlayers() do
+	for _, listener in ipairs(Players:GetPlayers()) do
 		if listener == owner then continue end
 		if not listener.Parent then continue end
 
@@ -577,16 +600,54 @@ local function GetProfileCache(char: Model)
 	return store
 end
 
+local function DropCacheEntry(char: Model, profileName: string)
+	local store = Cache[char]
+	if not store then
+		return
+	end
+
+	local entry = store[profileName]
+	if entry and entry.instance then
+		CacheLive[entry.instance] = nil
+		if entry.instance.Parent then
+			entry.instance:Destroy()
+		end
+	end
+
+	store[profileName] = nil
+end
+
 local function BuildCache(char: Model, isPlayer: boolean, profileName: string, profile)
+	local flags = Building[char]
+	if not flags then
+		flags = {}
+		Building[char] = flags
+	end
+
+	if flags[profileName] then
+		return GetProfileCache(char)[profileName]
+	end
+
+	flags[profileName] = true
+
 	local template, isModel = GetTemplate(profile)
 	if not template then
+		flags[profileName] = nil
 		return nil
 	end
 
 	local templateHeight = GetInstanceHeight(template, isModel)
 	local scale = GetTargetScale(char, isPlayer, templateHeight, profile)
 
-	local clone = template:Clone()
+	local ok, clone = pcall(function()
+		return template:Clone()
+	end)
+
+	if not ok or not clone then
+		flags[profileName] = nil
+		return nil
+	end
+
 	clone.Name = profile.Asset
 
 	ApplyScale(clone, isModel, scale)
@@ -595,6 +656,9 @@ local function BuildCache(char: Model, isPlayer: boolean, profileName: string, p
 	PrepareEmitters(clone, scale)
 
 	clone.Parent = GetCacheFolder()
+	CacheLive[clone] = true
+
+	DropCacheEntry(char, profileName)
 
 	local entry = {
 		scale = scale,
@@ -603,6 +667,8 @@ local function BuildCache(char: Model, isPlayer: boolean, profileName: string, p
 	}
 
 	GetProfileCache(char)[profileName] = entry
+	flags[profileName] = nil
+
 	return entry
 end
 
@@ -615,19 +681,28 @@ local function GetCached(char: Model, isPlayer: boolean, profileName: string, pr
 	local templateHeight = GetInstanceHeight(template, isModel)
 	local scale = GetTargetScale(char, isPlayer, templateHeight, profile)
 
+	local folder = GetCacheFolder()
 	local store = GetProfileCache(char)
 	local entry = store[profileName]
 
-	if entry and entry.instance and entry.instance.Parent and math.abs(entry.scale - scale) <= SCALE_EPSILON then
+	if entry and entry.instance and entry.instance.Parent == folder and math.abs(entry.scale - scale) <= SCALE_EPSILON then
 		return entry
 	end
 
-	if entry and entry.instance then
-		entry.instance:Destroy()
+	DropCacheEntry(char, profileName)
+	return BuildCache(char, isPlayer, profileName, profile)
+end
+
+local function CountAlive(char: Model, profileName: string): number
+	local count = 0
+
+	for _, entry in ipairs(Projectiles) do
+		if entry.char == char and entry.profile == profileName then
+			count += 1
+		end
 	end
 
-	store[profileName] = nil
-	return BuildCache(char, isPlayer, profileName, profile)
+	return count
 end
 
 local function DamageNpc(model: Model, damage: number, userId: number?): boolean
@@ -685,7 +760,7 @@ local function FlushPopups(entry)
 	local groups = {}
 	local mergeSq = entry.mergeRadiusSq
 
-	for _, hit in pending do
+	for _, hit in ipairs(pending) do
 		if not IsVisible(entry, hit.pos) then
 			continue
 		end
@@ -693,7 +768,7 @@ local function FlushPopups(entry)
 		local target = nil
 		local bestSq = mergeSq
 
-		for _, group in groups do
+		for _, group in ipairs(groups) do
 			local distSq = DistanceSq(group.pos, hit.pos)
 			if distSq <= bestSq then
 				bestSq = distSq
@@ -715,7 +790,7 @@ local function FlushPopups(entry)
 		local closest = nil
 		local closestSq = math.huge
 
-		for _, group in groups do
+		for _, group in ipairs(groups) do
 			local distSq = DistanceSq(group.pos, hit.pos)
 			if distSq < closestSq then
 				closestSq = distSq
@@ -734,7 +809,7 @@ local function FlushPopups(entry)
 
 	local shownAt = nil
 
-	for _, group in groups do
+	for _, group in ipairs(groups) do
 		if SpawnPopup(entry, group.model, group.pos, group.damage) then
 			shownAt = group.pos
 		end
@@ -786,27 +861,13 @@ local function SetPivot(entry, cf: CFrame)
 	end
 end
 
-local function DropCount(char)
-	if not char then
-		return
-	end
-
-	local count = AliveByChar[char]
-	if not count then
-		return
-	end
-
-	count -= 1
-	if count <= 0 then
-		AliveByChar[char] = nil
-	else
-		AliveByChar[char] = count
-	end
-end
-
 local function Release(entry, index: number?)
+	if entry.released then
+		return
+	end
+	entry.released = true
+
 	pcall(FinishPopups, entry)
-	DropCount(entry.char)
 
 	if entry.instance then
 		Live[entry.instance] = nil
@@ -817,23 +878,22 @@ local function Release(entry, index: number?)
 
 	if index and Projectiles[index] == entry then
 		table.remove(Projectiles, index)
-	else
-		local found = table.find(Projectiles, entry)
-		if found then
-			table.remove(Projectiles, found)
-		end
+		return
+	end
+
+	local found = table.find(Projectiles, entry)
+	if found then
+		table.remove(Projectiles, found)
 	end
 end
 
-local function ReleaseByChar(char)
+local function ReleaseByChar(char, profileName: string?)
 	for index = #Projectiles, 1, -1 do
 		local entry = Projectiles[index]
-		if entry.char == char then
+		if entry.char == char and (not profileName or entry.profile == profileName) then
 			Release(entry, index)
 		end
 	end
-
-	AliveByChar[char] = nil
 end
 
 local function ReleaseByPlayer(plr)
@@ -846,14 +906,29 @@ local function ReleaseByPlayer(plr)
 end
 
 local function Sweep()
-	local folder = workspace:FindFirstChild(CONTAINER_NAME)
-	if not folder then
-		return
+	if Container and not Container.Parent then
+		Container = nil
 	end
 
-	for _, child in folder:GetChildren() do
-		if not Live[child] then
-			child:Destroy()
+	if CacheFolder and not CacheFolder.Parent then
+		CacheFolder = nil
+	end
+
+	local folder = workspace:FindFirstChild(CONTAINER_NAME)
+	if folder then
+		for _, child in ipairs(folder:GetChildren()) do
+			if not Live[child] then
+				child:Destroy()
+			end
+		end
+	end
+
+	local cache = ServerStorage:FindFirstChild(CACHE_NAME)
+	if cache then
+		for _, child in ipairs(cache:GetChildren()) do
+			if not CacheLive[child] then
+				child:Destroy()
+			end
 		end
 	end
 end
@@ -897,7 +972,7 @@ local function StepProjectile(entry, dt: number, now: number): boolean
 		local yMin = entry.flyY - entry.downReach
 		local yMax = entry.flyY + entry.upReach
 
-		for _, model in folder:GetChildren() do
+		for _, model in ipairs(folder:GetChildren()) do
 			if not model:IsA("Model") then continue end
 			if entry.hitList[model] then continue end
 			if model:GetAttribute("CantDmg") then continue end
@@ -944,14 +1019,14 @@ local function BindPlayer(plr: Player)
 
 		local store = Cache[char]
 		if store then
-			for _, entry in store do
-				if entry.instance then
-					entry.instance:Destroy()
-				end
+			for name in pairs(store) do
+				DropCacheEntry(char, name)
 			end
 		end
 
 		Cache[char] = nil
+		Building[char] = nil
+		LastPrepare[char] = nil
 	end)
 end
 
@@ -967,20 +1042,19 @@ local function SetupHooks()
 
 	Players.PlayerAdded:Connect(BindPlayer)
 
-	for _, plr in Players:GetPlayers() do
+	for _, plr in ipairs(Players:GetPlayers()) do
 		BindPlayer(plr)
 	end
 end
 
-local function StartStep()
-	if Started then
-		return
-	end
-	Started = true
-
+StartStep = function()
 	SetupHooks()
 
-	RunService.Heartbeat:Connect(function(dt)
+	if StepConnection and StepConnection.Connected then
+		return
+	end
+
+	StepConnection = RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 
 		for index = #Projectiles, 1, -1 do
@@ -1025,7 +1099,7 @@ local function GetOrigin(char: Model, profile): (Vector3?, CFrame?)
 	end
 
 	local spawn = char:FindFirstChild(profile.Spawn, true)
-	if spawn and spawn:IsA("Attachment") then
+	if spawn and spawn:IsA("Attachment") and spawn:IsDescendantOf(char) then
 		return spawn.WorldPosition, root.CFrame
 	end
 
@@ -1038,9 +1112,28 @@ function HerculesSkill.Prepare(char: Model?, isPlayer: boolean?, profileName: st
 	end
 
 	LoadEffects()
-	SetupHooks()
+	StartStep()
 
 	local profile, name = GetProfile(profileName)
+
+	local stamps = LastPrepare[char]
+	if not stamps then
+		stamps = {}
+		LastPrepare[char] = stamps
+	end
+
+	local now = os.clock()
+	local last = stamps[name]
+
+	if last and (now - last) < PREPARE_THROTTLE then
+		local store = Cache[char]
+		local entry = store and store[name]
+		if entry and entry.instance and entry.instance.Parent then
+			return true
+		end
+	end
+
+	stamps[name] = now
 
 	return GetCached(char, isPlayer == true, name, profile) ~= nil
 end
@@ -1050,29 +1143,39 @@ function HerculesSkill.Clear(char: Model?, profileName: string?)
 		return
 	end
 
-	ReleaseByChar(char)
+	if profileName then
+		DropCacheEntry(char, profileName)
+		return
+	end
 
 	local store = Cache[char]
-	if not store then
-		return
-	end
-
-	if profileName and store[profileName] then
-		local entry = store[profileName]
-		if entry.instance then
-			entry.instance:Destroy()
-		end
-		store[profileName] = nil
-		return
-	end
-
-	for _, entry in store do
-		if entry.instance then
-			entry.instance:Destroy()
+	if store then
+		for name in pairs(store) do
+			DropCacheEntry(char, name)
 		end
 	end
 
 	Cache[char] = nil
+	Building[char] = nil
+	LastPrepare[char] = nil
+end
+
+function HerculesSkill.ClearAll(char: Model?, profileName: string?)
+	if not char then
+		return
+	end
+
+	ReleaseByChar(char, profileName)
+	HerculesSkill.Clear(char, profileName)
+end
+
+function HerculesSkill.CountAlive(char: Model?, profileName: string?): number
+	if not char then
+		return 0
+	end
+
+	local _, name = GetProfile(profileName)
+	return CountAlive(char, name)
 end
 
 function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vector3?, profileName: string?): boolean
@@ -1085,12 +1188,15 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 		return false
 	end
 
-	local alive = AliveByChar[char] or 0
-	if alive >= MAX_ALIVE then
+	local profile, name = GetProfile(profileName)
+
+	if #Projectiles >= MAX_PROJECTILES then
 		return false
 	end
 
-	local profile, name = GetProfile(profileName)
+	if CountAlive(char, name) >= MAX_ALIVE then
+		return false
+	end
 
 	local originPos, originCF = GetOrigin(char, profile)
 	if not originPos or not originCF then
@@ -1098,11 +1204,11 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 	end
 
 	LoadEffects()
-	SetupHooks()
+	StartStep()
 
 	local isPlayer = plr ~= nil
 	local cached = GetCached(char, isPlayer, name, profile)
-	if not cached then
+	if not cached or not cached.instance or not cached.instance.Parent then
 		return false
 	end
 
@@ -1112,7 +1218,14 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 
 	local lifeTime = isPlayer and PLAYER_LIFE_TIME or NPC_LIFE_TIME
 
-	local clone = cached.instance:Clone()
+	local ok, clone = pcall(function()
+		return cached.instance:Clone()
+	end)
+
+	if not ok or not clone then
+		return false
+	end
+
 	clone.Parent = GetContainer()
 	Live[clone] = true
 	Debris:AddItem(clone, lifeTime + 0.15)
@@ -1127,6 +1240,7 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 	local entry = {
 		instance = clone,
 		isModel = cached.isModel,
+		profile = name,
 		char = char,
 		player = plr,
 		userId = plr and plr.UserId or nil,
@@ -1146,26 +1260,27 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 		overflow = 0,
 		overflowPos = nil,
 		overflowModel = nil,
+		released = false,
 		lastFlush = os.clock(),
 		expire = os.clock() + lifeTime,
 	}
 
 	table.insert(Projectiles, entry)
-	AliveByChar[char] = alive + 1
 
-	local ok = pcall(function()
+	local placed = pcall(function()
 		SetPivot(entry, CFrame.new(spawnPos) * rotation)
 		FreezeMotion(clone)
 		PlaySkillSound(profile, spawnPos, height)
 	end)
 
-	if not ok then
+	if not placed then
 		Release(entry, table.find(Projectiles, entry))
 		return false
 	end
 
-	StartStep()
 	return true
 end
+
+StartStep()
 
 return HerculesSkill

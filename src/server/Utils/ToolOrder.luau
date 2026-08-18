@@ -10,6 +10,7 @@ local RANKS = {
 	Stomp = 4,
 	Hercules = 5,
 	Ares = 6,
+	Poseidon = 7,
 }
 
 local WEIGHT_RANK = 1

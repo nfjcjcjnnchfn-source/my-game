@@ -5,10 +5,10 @@ local Skill = Tool:WaitForChild("Skill")
 
 local CombatGear = require(ServerScriptService:WaitForChild("Utils"):WaitForChild("Tools"):WaitForChild("CombatGear"))
 
-local SWORD_SCALE = 3.2
+local SWORD_SCALE = 2.85
 local SWORD_DROP = 0.95
-local SWORD_FORWARD = 2.4
-local SHIELD_SCALE = 1
+local SWORD_FORWARD = 3.35
+local SHIELD_SCALE = 0.88
 local SHIELD_DROP = 0
 local SHIELD_FORWARD = 0
 
