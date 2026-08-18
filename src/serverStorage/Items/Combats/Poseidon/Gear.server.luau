@@ -17,7 +17,8 @@ local GRIP_POS = Vector3.new(0, 0, 0.06)
 local GRIP_ROT = Vector3.new(-89, -180, 0)
 
 local HANDLE_SCALE = 1
-local DEFAULT_HEIGHT = 5
+local SCALE_MIN = 0.05
+local SCALE_MAX = 800
 
 local baseHandleSize = Handle.Size
 local baseMesh = Handle:FindFirstChildWhichIsA("SpecialMesh")
@@ -31,21 +32,30 @@ for _, item in ipairs(Handle:GetChildren()) do
 end
 
 local function getScale(char)
-	local factor = 1
+	local factor = nil
 
-	local ok, size = pcall(function()
-		return char:GetExtentsSize()
-	end)
-
-	if ok and size and size.Y > 0.5 then
-		factor = size.Y / DEFAULT_HEIGHT
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		local heightScale = hum:FindFirstChild("BodyHeightScale")
+		if heightScale and heightScale:IsA("NumberValue") and heightScale.Value > 0 then
+			factor = heightScale.Value
+		end
 	end
 
-	if factor ~= factor or factor <= 0 or factor == math.huge then
+	if not factor then
+		local limb = char:FindFirstChild("Right Arm")
+			or char:FindFirstChild("RightUpperArm")
+			or char:FindFirstChild("RightHand")
+		if limb and limb:IsA("BasePart") and limb.Size.Y > 0 then
+			factor = limb.Size.Y / 2
+		end
+	end
+
+	if not factor or factor ~= factor or factor <= 0 or factor == math.huge then
 		factor = 1
 	end
 
-	return factor * HANDLE_SCALE
+	return math.clamp(factor * HANDLE_SCALE, SCALE_MIN, SCALE_MAX)
 end
 
 local function makeGrip(scale)
@@ -53,8 +63,14 @@ local function makeGrip(scale)
 	return CFrame.new(GRIP_POS * scale) * rot
 end
 
+local currentScale = 0
+
 local function fit(char)
 	local scale = getScale(char)
+	if math.abs(scale - currentScale) < 0.0001 then
+		return
+	end
+	currentScale = scale
 
 	Handle.Size = Vector3.new(
 		math.max(baseHandleSize.X * scale, 0.05),
@@ -116,21 +132,24 @@ end
 local function bindChar(char)
 	clearBonds()
 	lockHandle()
+	currentScale = 0
 	fit(char)
 
 	local hum = char:FindFirstChildOfClass("Humanoid")
-	local root = char:FindFirstChild("HumanoidRootPart")
-
-	if root then
-		table.insert(bonds, root:GetPropertyChangedSignal("Size"):Connect(function()
-			fit(char)
-		end))
-	end
 
 	if hum then
 		local heightScale = hum:FindFirstChild("BodyHeightScale")
 		if heightScale and heightScale:IsA("NumberValue") then
 			table.insert(bonds, heightScale.Changed:Connect(function()
+				fit(char)
+			end))
+		end
+
+		local limb = char:FindFirstChild("Right Arm")
+			or char:FindFirstChild("RightUpperArm")
+			or char:FindFirstChild("RightHand")
+		if limb and limb:IsA("BasePart") then
+			table.insert(bonds, limb:GetPropertyChangedSignal("Size"):Connect(function()
 				fit(char)
 			end))
 		end
@@ -228,10 +247,7 @@ RunService.Heartbeat:Connect(function()
 
 	local char = isEquipped()
 	if char and char == currentChar then
-		local scale = getScale(char)
-		if math.abs(Tool.Grip.Position.Z - (GRIP_POS.Z * scale)) > 0.001 then
-			fit(char)
-		end
+		fit(char)
 		task.spawn(function()
 			pcall(HerculesSkill.Prepare, char, true, PROFILE)
 		end)
