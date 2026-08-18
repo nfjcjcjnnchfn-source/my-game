@@ -10,22 +10,140 @@ local Event = TransformFolder:WaitForChild("Event")
 local TransformList = require(Public:WaitForChild("Transformations"))
 local Transformations = ServerStorage:WaitForChild("Transformations")
 
-local function StashTools(plr: Player, char: Model): string?
-	local backpack = plr:FindFirstChildOfClass("Backpack")
+local STASH_NAME = "TransformStash"
+local RESTORE_TIMEOUT = 5
+local RESTORE_SETTLE = 0.15
+local RESTORE_PASSES = 4
+
+local function GetStash(plr: Player): Folder
+	local stash = plr:FindFirstChild(STASH_NAME)
+
+	if stash and stash:IsA("Folder") then
+		return stash
+	end
+
+	stash = Instance.new("Folder")
+	stash.Name = STASH_NAME
+	stash.Parent = plr
+
+	return stash
+end
+
+local function StashTools(plr: Player, char: Model?): string?
+	local stash = GetStash(plr)
 	local equippedName = nil
 
-	for _, item in char:GetChildren() do
-		if item:IsA("Tool") then
-			if not equippedName then
-				equippedName = item.Name
+	if char then
+		for _, item in char:GetChildren() do
+			if item:IsA("Tool") then
+				if not equippedName then
+					equippedName = item.Name
+				end
+				item.Parent = stash
 			end
-			if backpack then
-				item.Parent = backpack
+		end
+	end
+
+	local backpack = plr:FindFirstChildOfClass("Backpack")
+	if backpack then
+		for _, item in backpack:GetChildren() do
+			if item:IsA("Tool") then
+				item.Parent = stash
 			end
 		end
 	end
 
 	return equippedName
+end
+
+local function MoveBack(plr: Player, stash: Folder): boolean
+	local backpack = plr:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return false
+	end
+
+	local kept = {}
+
+	for _, item in stash:GetChildren() do
+		if item:IsA("Tool") then
+			kept[item.Name] = true
+		end
+	end
+
+	for _, item in backpack:GetChildren() do
+		if item:IsA("Tool") and kept[item.Name] then
+			item:Destroy()
+		end
+	end
+
+	for _, item in stash:GetChildren() do
+		if item:IsA("Tool") then
+			item.Parent = backpack
+		end
+	end
+
+	return true
+end
+
+local function RestoreTools(plr: Player, equippedName: string?)
+	local stash = plr:FindFirstChild(STASH_NAME)
+	if not stash or not stash:IsA("Folder") then
+		return
+	end
+
+	local deadline = os.clock() + RESTORE_TIMEOUT
+
+	while os.clock() < deadline do
+		if not plr.Parent then
+			return
+		end
+
+		local char = plr.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+		if hum and plr:FindFirstChildOfClass("Backpack") then
+			break
+		end
+
+		task.wait(0.05)
+	end
+
+	if not plr.Parent then
+		return
+	end
+
+	for _ = 1, RESTORE_PASSES do
+		task.wait(RESTORE_SETTLE)
+
+		if not plr.Parent then
+			return
+		end
+
+		pcall(MoveBack, plr, stash)
+
+		if #stash:GetChildren() == 0 then
+			break
+		end
+	end
+
+	if not equippedName then
+		return
+	end
+
+	local backpack = plr:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return
+	end
+
+	local tool = backpack:FindFirstChild(equippedName)
+	local char = plr.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+	if tool and tool:IsA("Tool") and hum and hum.Health > 0 then
+		pcall(function()
+			hum:EquipTool(tool)
+		end)
+	end
 end
 
 return function(Plr: Player, TransformId: string)
@@ -62,6 +180,7 @@ return function(Plr: Player, TransformId: string)
 	if not NewRootPart then
 		NewChar:Destroy()
 		Plr:SetAttribute("Transforming", nil)
+		task.spawn(RestoreTools, Plr, EquippedToolName)
 		return false
 	end
 
@@ -107,18 +226,7 @@ return function(Plr: Player, TransformId: string)
 
 	Event:FireClient(Plr, 1)
 
-	if EquippedToolName then
-		task.delay(0.3, function()
-			if not Plr.Parent then return end
-			local backpack = Plr:FindFirstChildOfClass("Backpack")
-			if not backpack then return end
-			local tool = backpack:FindFirstChild(EquippedToolName)
-			local hum = Plr.Character and Plr.Character:FindFirstChildOfClass("Humanoid")
-			if tool and hum and hum.Health > 0 then
-				hum:EquipTool(tool)
-			end
-		end)
-	end
+	task.spawn(RestoreTools, Plr, EquippedToolName)
 
 	task.delay(0.5, function()
 		Plr:SetAttribute("Transforming", nil)

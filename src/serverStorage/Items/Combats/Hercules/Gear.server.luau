@@ -16,9 +16,9 @@ local GEAR_NAME = "HerculesGear"
 local COOLDOWN = 2
 local EQUIP_GUARD = 0.25
 
-local SWORD_SCALE = 2.4
-local SWORD_DROP = 0.8
-local SWORD_FORWARD = 1.1
+local SWORD_SCALE = 3.2
+local SWORD_DROP = 0.95
+local SWORD_FORWARD = 2.4
 local SHIELD_SCALE = 1
 local SHIELD_DROP = 0
 local SHIELD_FORWARD = 0

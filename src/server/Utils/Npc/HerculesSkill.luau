@@ -17,7 +17,7 @@ local SOUND_NAME = "Skill1_Sound"
 local SPAWN_NAME = "LionSpawn"
 local CONTAINER_NAME = "HerculesLions"
 local CACHE_NAME = "HerculesLionCache"
-local CACHE_VERSION = 7
+local CACHE_VERSION = 8
 
 local ANCHORED = true
 local SHOW_POPUP = true
@@ -29,9 +29,10 @@ local POPUP_MAX_PER_FLUSH = 2
 local POPUP_BUDGET = 4
 local POPUP_MIN_DAMAGE = 1
 
-local SPEED = 450
-local PLAYER_SPEED_REDUCE = 30
-local MIN_SPEED = 40
+local SPEED_PER_HEIGHT = 90
+local MIN_SPEED = 60
+local MAX_SPEED = 30000
+local PLAYER_SPEED_MULT = 0.93
 
 local PLAYER_LIFE_TIME = 1.5
 local NPC_LIFE_TIME = 1.8
@@ -44,6 +45,10 @@ local SCALE_MAX = 12
 local SCALE_EPSILON = 0.01
 local MIN_AXIS = 0.05
 
+local SOUND_ROLLOFF_MIN = 15
+local SOUND_ROLLOFF_MAX = 900
+local SOUND_MIN_VOLUME = 0.35
+
 local FLY_HEIGHT_RATIO = 0.35
 local SPAWN_FORWARD_RATIO = 0.5
 local HIT_RADIUS_RATIO = 1.1
@@ -51,7 +56,8 @@ local MIN_HIT_RADIUS = 5
 local MAX_HIT_RADIUS = 60
 local UP_REACH_BASE = 20
 local UP_REACH_RATIO = 6
-local DOWN_REACH = 400
+local DOWN_REACH_BASE = 400
+local DOWN_REACH_RATIO = 30
 local MAX_ALIVE = 3
 
 local SWEEP_INTERVAL = 1
@@ -271,6 +277,30 @@ local function ApplyScale(instance: Instance, isModel: boolean, scale: number)
 	end
 end
 
+local function TuneSound(sound: Sound)
+	sound.Looped = false
+	sound.PlayOnRemove = false
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.RollOffMinDistance = SOUND_ROLLOFF_MIN
+	sound.RollOffMaxDistance = SOUND_ROLLOFF_MAX
+
+	if sound.Volume < SOUND_MIN_VOLUME then
+		sound.Volume = SOUND_MIN_VOLUME
+	end
+end
+
+local function NormalizeSounds(instance: Instance)
+	if instance:IsA("Sound") then
+		pcall(TuneSound, instance)
+	end
+
+	for _, item in instance:GetDescendants() do
+		if item:IsA("Sound") then
+			pcall(TuneSound, item)
+		end
+	end
+end
+
 local function LockPart(part: BasePart)
 	part.Anchored = ANCHORED
 	part.CanCollide = false
@@ -319,16 +349,32 @@ local function FreezeMotion(instance: Instance)
 	end
 end
 
+local function FindSound(instance: Instance): Sound?
+	if instance:IsA("Sound") then
+		return instance
+	end
+
+	local named = instance:FindFirstChild(SOUND_NAME, true)
+	if named and named:IsA("Sound") then
+		return named
+	end
+
+	local any = instance:FindFirstChildWhichIsA("Sound", true)
+	if any and any:IsA("Sound") then
+		return any
+	end
+
+	return nil
+end
+
 local function PlaySpawnSound(instance: Instance)
-	local sound = instance:FindFirstChild(SOUND_NAME, true)
-	if not sound or not sound:IsA("Sound") then
+	local sound = FindSound(instance)
+	if not sound then
 		return
 	end
 
-	sound.Looped = false
-	sound.PlayOnRemove = false
-
 	pcall(function()
+		TuneSound(sound)
 		sound:Stop()
 		sound.TimePosition = 0
 		sound:Play()
@@ -404,6 +450,16 @@ local function GetTargetScale(char: Model, isPlayer: boolean, templateHeight: nu
 	return math.clamp(target / templateHeight, SCALE_MIN, SCALE_MAX)
 end
 
+local function GetSpeed(height: number, isPlayer: boolean): number
+	local speed = math.clamp(height * SPEED_PER_HEIGHT, MIN_SPEED, MAX_SPEED)
+
+	if isPlayer then
+		speed = speed * PLAYER_SPEED_MULT
+	end
+
+	return math.max(speed, MIN_SPEED)
+end
+
 local function BuildCache(char: Model, isPlayer: boolean)
 	local template, isModel = GetTemplate()
 	if not template then
@@ -418,6 +474,7 @@ local function BuildCache(char: Model, isPlayer: boolean)
 
 	ApplyScale(clone, isModel, scale)
 	LockProjectile(clone)
+	NormalizeSounds(clone)
 
 	clone.Parent = GetCacheFolder()
 
@@ -918,11 +975,6 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 		+ (direction * height * SPAWN_FORWARD_RATIO)
 		+ Vector3.new(0, height * FLY_HEIGHT_RATIO, 0)
 
-	local speed = SPEED
-	if isPlayer then
-		speed = math.max(speed - PLAYER_SPEED_REDUCE, MIN_SPEED)
-	end
-
 	local entry = {
 		instance = clone,
 		isModel = cached.isModel,
@@ -931,10 +983,10 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 		userId = plr and plr.UserId or nil,
 		direction = direction,
 		rotation = rotation,
-		speed = speed,
+		speed = GetSpeed(height, isPlayer),
 		radius = math.clamp(height * HIT_RADIUS_RATIO, MIN_HIT_RADIUS, MAX_HIT_RADIUS),
 		upReach = UP_REACH_BASE + (height * UP_REACH_RATIO),
-		downReach = DOWN_REACH,
+		downReach = math.max(DOWN_REACH_BASE, height * DOWN_REACH_RATIO),
 		damage = damage,
 		flyY = spawnPos.Y,
 		hitList = {},
