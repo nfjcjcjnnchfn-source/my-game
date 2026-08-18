@@ -14,7 +14,7 @@ local MonsterHealthController = require(HpUtils:WaitForChild("MonsterHealthContr
 local ASSET_FOLDER = "NpcAssets"
 local CONTAINER_NAME = "HerculesLions"
 local CACHE_NAME = "HerculesLionCache"
-local CACHE_VERSION = 11
+local CACHE_VERSION = 12
 
 local DEFAULT_PROFILE = "Hercules"
 
@@ -60,6 +60,11 @@ local SCALE_MIN = 0.02
 local SCALE_MAX = 12
 local SCALE_EPSILON = 0.01
 local MIN_AXIS = 0.05
+
+local EMITTER_SCALE_MIN = 0.5
+local EMITTER_SCALE_MAX = 8
+local EMITTER_SIZE_LIMIT = 2000
+local EMITTER_SCALE_SPEED = true
 
 local SOUND_ROLLOFF_MIN_BASE = 18
 local SOUND_ROLLOFF_MAX_BASE = 900
@@ -297,18 +302,79 @@ local function ApplyScale(instance: Instance, isModel: boolean, scale: number)
 	end
 end
 
-local function RemoveSounds(instance: Instance)
+local function ScaleNumberSequence(sequence: NumberSequence, factor: number): NumberSequence
+	local keys = {}
+
+	for index, key in sequence.Keypoints do
+		keys[index] = NumberSequenceKeypoint.new(
+			key.Time,
+			math.clamp(key.Value * factor, 0, EMITTER_SIZE_LIMIT),
+			math.clamp(key.Envelope * factor, 0, EMITTER_SIZE_LIMIT)
+		)
+	end
+
+	if #keys < 2 then
+		return sequence
+	end
+
+	local ok, result = pcall(function()
+		return NumberSequence.new(keys)
+	end)
+
+	if ok and result then
+		return result
+	end
+
+	return sequence
+end
+
+local function ScaleNumberRange(range: NumberRange, factor: number): NumberRange
+	local ok, result = pcall(function()
+		return NumberRange.new(range.Min * factor, range.Max * factor)
+	end)
+
+	if ok and result then
+		return result
+	end
+
+	return range
+end
+
+local function PrepareEmitters(instance: Instance, scale: number)
+	local factor = math.clamp(scale, EMITTER_SCALE_MIN, EMITTER_SCALE_MAX)
+	local needsScale = math.abs(factor - 1) > 0.01
+
 	for _, item in instance:GetDescendants() do
-		if item:IsA("Sound") then
-			item:Destroy()
+		if not item:IsA("ParticleEmitter") then
+			continue
+		end
+
+		item.Enabled = true
+
+		if not needsScale then
+			continue
+		end
+
+		pcall(function()
+			item.Size = ScaleNumberSequence(item.Size, factor)
+		end)
+
+		if EMITTER_SCALE_SPEED then
+			pcall(function()
+				item.Speed = ScaleNumberRange(item.Speed, factor)
+			end)
+
+			pcall(function()
+				item.Acceleration = item.Acceleration * factor
+			end)
 		end
 	end
 end
 
-local function EnableEmitters(instance: Instance)
+local function RemoveSounds(instance: Instance)
 	for _, item in instance:GetDescendants() do
-		if item:IsA("ParticleEmitter") then
-			item.Enabled = true
+		if item:IsA("Sound") then
+			item:Destroy()
 		end
 	end
 end
@@ -526,7 +592,7 @@ local function BuildCache(char: Model, isPlayer: boolean, profileName: string, p
 	ApplyScale(clone, isModel, scale)
 	LockProjectile(clone)
 	RemoveSounds(clone)
-	EnableEmitters(clone)
+	PrepareEmitters(clone, scale)
 
 	clone.Parent = GetCacheFolder()
 
