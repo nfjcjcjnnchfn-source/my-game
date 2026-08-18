@@ -1,16 +1,22 @@
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local LocalPlayer = Players.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
+
 local Tool = script.Parent
 local Skill = Tool:WaitForChild("Skill")
 local IdleAsset = Tool:WaitForChild("Idle")
 local AttackAsset = Tool:WaitForChild("Attack")
 
 local COOLDOWN = 2
+local TURN_TIME = 0.18
 
 local idle = nil
 local attack = nil
 local lastUse = 0
+local turnConnection = nil
+local turnRestore = nil
 
 local function load()
 	local char = LocalPlayer.Character
@@ -46,6 +52,83 @@ local function load()
 	return true
 end
 
+local function stopTurn()
+	if turnConnection then
+		turnConnection:Disconnect()
+		turnConnection = nil
+	end
+
+	if turnRestore then
+		turnRestore()
+		turnRestore = nil
+	end
+end
+
+local function getDirection(root: BasePart): Vector3
+	local target = Mouse.Hit and Mouse.Hit.Position or nil
+	local flat = nil
+
+	if target then
+		flat = Vector3.new(target.X - root.Position.X, 0, target.Z - root.Position.Z)
+	end
+
+	if not flat or flat.Magnitude ~= flat.Magnitude or flat.Magnitude < 0.001 then
+		local look = root.CFrame.LookVector
+		flat = Vector3.new(look.X, 0, look.Z)
+	end
+
+	if flat.Magnitude < 0.001 then
+		return Vector3.new(0, 0, -1)
+	end
+
+	return flat.Unit
+end
+
+local function turnTo(direction: Vector3)
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+
+	if not hum or not root or not root:IsA("BasePart") then
+		return
+	end
+
+	stopTurn()
+
+	local autoRotate = hum.AutoRotate
+	hum.AutoRotate = false
+
+	turnRestore = function()
+		if hum and hum.Parent then
+			hum.AutoRotate = autoRotate
+		end
+	end
+
+	local startRotation = root.CFrame - root.CFrame.Position
+	local goalRotation = CFrame.lookAt(Vector3.zero, direction)
+	local elapsed = 0
+
+	turnConnection = RunService.RenderStepped:Connect(function(dt)
+		local current = LocalPlayer.Character
+		local currentRoot = current and current:FindFirstChild("HumanoidRootPart")
+
+		if not currentRoot or currentRoot ~= root or not root.Parent then
+			stopTurn()
+			return
+		end
+
+		elapsed += dt
+		local alpha = math.clamp(elapsed / TURN_TIME, 0, 1)
+		local rotation = startRotation:Lerp(goalRotation, alpha)
+
+		root.CFrame = CFrame.new(root.CFrame.Position) * rotation
+
+		if alpha >= 1 then
+			stopTurn()
+		end
+	end)
+end
+
 Tool.Equipped:Connect(function()
 	if not load() then
 		return
@@ -57,6 +140,8 @@ Tool.Equipped:Connect(function()
 end)
 
 Tool.Unequipped:Connect(function()
+	stopTurn()
+
 	if idle then
 		idle:Stop(0.15)
 	end
@@ -74,13 +159,18 @@ Tool.Activated:Connect(function()
 
 	local char = LocalPlayer.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not hum or hum.Health <= 0 then
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+
+	if not hum or hum.Health <= 0 or not root or not root:IsA("BasePart") then
 		return
 	end
 
 	lastUse = now
 
-	Skill:FireServer()
+	local direction = getDirection(root)
+
+	turnTo(direction)
+	Skill:FireServer(direction)
 
 	if not attack and not load() then
 		return

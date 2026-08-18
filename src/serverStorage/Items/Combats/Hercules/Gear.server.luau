@@ -14,7 +14,13 @@ local HerculesSkill = require(NpcUtils:WaitForChild("HerculesSkill"))
 
 local GEAR_NAME = "HerculesGear"
 local COOLDOWN = 2
-local DAMAGE = 500000000
+
+local SWORD_SCALE = 2
+local SWORD_DROP = 0.8
+local SWORD_FORWARD = 0.6
+local SHIELD_SCALE = 1
+local SHIELD_DROP = 0
+local SHIELD_FORWARD = 0
 
 local GEAR = {
 	Handle = {
@@ -23,6 +29,9 @@ local GEAR = {
 		Rot = Vector3.new(-1.443607, 0.014205, -0.000198),
 		Size = Vector3.new(0.206282, 4.744486, 0.412564),
 		Mesh = Vector3.new(2.062822, 3.094232, 2.062822),
+		Scale = SWORD_SCALE,
+		Drop = SWORD_DROP,
+		Forward = SWORD_FORWARD,
 	},
 	Shield = {
 		Limbs = { "RightLowerArm", "Right Arm" },
@@ -30,6 +39,9 @@ local GEAR = {
 		Rot = Vector3.new(-0.202924, -1.591757, -1.919388),
 		Size = Vector3.new(3.385389, 3.982811, 0.398281),
 		Mesh = Vector3.new(2.987108, 2.987108, 2.987108),
+		Scale = SHIELD_SCALE,
+		Drop = SHIELD_DROP,
+		Forward = SHIELD_FORWARD,
 	},
 }
 
@@ -51,6 +63,8 @@ local function detach(char)
 	if not char then
 		return
 	end
+
+	pcall(HerculesSkill.Clear, char)
 
 	local old = char:FindFirstChild(GEAR_NAME)
 	while old do
@@ -85,14 +99,20 @@ local function fit(part, limb, info)
 		return
 	end
 
-	local offset = CFrame.new(info.Pos * base)
+	local scale = info.Scale or 1
+	local drop = info.Drop or 0
+	local forward = info.Forward or 0
+
+	local pos = Vector3.new(info.Pos.X, info.Pos.Y - drop, info.Pos.Z - forward)
+
+	local offset = CFrame.new(pos * base)
 		* CFrame.fromOrientation(info.Rot.X, info.Rot.Y, info.Rot.Z)
 
-	part.Size = info.Size * base
+	part.Size = info.Size * base * scale
 
 	local mesh = part:FindFirstChildOfClass("SpecialMesh")
 	if mesh and info.Mesh.Magnitude > 0 then
-		mesh.Scale = info.Mesh * base
+		mesh.Scale = info.Mesh * base * scale
 	end
 
 	local weld = limb:FindFirstChild(part.Name .. "Weld")
@@ -102,6 +122,16 @@ local function fit(part, limb, info)
 	end
 
 	part.CFrame = limb.CFrame * offset
+end
+
+local function prepare(char)
+	if not char or not char.Parent then
+		return
+	end
+
+	task.spawn(function()
+		pcall(HerculesSkill.Prepare, char, true)
+	end)
 end
 
 local function attach(char)
@@ -139,13 +169,37 @@ local function attach(char)
 	gear.Parent = char
 	current = char
 
+	local root = char.PrimaryPart or char:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		bonds[#bonds + 1] = root:GetPropertyChangedSignal("Size"):Connect(function()
+			prepare(char)
+		end)
+	end
+
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	if hum then
+		local heightValue = hum:FindFirstChild("BodyHeightScale")
+		if heightValue and heightValue:IsA("NumberValue") then
+			bonds[#bonds + 1] = heightValue:GetPropertyChangedSignal("Value"):Connect(function()
+				prepare(char)
+			end)
+		end
+
 		bonds[#bonds + 1] = hum.Died:Connect(function()
 			detach(char)
 			current = nil
 		end)
 	end
+
+	prepare(char)
+end
+
+local function getDamage(plr: Player): number
+	local value = tonumber(plr:GetAttribute("Damage"))
+	if not value or value ~= value or value <= 0 or value == math.huge then
+		return 1
+	end
+	return value
 end
 
 Tool.Equipped:Connect(function()
@@ -183,7 +237,7 @@ Tool.AncestryChanged:Connect(function()
 	owner = nil
 end)
 
-Skill.OnServerEvent:Connect(function(plr)
+Skill.OnServerEvent:Connect(function(plr, aim)
 	if plr ~= owner then
 		return
 	end
@@ -204,5 +258,13 @@ Skill.OnServerEvent:Connect(function(plr)
 	end
 	lastFire = now
 
-	HerculesSkill.Fire(char, plr, DAMAGE)
+	local direction = nil
+	if typeof(aim) == "Vector3" then
+		local flat = Vector3.new(aim.X, 0, aim.Z)
+		if flat.Magnitude == flat.Magnitude and flat.Magnitude > 0.001 then
+			direction = flat.Unit
+		end
+	end
+
+	HerculesSkill.Fire(char, plr, getDamage(plr), direction)
 end)
