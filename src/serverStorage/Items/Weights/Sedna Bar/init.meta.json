@@ -1,6 +1,5 @@
 {
   "properties": {
-    "CanBeDropped": false,
     "WorldPivotData": {
       "OptionalCFrame": {
         "position": [
@@ -27,7 +26,7 @@
         ]
       }
     },
-    "SourceAssetId": 128418504438457.0,
+    "Scale": 0.49564263224601746,
     "Grip": [
       -11.385937690734863,
       -8.965502738952637,
@@ -42,8 +41,9 @@
       0.017124410718679428,
       -0.9986400604248047
     ],
+    "CanBeDropped": false,
+    "SourceAssetId": 128418504438457.0,
     "TextureContent": "rbxassetid://13435518990",
-    "Scale": 0.49564263224601746,
     "ModelMeshCFrame": [
       25786.75390625,
       -4723.14697265625,

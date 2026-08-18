@@ -130,7 +130,7 @@ NpcConfig.GodSkills = {
 
 	["Ares"] = {
 		ToolName = "Ares",
-		Chance = 0.1,
+		Chance = 0.5,
 		Slot = 6,
 	},
 };

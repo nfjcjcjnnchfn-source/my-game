@@ -3,7 +3,7 @@
     "Capabilities": {
       "SecurityCapabilities": 17996771963439872
     },
-    "Sandboxed": true,
-    "SourceAssetId": 5331689994.0
+    "SourceAssetId": 5331689994.0,
+    "Sandboxed": true
   }
 }
