@@ -11,10 +11,13 @@ local AttackAsset = Tool:WaitForChild("Attack")
 
 local COOLDOWN = 2
 local TURN_TIME = 0.18
+local EQUIP_GUARD = 0.25
 
 local idle = nil
 local attack = nil
 local lastUse = 0
+local equipTime = 0
+local equipped = false
 local turnConnection = nil
 local turnRestore = nil
 
@@ -109,8 +112,8 @@ local function turnTo(direction: Vector3)
 	local elapsed = 0
 
 	turnConnection = RunService.RenderStepped:Connect(function(dt)
-		local current = LocalPlayer.Character
-		local currentRoot = current and current:FindFirstChild("HumanoidRootPart")
+		local currentChar = LocalPlayer.Character
+		local currentRoot = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
 
 		if not currentRoot or currentRoot ~= root or not root.Parent then
 			stopTurn()
@@ -130,8 +133,16 @@ local function turnTo(direction: Vector3)
 end
 
 Tool.Equipped:Connect(function()
+	equipped = true
+	equipTime = os.clock()
+	lastUse = os.clock()
+
 	if not load() then
 		return
+	end
+
+	if attack then
+		attack:Stop(0)
 	end
 
 	if idle then
@@ -140,6 +151,7 @@ Tool.Equipped:Connect(function()
 end)
 
 Tool.Unequipped:Connect(function()
+	equipped = false
 	stopTurn()
 
 	if idle then
@@ -152,7 +164,14 @@ Tool.Unequipped:Connect(function()
 end)
 
 Tool.Activated:Connect(function()
+	if not equipped then
+		return
+	end
+
 	local now = os.clock()
+	if (now - equipTime) < EQUIP_GUARD then
+		return
+	end
 	if (now - lastUse) < COOLDOWN then
 		return
 	end

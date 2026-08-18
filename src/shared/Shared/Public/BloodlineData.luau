@@ -3,6 +3,10 @@ local BloodlineData = {}
 BloodlineData.Tiers = {
 	{ Start = 1000, Rank = "Commoner", Multiplier = 1 },
 	{ Start = 50000, Rank = "Sergeant", Multiplier = 5 },
+	{ Start = 2000000, Rank = "Lieutenant", Multiplier = 30 },
+	{ Start = 300000000, Rank = "Knight", Multiplier = 200 },
+	{ Start = 20000000000, Rank = "Baron", Multiplier = 1700 },
+	{ Start = 400000000000, Rank = "Count", Multiplier = 15000 },
 }
 
 BloodlineData.MaxTier = #BloodlineData.Tiers

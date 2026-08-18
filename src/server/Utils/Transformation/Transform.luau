@@ -10,6 +10,24 @@ local Event = TransformFolder:WaitForChild("Event")
 local TransformList = require(Public:WaitForChild("Transformations"))
 local Transformations = ServerStorage:WaitForChild("Transformations")
 
+local function StashTools(plr: Player, char: Model): string?
+	local backpack = plr:FindFirstChildOfClass("Backpack")
+	local equippedName = nil
+
+	for _, item in char:GetChildren() do
+		if item:IsA("Tool") then
+			if not equippedName then
+				equippedName = item.Name
+			end
+			if backpack then
+				item.Parent = backpack
+			end
+		end
+	end
+
+	return equippedName
+end
+
 return function(Plr: Player, TransformId: string)
 	if Plr:GetAttribute("Transforming") then
 		return false
@@ -18,7 +36,6 @@ return function(Plr: Player, TransformId: string)
 	local TransformData = TransformList[TransformId]
 	local TransformModel = Transformations:FindFirstChild(TransformId)
 	if not TransformData or not TransformModel then
-		warn("[Transform] Missing transformation model: " .. tostring(TransformId))
 		return false
 	end
 
@@ -33,11 +50,9 @@ return function(Plr: Player, TransformId: string)
 
 	Plr:SetAttribute("Transforming", true)
 
-	local EquippedTool = PlrChar:FindFirstChildOfClass("Tool")
-	local EquippedToolName = EquippedTool and EquippedTool.Name or nil
-	if EquippedTool then
-		PlrHum:UnequipTools()
-	end
+	Event:FireClient(Plr, 0)
+
+	local EquippedToolName = StashTools(Plr, PlrChar)
 
 	local NewChar = TransformModel:Clone()
 	NewChar.Name = Plr.Name
@@ -47,7 +62,6 @@ return function(Plr: Player, TransformId: string)
 	if not NewRootPart then
 		NewChar:Destroy()
 		Plr:SetAttribute("Transforming", nil)
-		warn("[Transform] " .. tostring(TransformId) .. " has no HumanoidRootPart")
 		return false
 	end
 
@@ -83,7 +97,13 @@ return function(Plr: Player, TransformId: string)
 
 	local OldChar = PlrChar
 	Plr.Character = NewChar
-	OldChar:Destroy()
+
+	task.defer(function()
+		if OldChar and OldChar.Parent then
+			StashTools(Plr, OldChar)
+			OldChar:Destroy()
+		end
+	end)
 
 	Event:FireClient(Plr, 1)
 
@@ -94,7 +114,7 @@ return function(Plr: Player, TransformId: string)
 			if not backpack then return end
 			local tool = backpack:FindFirstChild(EquippedToolName)
 			local hum = Plr.Character and Plr.Character:FindFirstChildOfClass("Humanoid")
-			if tool and hum then
+			if tool and hum and hum.Health > 0 then
 				hum:EquipTool(tool)
 			end
 		end)

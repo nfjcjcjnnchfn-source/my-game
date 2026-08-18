@@ -8,7 +8,7 @@ local LocalPlayer = Players.LocalPlayer
 local TransformFolder = ReplicatedStorage:WaitForChild("Events"):WaitForChild("Transform")
 local Event = TransformFolder:WaitForChild("Event")
 
-local HOLD_TIME = 0.35
+local HOLD_TIME = 0.6
 local WAIT_TIME = 3
 local BIND_NAME = "TransformCameraHold"
 
@@ -16,6 +16,7 @@ local Connections = {}
 local LastCFrame = nil
 local LastRootPosition = nil
 local Holding = false
+local Frozen = false
 local HoldUntil = 0
 local HoldRotation = nil
 local HoldOffset = nil
@@ -34,7 +35,7 @@ local function StopHold()
 end
 
 local function Track()
-	if Holding then return end
+	if Holding or Frozen then return end
 
 	local camera = workspace.CurrentCamera
 	if not camera or camera.CameraType ~= Enum.CameraType.Custom then return end
@@ -50,15 +51,15 @@ local function StartHold()
 	local camera = workspace.CurrentCamera
 	if not camera or not LastCFrame or not LastRootPosition then return end
 
-	local root = GetRoot(LocalPlayer.Character)
-	if not root then return end
-
 	HoldRotation = LastCFrame - LastCFrame.Position
 	HoldOffset = LastCFrame.Position - LastRootPosition
 	HoldUntil = os.clock() + HOLD_TIME
 
-	camera.CFrame = CFrame.new(root.Position + HoldOffset) * HoldRotation
-	camera.Focus = CFrame.new(root.Position)
+	local root = GetRoot(LocalPlayer.Character)
+	if root then
+		camera.CFrame = CFrame.new(root.Position + HoldOffset) * HoldRotation
+		camera.Focus = CFrame.new(root.Position)
+	end
 
 	if Holding then return end
 	Holding = true
@@ -67,14 +68,34 @@ local function StartHold()
 		local cam = workspace.CurrentCamera
 		local currentRoot = GetRoot(LocalPlayer.Character)
 
-		if not cam or not currentRoot or os.clock() >= HoldUntil then
+		if not cam or os.clock() >= HoldUntil then
 			StopHold()
+			Frozen = false
+			return
+		end
+
+		if not currentRoot then
 			return
 		end
 
 		cam.CFrame = CFrame.new(currentRoot.Position + HoldOffset) * HoldRotation
 		cam.Focus = CFrame.new(currentRoot.Position)
 	end)
+end
+
+local function Snapshot()
+	local camera = workspace.CurrentCamera
+	local root = GetRoot(LocalPlayer.Character)
+
+	if not camera or not root then
+		return
+	end
+
+	LastCFrame = camera.CFrame
+	LastRootPosition = root.Position
+	Frozen = true
+
+	StartHold()
 end
 
 local function OnTransform()
@@ -87,13 +108,15 @@ local function OnTransform()
 	end
 
 	if not char or not char.Parent then
-		warn("[Character] Character did not replicate after transformation")
+		Frozen = false
+		StopHold()
 		return
 	end
 
 	local humanoid = char:WaitForChild("Humanoid", WAIT_TIME)
 	if not humanoid then
-		warn("[Character] Humanoid not found after transformation")
+		Frozen = false
+		StopHold()
 		return
 	end
 
@@ -103,7 +126,17 @@ local function OnTransform()
 		camera.CameraType = Enum.CameraType.Custom
 	end
 
+	if not LastCFrame then
+		Frozen = false
+		return
+	end
+
+	HoldUntil = os.clock() + HOLD_TIME
 	StartHold()
+
+	task.delay(HOLD_TIME + 0.05, function()
+		Frozen = false
+	end)
 end
 
 function Character.Init()
@@ -112,11 +145,17 @@ function Character.Init()
 	table.insert(Connections, RunService.RenderStepped:Connect(Track))
 
 	table.insert(Connections, Event.OnClientEvent:Connect(function(f)
+		if f == 0 then
+			Snapshot()
+			return
+		end
+
 		if f ~= 1 then return end
 		task.spawn(OnTransform)
 	end))
 
 	table.insert(Connections, LocalPlayer.CharacterAdded:Connect(function()
+		if Frozen then return end
 		StopHold()
 		LastCFrame = nil
 		LastRootPosition = nil
@@ -125,6 +164,7 @@ end
 
 function Character.Stop()
 	StopHold()
+	Frozen = false
 
 	for _, connection in ipairs(Connections) do
 		if connection.Connected then

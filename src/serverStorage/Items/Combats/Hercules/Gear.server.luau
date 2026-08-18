@@ -14,10 +14,11 @@ local HerculesSkill = require(NpcUtils:WaitForChild("HerculesSkill"))
 
 local GEAR_NAME = "HerculesGear"
 local COOLDOWN = 2
+local EQUIP_GUARD = 0.25
 
-local SWORD_SCALE = 2
+local SWORD_SCALE = 2.4
 local SWORD_DROP = 0.8
-local SWORD_FORWARD = 0.6
+local SWORD_FORWARD = 1.1
 local SHIELD_SCALE = 1
 local SHIELD_DROP = 0
 local SHIELD_FORWARD = 0
@@ -48,6 +49,7 @@ local GEAR = {
 local owner = nil
 local current = nil
 local lastFire = 0
+local equipTime = 0
 local bonds = {}
 
 local function clearBonds()
@@ -219,6 +221,8 @@ Tool.Equipped:Connect(function()
 	end
 
 	owner = plr
+	equipTime = os.clock()
+	lastFire = os.clock()
 	attach(char)
 end)
 
@@ -253,6 +257,9 @@ Skill.OnServerEvent:Connect(function(plr, aim)
 	end
 
 	local now = os.clock()
+	if (now - equipTime) < EQUIP_GUARD then
+		return
+	end
 	if (now - lastFire) < COOLDOWN then
 		return
 	end

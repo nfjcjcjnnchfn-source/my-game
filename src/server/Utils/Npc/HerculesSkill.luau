@@ -1,4 +1,5 @@
 local Players = game:GetService("Players")
+local Debris = game:GetService("Debris")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 local RunService = game:GetService("RunService")
@@ -14,9 +15,9 @@ local ASSET_FOLDER = "NpcAssets"
 local LION_NAME = "Lion"
 local SOUND_NAME = "Skill1_Sound"
 local SPAWN_NAME = "LionSpawn"
-local CONTAINER_NAME = "PlayerProjectiles"
+local CONTAINER_NAME = "HerculesLions"
 local CACHE_NAME = "HerculesLionCache"
-local CACHE_VERSION = 5
+local CACHE_VERSION = 7
 
 local ANCHORED = true
 local SHOW_POPUP = true
@@ -35,21 +36,25 @@ local MIN_SPEED = 40
 local PLAYER_LIFE_TIME = 1.5
 local NPC_LIFE_TIME = 1.8
 
-local HIT_RADIUS = 8
-local UP_REACH = 40
-local DOWN_REACH = 400
-local SPAWN_FORWARD = 2.5
-local MAX_ALIVE = 3
+local PLAYER_LION_RATIO = 0.5
+local NPC_LION_RATIO = 1.6
+local DEFAULT_HEIGHT = 5
+local SCALE_MIN = 0.02
+local SCALE_MAX = 12
+local SCALE_EPSILON = 0.01
 local MIN_AXIS = 0.05
 
-local LION_SCALE = 0.16
-local NPC_LION_SCALE = 1.35
-local BASE_ROOT_HEIGHT = 2
-local SCALE_MIN = 0.05
-local SCALE_MAX = 8
-local SCALE_EPSILON = 0.01
+local FLY_HEIGHT_RATIO = 0.35
+local SPAWN_FORWARD_RATIO = 0.5
+local HIT_RADIUS_RATIO = 1.1
+local MIN_HIT_RADIUS = 5
+local MAX_HIT_RADIUS = 60
+local UP_REACH_BASE = 20
+local UP_REACH_RATIO = 6
+local DOWN_REACH = 400
+local MAX_ALIVE = 3
 
-local FLY_HEIGHT = 1
+local SWEEP_INTERVAL = 1
 
 local POPUP_MAX_DISTANCE_SQ = POPUP_MAX_DISTANCE * POPUP_MAX_DISTANCE
 local POPUP_MERGE_RADIUS_SQ = POPUP_MERGE_RADIUS * POPUP_MERGE_RADIUS
@@ -72,12 +77,16 @@ local MOVERS = {
 local DEFAULT_FORWARD = Vector3.new(0, 0, -1)
 
 local Projectiles = {}
+local Live = {}
 local AliveByChar = setmetatable({}, { __mode = "k" })
 local Cache = setmetatable({}, { __mode = "k" })
+
 local Container = nil
 local CacheFolder = nil
 local NpcFolder = nil
 local Started = false
+local HooksReady = false
+local SweepClock = 0
 
 local SpawnDmgEffect = nil
 local PlayHitSound = nil
@@ -119,7 +128,9 @@ local function GetContainer(): Folder
 	end
 
 	local folder = workspace:FindFirstChild(CONTAINER_NAME)
-	if not folder then
+	if folder then
+		folder:ClearAllChildren()
+	else
 		folder = Instance.new("Folder")
 		folder.Name = CONTAINER_NAME
 		folder.Parent = workspace
@@ -188,6 +199,24 @@ local function GetTemplate(): (Instance?, boolean)
 	end
 
 	return nil, false
+end
+
+local function GetInstanceHeight(instance: Instance, isModel: boolean): number
+	if isModel and instance:IsA("Model") then
+		local ok, size = pcall(function()
+			return instance:GetExtentsSize()
+		end)
+		if ok and size and size.Y > 0 then
+			return size.Y
+		end
+		return DEFAULT_HEIGHT
+	end
+
+	if instance:IsA("BasePart") and instance.Size.Y > 0 then
+		return instance.Size.Y
+	end
+
+	return DEFAULT_HEIGHT
 end
 
 local function SafeSize(size: Vector3): Vector3
@@ -314,6 +343,23 @@ local function GetRoot(char: Model): BasePart?
 	return nil
 end
 
+local function GetCharHeight(char: Model): number
+	local ok, size = pcall(function()
+		return char:GetExtentsSize()
+	end)
+
+	if ok and size and size.Y > 0.5 then
+		return size.Y
+	end
+
+	local root = GetRoot(char)
+	if root and root.Size.Y > 0 then
+		return root.Size.Y * 2.5
+	end
+
+	return DEFAULT_HEIGHT
+end
+
 local function DistanceSq(a: Vector3, b: Vector3): number
 	local dx = a.X - b.X
 	local dy = a.Y - b.Y
@@ -346,22 +392,26 @@ local function IsVisible(entry, position: Vector3): boolean
 	return false
 end
 
-local function GetScale(char: Model, isPlayer: boolean): number
-	local root = GetRoot(char)
-	local height = root and root.Size.Y or BASE_ROOT_HEIGHT
-	if height <= 0 then
-		height = BASE_ROOT_HEIGHT
+local function GetTargetScale(char: Model, isPlayer: boolean, templateHeight: number): number
+	local height = GetCharHeight(char)
+	local ratio = isPlayer and PLAYER_LION_RATIO or NPC_LION_RATIO
+	local target = height * ratio
+
+	if templateHeight <= 0 then
+		templateHeight = DEFAULT_HEIGHT
 	end
 
-	local ratio = isPlayer and LION_SCALE or NPC_LION_SCALE
-	return math.clamp((height / BASE_ROOT_HEIGHT) * ratio, SCALE_MIN, SCALE_MAX)
+	return math.clamp(target / templateHeight, SCALE_MIN, SCALE_MAX)
 end
 
-local function BuildCache(char: Model, scale: number)
+local function BuildCache(char: Model, isPlayer: boolean)
 	local template, isModel = GetTemplate()
 	if not template then
 		return nil
 	end
+
+	local templateHeight = GetInstanceHeight(template, isModel)
+	local scale = GetTargetScale(char, isPlayer, templateHeight)
 
 	local clone = template:Clone()
 	clone.Name = LION_NAME
@@ -382,7 +432,13 @@ local function BuildCache(char: Model, scale: number)
 end
 
 local function GetCached(char: Model, isPlayer: boolean)
-	local scale = GetScale(char, isPlayer)
+	local template, isModel = GetTemplate()
+	if not template then
+		return nil
+	end
+
+	local templateHeight = GetInstanceHeight(template, isModel)
+	local scale = GetTargetScale(char, isPlayer, templateHeight)
 	local entry = Cache[char]
 
 	if entry and entry.instance and entry.instance.Parent and math.abs(entry.scale - scale) <= SCALE_EPSILON then
@@ -394,7 +450,7 @@ local function GetCached(char: Model, isPlayer: boolean)
 	end
 
 	Cache[char] = nil
-	return BuildCache(char, scale)
+	return BuildCache(char, isPlayer)
 end
 
 local function DamageNpc(model: Model, damage: number, userId: number?): boolean
@@ -552,29 +608,76 @@ local function SetPivot(entry, cf: CFrame)
 	end
 end
 
+local function DropCount(char)
+	if not char then
+		return
+	end
+
+	local count = AliveByChar[char]
+	if not count then
+		return
+	end
+
+	count -= 1
+	if count <= 0 then
+		AliveByChar[char] = nil
+	else
+		AliveByChar[char] = count
+	end
+end
+
 local function Release(entry, index: number)
 	pcall(FinishPopups, entry)
+	DropCount(entry.char)
 
-	local char = entry.char
-	if char then
-		local count = AliveByChar[char]
-		if count then
-			count -= 1
-			if count <= 0 then
-				AliveByChar[char] = nil
-			else
-				AliveByChar[char] = count
-			end
+	if entry.instance then
+		Live[entry.instance] = nil
+		if entry.instance.Parent then
+			entry.instance:Destroy()
 		end
 	end
 
-	if entry.instance and entry.instance.Parent then
-		entry.instance:Destroy()
+	if index and Projectiles[index] == entry then
+		table.remove(Projectiles, index)
+	else
+		local found = table.find(Projectiles, entry)
+		if found then
+			table.remove(Projectiles, found)
+		end
+	end
+end
+
+local function ReleaseByChar(char)
+	for index = #Projectiles, 1, -1 do
+		local entry = Projectiles[index]
+		if entry.char == char then
+			Release(entry, index)
+		end
 	end
 
-	local last = #Projectiles
-	Projectiles[index] = Projectiles[last]
-	Projectiles[last] = nil
+	AliveByChar[char] = nil
+end
+
+local function ReleaseByPlayer(plr)
+	for index = #Projectiles, 1, -1 do
+		local entry = Projectiles[index]
+		if entry.player == plr then
+			Release(entry, index)
+		end
+	end
+end
+
+local function Sweep()
+	local folder = workspace:FindFirstChild(CONTAINER_NAME)
+	if not folder then
+		return
+	end
+
+	for _, child in folder:GetChildren() do
+		if not Live[child] then
+			child:Destroy()
+		end
+	end
 end
 
 local function StepProjectile(entry, dt: number, now: number): boolean
@@ -584,6 +687,15 @@ local function StepProjectile(entry, dt: number, now: number): boolean
 	end
 
 	if now >= entry.expire then
+		return false
+	end
+
+	local char = entry.char
+	if not char or not char.Parent then
+		return false
+	end
+
+	if entry.player and not entry.player.Parent then
 		return false
 	end
 
@@ -648,17 +760,43 @@ local function StepProjectile(entry, dt: number, now: number): boolean
 	return true
 end
 
+local function BindPlayer(plr: Player)
+	plr.CharacterRemoving:Connect(function(char)
+		ReleaseByChar(char)
+		local entry = Cache[char]
+		if entry and entry.instance then
+			entry.instance:Destroy()
+		end
+		Cache[char] = nil
+	end)
+end
+
+local function SetupHooks()
+	if HooksReady then
+		return
+	end
+	HooksReady = true
+
+	Players.PlayerRemoving:Connect(function(plr)
+		ReleaseByPlayer(plr)
+	end)
+
+	Players.PlayerAdded:Connect(BindPlayer)
+
+	for _, plr in Players:GetPlayers() do
+		BindPlayer(plr)
+	end
+end
+
 local function StartStep()
 	if Started then
 		return
 	end
 	Started = true
 
-	RunService.Heartbeat:Connect(function(dt)
-		if #Projectiles == 0 then
-			return
-		end
+	SetupHooks()
 
+	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 
 		for index = #Projectiles, 1, -1 do
@@ -667,6 +805,12 @@ local function StartStep()
 			if not ok or not alive then
 				Release(entry, index)
 			end
+		end
+
+		SweepClock += dt
+		if SweepClock >= SWEEP_INTERVAL then
+			SweepClock = 0
+			pcall(Sweep)
 		end
 	end)
 end
@@ -710,6 +854,7 @@ function HerculesSkill.Prepare(char: Model?, isPlayer: boolean?): boolean
 	end
 
 	LoadEffects()
+	SetupHooks()
 
 	return GetCached(char, isPlayer == true) ~= nil
 end
@@ -718,6 +863,8 @@ function HerculesSkill.Clear(char: Model?)
 	if not char then
 		return
 	end
+
+	ReleaseByChar(char)
 
 	local entry = Cache[char]
 	if entry and entry.instance then
@@ -748,6 +895,7 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 	end
 
 	LoadEffects()
+	SetupHooks()
 
 	local isPlayer = plr ~= nil
 	local cached = GetCached(char, isPlayer)
@@ -755,30 +903,25 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 		return false
 	end
 
-	local root = GetRoot(char)
-	local rootHeight = root and root.Size.Y or BASE_ROOT_HEIGHT
-	local heightFactor = rootHeight / BASE_ROOT_HEIGHT
-
-	local scale = cached.scale
+	local height = GetCharHeight(char)
 	local direction = FlattenDirection(aim, originCF)
 	local rotation = CFrame.lookAt(Vector3.zero, direction)
 
+	local lifeTime = isPlayer and PLAYER_LIFE_TIME or NPC_LIFE_TIME
+
 	local clone = cached.instance:Clone()
 	clone.Parent = GetContainer()
+	Live[clone] = true
+	Debris:AddItem(clone, lifeTime + 0.15)
 
 	local spawnPos = originPos
-		+ (direction * SPAWN_FORWARD * math.max(heightFactor, 1))
-		+ Vector3.new(0, FLY_HEIGHT * heightFactor, 0)
+		+ (direction * height * SPAWN_FORWARD_RATIO)
+		+ Vector3.new(0, height * FLY_HEIGHT_RATIO, 0)
 
-	local speed = SPEED * math.max(scale, 1)
-	local lifeTime = NPC_LIFE_TIME
-
+	local speed = SPEED
 	if isPlayer then
 		speed = math.max(speed - PLAYER_SPEED_REDUCE, MIN_SPEED)
-		lifeTime = PLAYER_LIFE_TIME
 	end
-
-	local reachScale = math.max(scale, 1)
 
 	local entry = {
 		instance = clone,
@@ -789,9 +932,9 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 		direction = direction,
 		rotation = rotation,
 		speed = speed,
-		radius = HIT_RADIUS * math.max(heightFactor, 1),
-		upReach = UP_REACH * reachScale,
-		downReach = DOWN_REACH * reachScale,
+		radius = math.clamp(height * HIT_RADIUS_RATIO, MIN_HIT_RADIUS, MAX_HIT_RADIUS),
+		upReach = UP_REACH_BASE + (height * UP_REACH_RATIO),
+		downReach = DOWN_REACH,
 		damage = damage,
 		flyY = spawnPos.Y,
 		hitList = {},
@@ -804,18 +947,20 @@ function HerculesSkill.Fire(char: Model, plr: Player?, damage: number, aim: Vect
 		expire = os.clock() + lifeTime,
 	}
 
-	SetPivot(entry, CFrame.new(spawnPos) * rotation)
-	FreezeMotion(clone)
-	PlaySpawnSound(clone)
-
 	table.insert(Projectiles, entry)
 	AliveByChar[char] = alive + 1
 
-	task.delay(lifeTime + 0.05, function()
-		if clone and clone.Parent then
-			clone:Destroy()
-		end
+	local ok = pcall(function()
+		SetPivot(entry, CFrame.new(spawnPos) * rotation)
+		FreezeMotion(clone)
+		PlaySpawnSound(clone)
 	end)
+
+	if not ok then
+		local index = table.find(Projectiles, entry)
+		Release(entry, index)
+		return false
+	end
 
 	StartStep()
 	return true

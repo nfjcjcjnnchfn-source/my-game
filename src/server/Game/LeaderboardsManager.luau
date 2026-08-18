@@ -16,6 +16,28 @@ local CoreLeaderboardEvent = lbs_events:WaitForChild("Update")
 
 local LbdsManager = {}
 
+local SAVE_INTERVAL = 120
+local UPDATE_INTERVAL = 180
+local SAVE_DELAY_BETWEEN_PLAYERS = 0.6
+local UPDATE_DELAY_BETWEEN_LBS = 1
+local SAVE_MAX_ATTEMPTS = 2
+local DATASTORE_PREFIX = "LBDv3_"
+local WAIT_TIMEOUT = 5
+local DEFAULT_MAX_ENTRIES = 50
+local EXACT_FETCH_LIMIT = 5
+local REQUEST_INTERVAL = 0.3
+local VALUE_CACHE_TTL = 600
+local NAME_CACHE_TTL = 3600
+
+local activePlayers = {}
+local playersExiting = {}
+local trackedLeaderboards = {}
+local lastKnownData = {}
+local lastWritten = {}
+local nameCache = {}
+local valueCache = {}
+local lastRequest = 0
+
 do
 	local ok = pcall(function()
 		return PhysicsService:IsCollisionGroupRegistered("Leaderboards")
@@ -30,69 +52,76 @@ do
 	end)
 end
 
-local activePlayers = {}
-local playersExiting = {}
-local nameCache = {}
-local trackedLeaderboards = {}
-local lastKnownData = {}
-
-local SAVE_INTERVAL = 60
-local SAVE_DELAY_BETWEEN_PLAYERS = 0.5
-local UPDATE_DELAY_BETWEEN_LBS = 0.5
-local SAVE_MAX_ATTEMPTS = 3
-local DATASTORE_PREFIX = "LBDv3_"
+local function Throttle()
+	local now = os.clock()
+	local wait_for = REQUEST_INTERVAL - (now - lastRequest)
+	if wait_for > 0 then
+		task.wait(wait_for)
+	end
+	lastRequest = os.clock()
+end
 
 local function numberToStorageString(value)
 	if value == nil then return "0" end
 	if type(value) == "string" then return value end
 	local num = tonumber(value)
 	if not num then return "0" end
-	return tostring(num)
+	return string.format("%.10g", num)
+end
+
+local function computeIndex(numValue)
+	if numValue == 0 then
+		return 0
+	end
+
+	local absValue = math.abs(numValue)
+	local indexValue
+
+	if absValue <= 9e15 then
+		indexValue = numValue
+	else
+		local log10 = math.log10(absValue)
+		local exponent = math.floor(log10)
+		local mantissa = 10 ^ (log10 - exponent)
+		indexValue = exponent * 1e15 + mantissa * 1e14
+		if numValue < 0 then
+			indexValue = -indexValue
+		end
+		indexValue = math.clamp(indexValue, -8.9e18, 8.9e18)
+	end
+
+	return math.floor(indexValue)
+end
+
+local function decodeIndex(indexValue)
+	local value = tonumber(indexValue) or 0
+	if value == 0 then
+		return 0
+	end
+
+	local sign = value < 0 and -1 or 1
+	local absValue = math.abs(value)
+
+	if absValue <= 9e15 then
+		return value
+	end
+
+	local exponent = math.floor(absValue / 1e15)
+	local mantissa = (absValue - (exponent * 1e15)) / 1e14
+
+	if mantissa < 1 then
+		mantissa = 1
+	end
+
+	return sign * mantissa * (10 ^ exponent)
 end
 
 local function formatBigNumber(value)
-	local str = tostring(value)
-	local num = tonumber(str)
-	if num then
-		if math.abs(num) < 1e15 then
-			return ClientDataStorage.AddComas(math.floor(num))
-		end
-		if math.abs(num) >= 1e15 then
-			local formatted = string.format("%.0f", num)
-			return ClientDataStorage.AddComas(tonumber(formatted))
-		end
+	local num = tonumber(value)
+	if not num then
+		return tostring(value)
 	end
-	local mantissa, exponent = str:match("^([%d%.]+)[eE]%+?(%d+)$")
-	if mantissa and exponent then
-		local mant = tonumber(mantissa) or 0
-		local exp = tonumber(exponent) or 0
-		local mantStr = tostring(mant)
-		local intPart, decPart = mantStr:match("^(%d+)%.?(%d*)$")
-		if not intPart then
-			intPart = "0"
-			decPart = mantStr:gsub("^0%.", "")
-		end
-		decPart = decPart or ""
-		local zerosToAdd = exp - #decPart
-		if zerosToAdd >= 0 then
-			local fullNumber = intPart .. decPart .. string.rep("0", zerosToAdd)
-			fullNumber = fullNumber:gsub("^0+", "")
-			if fullNumber == "" then fullNumber = "0" end
-			local fullNum = tonumber(fullNumber)
-			if fullNum and fullNum ~= math.huge then
-				return ClientDataStorage.AddComas(fullNum)
-			end
-		else
-			local fullNumber = intPart .. decPart:sub(1, exp)
-			fullNumber = fullNumber:gsub("^0+", "")
-			if fullNumber == "" then fullNumber = "0" end
-			local fullNum = tonumber(fullNumber)
-			if fullNum and fullNum ~= math.huge then
-				return ClientDataStorage.AddComas(fullNum)
-			end
-		end
-	end
-	return str
+	return ClientDataStorage.AddComas(num)
 end
 
 local function resolveValue(playerData, data_name, reversed, F2P_Leaderboard)
@@ -130,249 +159,210 @@ local function resolveValue(playerData, data_name, reversed, F2P_Leaderboard)
 	return numValue
 end
 
-local function computeIndex(numValue)
-	if numValue == 0 then
-		return 0
-	end
-
-	local absValue = math.abs(numValue)
-	local indexValue
-
-	if absValue <= 9e15 then
-		indexValue = numValue
-	else
-		local log10 = math.log10(absValue)
-		local exponent = math.floor(log10)
-		local mantissa = 10 ^ (log10 - exponent)
-		indexValue = exponent * 1e15 + mantissa * 1e14
-		if numValue < 0 then
-			indexValue = -indexValue
-		end
-		indexValue = math.clamp(indexValue, -8.9e18, 8.9e18)
-	end
-
-	return math.floor(indexValue)
-end
-
 local function writeStores(userId, store_name, numValue)
+	local key = store_name .. "_" .. tostring(userId)
+	local indexValue = computeIndex(numValue)
+
+	if lastWritten[key] == indexValue then
+		return true
+	end
+
 	local indexStore = DataStoreService:GetOrderedDataStore(store_name .. "_SortIndex")
 	local dataStore = DataStoreService:GetDataStore(store_name .. "_Data")
 	local strValue = numberToStorageString(numValue)
-	local indexValue = computeIndex(numValue)
 
-	for attempt = 1, SAVE_MAX_ATTEMPTS do
+	for _ = 1, SAVE_MAX_ATTEMPTS do
+		Throttle()
 		local ok1 = pcall(function()
 			dataStore:SetAsync(tostring(userId), strValue)
 		end)
+
+		Throttle()
 		local ok2 = pcall(function()
 			indexStore:SetAsync(tostring(userId), indexValue)
 		end)
 
 		if ok1 and ok2 then
+			lastWritten[key] = indexValue
+			valueCache[key] = { value = numValue, time = os.clock() }
 			return true
 		end
 
-		warn(("[LeaderboardsManager] Save attempt %d failed for %s on %s"):format(attempt, tostring(userId), store_name))
-		task.wait(2)
+		task.wait(3)
 	end
 
 	return false
 end
 
-local function GetStoredPlayers(store_name, reversed, maxEntries)
-	maxEntries = maxEntries or 100
-	local players = {}
-	local indexStore = DataStoreService:GetOrderedDataStore(store_name .. "_SortIndex")
+local function fetchExactValue(store_name, userId)
+	local key = store_name .. "_" .. tostring(userId)
+	local cached = valueCache[key]
+
+	if cached and (os.clock() - cached.time) < VALUE_CACHE_TTL then
+		return cached.value
+	end
+
 	local dataStore = DataStoreService:GetDataStore(store_name .. "_Data")
 
-	local success, pages = pcall(function()
-		return indexStore:GetSortedAsync(not reversed, maxEntries)
+	Throttle()
+	local ok, raw = pcall(function()
+		return dataStore:GetAsync(tostring(userId))
 	end)
 
-	if not success or not pages then return {} end
+	if not ok then
+		return nil
+	end
 
-	local currentPage = pages:GetCurrentPage()
-	local fetchThreads = {}
+	local num = tonumber(raw)
+	if not num then
+		return nil
+	end
+
+	valueCache[key] = { value = num, time = os.clock() }
+	return num
+end
+
+local function getPlayerName(userId)
+	local cached = nameCache[userId]
+	if cached and (os.clock() - cached.time) < NAME_CACHE_TTL then
+		return cached.name
+	end
+
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		nameCache[userId] = { name = player.Name, time = os.clock() }
+		return player.Name
+	end
+
+	Throttle()
+	local ok, name = pcall(function()
+		return Players:GetNameFromUserIdAsync(userId)
+	end)
+
+	if ok and type(name) == "string" then
+		nameCache[userId] = { name = name, time = os.clock() }
+		return name
+	end
+
+	return "[Unknown]"
+end
+
+local function GetStoredPlayers(store_name, reversed, maxEntries)
+	local indexStore = DataStoreService:GetOrderedDataStore(store_name .. "_SortIndex")
+
+	Throttle()
+	local success, pages = pcall(function()
+		return indexStore:GetSortedAsync(not reversed, math.clamp(maxEntries, 1, 100))
+	end)
+
+	if not success or not pages then
+		return {}
+	end
+
+	local okPage, currentPage = pcall(function()
+		return pages:GetCurrentPage()
+	end)
+
+	if not okPage or type(currentPage) ~= "table" then
+		return {}
+	end
+
+	local players = {}
 
 	for _, entry in ipairs(currentPage) do
 		if #players >= maxEntries then break end
+
 		local userId = tonumber(entry.key)
 		if not userId or userId == 4030396350 or userId == 11365317834 then continue end
 
-		table.insert(fetchThreads, task.spawn(function()
-			local ok, value = pcall(function()
-				return dataStore:GetAsync(tostring(userId))
-			end)
-			if ok and value and type(value) == "string" then
-				local numValue = tonumber(value) or 0
-				if (reversed and numValue < 0) or (not reversed and numValue > 0) then
-					table.insert(players, {
-						UserId = userId,
-						RawValue = value
-					})
-				end
-			end
-		end))
-	end
+		local indexValue = tonumber(entry.value) or 0
+		local approx = decodeIndex(indexValue)
 
-	while #fetchThreads > 0 do
-		task.wait(0.05)
-		for i = #fetchThreads, 1, -1 do
-			if coroutine.status(fetchThreads[i]) == "dead" then
-				table.remove(fetchThreads, i)
-			end
+		if (reversed and approx < 0) or (not reversed and approx > 0) then
+			table.insert(players, {
+				UserId = userId,
+				Index = indexValue,
+				Value = approx,
+			})
 		end
 	end
 
 	return players
 end
 
-local function savePlayerData(player, data_name, store_name, reversed, F2P_Leaderboard)
-	if not player or not player.IsA then return end
-	if not player.Parent then return end
-
-	local playerData = DataModule:GetPlayerData(player)
-	if playerData then
-		lastKnownData[player.UserId] = {
-			Stats = playerData.Stats,
-			Settings = playerData.Settings,
-			Gamepasses = playerData.Gamepasses,
-		}
-	end
-
-	local numValue = resolveValue(playerData, data_name, reversed, F2P_Leaderboard)
-	if numValue == nil then
-		writeStores(player.UserId, store_name, 0)
-		return
-	end
-
-	writeStores(player.UserId, store_name, numValue)
-end
-
-local function saveExitingPlayer(userId, data_name, store_name, reversed, F2P_Leaderboard)
-	local cached = lastKnownData[userId]
-	if not cached then return end
-
-	local numValue = resolveValue(cached, data_name, reversed, F2P_Leaderboard)
-	if numValue == nil then
-		writeStores(userId, store_name, 0)
-		return
-	end
-
-	writeStores(userId, store_name, numValue)
-end
-
 local function LoadPlace(lead_bord, UserId)
-	local PlaceChar = lead_bord:WaitForChild("char")
+	local PlaceChar = lead_bord:WaitForChild("char", WAIT_TIMEOUT)
 	if not PlaceChar then return end
+
+	local humanoid = PlaceChar:WaitForChild("Humanoid", WAIT_TIMEOUT)
+	if not humanoid then return end
+
+	Throttle()
 	local Success, Desc = pcall(function()
 		return Players:GetHumanoidDescriptionFromUserIdAsync(UserId)
 	end)
+
 	if not Success then
-		local AttIndx = 0
-		repeat
-			task.wait(0.25)
-			AttIndx += 1
-			Success, Desc = pcall(function()
-				return Players:GetHumanoidDescriptionFromUserIdAsync(UserId)
-			end)
-		until Success or AttIndx >= 10
-	end
-	if Success then
-		PlaceChar:WaitForChild("Humanoid"):ApplyDescription(Desc)
-		local CharAnim = PlaceChar:FindFirstChildOfClass("Animation")
-		for _, itm in PlaceChar:GetDescendants() do
-			if itm:IsA("BasePart") then
-				PhysicsService:SetPartCollisionGroup(itm, "Leaderboards")
-			end
-		end
-		if CharAnim then
-			local Animator = PlaceChar:WaitForChild("Humanoid"):FindFirstChildOfClass("Animator")
-			if Animator then
-				Animator:LoadAnimation(CharAnim):Play()
-			end
-		end
-		local Atti = lead_bord:WaitForChild("BBGui"):Clone()
-		Atti.Parent = PlaceChar:WaitForChild("Head")
-		local success, name = pcall(function()
-			return Players:GetNameFromUserIdAsync(UserId)
-		end)
-		if success then
-			Atti.NameTxt.Text = name
-		else
-			Atti.NameTxt.Text = "[Unknown]"
-		end
-	end
-end
-
-local nameQueue = {}
-local processingNames = false
-
-local function processNameQueue()
-	if processingNames then return end
-	processingNames = true
-
-	while #nameQueue > 0 do
-		local item = table.remove(nameQueue, 1)
-		local userId = item.userId
-		local callback = item.callback
-
-		if nameCache[userId] then
-			callback(nameCache[userId])
-			task.wait(0.05)
-		else
-			local success = false
-			local name = "[Unknown]"
-			local attempts = 0
-
-			while not success and attempts < 3 do
-				attempts += 1
-				local ok, result = pcall(function()
-					return Players:GetNameFromUserIdAsync(userId)
-				end)
-				if ok then
-					success = true
-					name = result
-					nameCache[userId] = name
-				else
-					if attempts < 3 then
-						task.wait(0.5)
-					end
-				end
-			end
-
-			callback(name)
-			task.wait(0.05)
-		end
-	end
-
-	processingNames = false
-end
-
-local function getPlayerName(userId, callback)
-	if nameCache[userId] then
-		callback(nameCache[userId])
 		return
 	end
 
-	table.insert(nameQueue, {
-		userId = userId,
-		callback = callback
-	})
+	pcall(function()
+		humanoid:ApplyDescription(Desc)
+	end)
 
-	task.spawn(processNameQueue)
+	for _, itm in PlaceChar:GetDescendants() do
+		if itm:IsA("BasePart") then
+			pcall(function()
+				itm.CollisionGroup = "Leaderboards"
+			end)
+		end
+	end
+
+	local CharAnim = PlaceChar:FindFirstChildOfClass("Animation")
+	if CharAnim then
+		local Animator = humanoid:FindFirstChildOfClass("Animator")
+		if Animator then
+			pcall(function()
+				Animator:LoadAnimation(CharAnim):Play()
+			end)
+		end
+	end
+
+	local template = lead_bord:FindFirstChild("BBGui")
+	local head = PlaceChar:FindFirstChild("Head")
+	if template and head then
+		local existing = head:FindFirstChild(template.Name)
+		if existing then
+			existing:Destroy()
+		end
+		local Atti = template:Clone()
+		Atti.Parent = head
+		local nameTxt = Atti:FindFirstChild("NameTxt")
+		if nameTxt then
+			nameTxt.Text = getPlayerName(UserId)
+		end
+	end
 end
 
 local function updateSingleLeaderboard(Leaderboard)
-	local lb_part = Leaderboard:WaitForChild("Leaderboard")
-	local Lb_Screen = lb_part:WaitForChild("SurfaceGui")
-	local ScFrame = Lb_Screen:WaitForChild("ScrollingFrame")
-	local Template = ScFrame:WaitForChild("Sample")
+	local lb_part = Leaderboard:FindFirstChild("Leaderboard")
+	if not lb_part then return end
+
+	local Lb_Screen = lb_part:FindFirstChildOfClass("SurfaceGui")
+	if not Lb_Screen then return end
+
+	local ScFrame = Lb_Screen:FindFirstChild("ScrollingFrame")
+	if not ScFrame then return end
+
+	local Template = ScFrame:FindFirstChild("Sample")
+	if not Template then return end
+
 	Template.Visible = false
 
 	local reversed = Leaderboard:GetAttribute("reversed") or false
 	local storeName = DATASTORE_PREFIX .. Leaderboard.Name
-	local maxEntries = Leaderboard:GetAttribute("MaxEntries") or 100
+	local maxEntries = Leaderboard:GetAttribute("MaxEntries") or DEFAULT_MAX_ENTRIES
+	local timeFormat = Leaderboard:GetAttribute("time_format")
 	local ServerPlrs = {}
 
 	local storedPlayers = GetStoredPlayers(storeName, reversed, maxEntries)
@@ -385,46 +375,59 @@ local function updateSingleLeaderboard(Leaderboard)
 
 	if storedPlayers[1] then
 		task.spawn(function()
-			LoadPlace(Leaderboard, storedPlayers[1].UserId)
+			pcall(LoadPlace, Leaderboard, storedPlayers[1].UserId)
 		end)
 	end
 
 	for rank, data in ipairs(storedPlayers) do
-		task.spawn(function()
-			getPlayerName(data.UserId, function(playerName)
-				local clonedTemplate = Template:Clone()
-				clonedTemplate.Name = "Template_" .. rank
-				clonedTemplate.PNo.Text = rank
-				clonedTemplate.PName.Text = playerName
+		local value = data.Value
 
-				local rawValue = data.RawValue or "0"
-				local displayText = ""
-				if Leaderboard:GetAttribute("time_format") then
-					local numVal = tonumber(rawValue) or 0
-					displayText = ClientDataStorage.FormatTime(numVal)
-				else
-					displayText = formatBigNumber(rawValue)
-				end
-				clonedTemplate.PValue.Text = displayText
-				clonedTemplate.Visible = true
-				clonedTemplate.LayoutOrder = rank
-				clonedTemplate.Parent = ScFrame
+		if rank <= EXACT_FETCH_LIMIT then
+			local exact = fetchExactValue(storeName, data.UserId)
+			if exact then
+				value = exact
+			end
+		end
 
-				local player = Players:GetPlayerByUserId(data.UserId)
-				if player then
-					CoreLeaderboardEvent:FireClient(player, rank, Leaderboard, displayText)
-					ServerPlrs[player.UserId] = true
-					if rank == 1 then
-						local badgeId = ClientDataStorage.BadgeID[storeName]
-						if badgeId and not BadgeService:UserHasBadgeAsync(player.UserId, badgeId) then
+		local displayText
+		if timeFormat then
+			displayText = ClientDataStorage.FormatTime(math.floor(value))
+		else
+			displayText = formatBigNumber(value)
+		end
+
+		local playerName = getPlayerName(data.UserId)
+
+		local clonedTemplate = Template:Clone()
+		clonedTemplate.Name = "Template_" .. rank
+		clonedTemplate.PNo.Text = rank
+		clonedTemplate.PName.Text = playerName
+		clonedTemplate.PValue.Text = displayText
+		clonedTemplate.LayoutOrder = rank
+		clonedTemplate.Visible = true
+		clonedTemplate.Parent = ScFrame
+
+		local player = Players:GetPlayerByUserId(data.UserId)
+		if player then
+			CoreLeaderboardEvent:FireClient(player, rank, Leaderboard, displayText)
+			ServerPlrs[player.UserId] = true
+
+			if rank == 1 then
+				local badgeId = ClientDataStorage.BadgeID[storeName]
+				if badgeId then
+					task.spawn(function()
+						local ok, has = pcall(function()
+							return BadgeService:UserHasBadgeAsync(player.UserId, badgeId)
+						end)
+						if ok and not has then
 							pcall(function()
 								BadgeService:AwardBadgeAsync(player.UserId, badgeId)
 							end)
 						end
-					end
+					end)
 				end
-			end)
-		end)
+			end
+		end
 	end
 
 	for _, plr in Players:GetPlayers() do
@@ -440,6 +443,7 @@ local lbUpdateBusy = false
 local function processLBQueue()
 	if lbUpdateBusy then return end
 	lbUpdateBusy = true
+
 	while #lbUpdateQueue > 0 do
 		local lb = table.remove(lbUpdateQueue, 1)
 		if lb and lb.Parent then
@@ -447,6 +451,7 @@ local function processLBQueue()
 		end
 		task.wait(UPDATE_DELAY_BETWEEN_LBS)
 	end
+
 	lbUpdateBusy = false
 end
 
@@ -458,8 +463,34 @@ local function queueLBUpdate(lb)
 	task.spawn(processLBQueue)
 end
 
+local function savePlayerData(player, data_name, store_name, reversed, F2P_Leaderboard)
+	if not player or not player.Parent then return end
+
+	local playerData = DataModule:GetPlayerData(player)
+	if playerData then
+		lastKnownData[player.UserId] = {
+			Stats = playerData.Stats,
+			Settings = playerData.Settings,
+			Gamepasses = playerData.Gamepasses,
+		}
+	end
+
+	local numValue = resolveValue(playerData, data_name, reversed, F2P_Leaderboard)
+	writeStores(player.UserId, store_name, numValue or 0)
+end
+
+local function saveExitingPlayer(userId, data_name, store_name, reversed, F2P_Leaderboard)
+	local cached = lastKnownData[userId]
+	if not cached then return end
+
+	local numValue = resolveValue(cached, data_name, reversed, F2P_Leaderboard)
+	writeStores(userId, store_name, numValue or 0)
+end
+
 local function saveAllForLeaderboard(lb)
 	local dataName = lb:GetAttribute("DataName")
+	if not dataName then return end
+
 	local storeName = DATASTORE_PREFIX .. lb.Name
 	local reversed = lb:GetAttribute("reversed") or false
 	local F2P_Leaderboard = lb:GetAttribute("F2P") or false
@@ -479,11 +510,10 @@ local function onPlayerAdded(player)
 
 	for _, lb in ipairs(trackedLeaderboards) do
 		local dataName = lb:GetAttribute("DataName")
-		local storeName = DATASTORE_PREFIX .. lb.Name
-		local reversed = lb:GetAttribute("reversed") or false
-		local F2P_Leaderboard = lb:GetAttribute("F2P") or false
-		savePlayerData(player, dataName, storeName, reversed, F2P_Leaderboard)
-		task.wait(0.1)
+		if dataName then
+			savePlayerData(player, dataName, DATASTORE_PREFIX .. lb.Name, lb:GetAttribute("reversed") or false, lb:GetAttribute("F2P") or false)
+			task.wait(0.3)
+		end
 	end
 end
 
@@ -502,10 +532,9 @@ local function onPlayerRemoving(player)
 
 	for _, lb in ipairs(trackedLeaderboards) do
 		local dataName = lb:GetAttribute("DataName")
-		local storeName = DATASTORE_PREFIX .. lb.Name
-		local reversed = lb:GetAttribute("reversed") or false
-		local F2P_Leaderboard = lb:GetAttribute("F2P") or false
-		saveExitingPlayer(player.UserId, dataName, storeName, reversed, F2P_Leaderboard)
+		if dataName then
+			saveExitingPlayer(player.UserId, dataName, DATASTORE_PREFIX .. lb.Name, lb:GetAttribute("reversed") or false, lb:GetAttribute("F2P") or false)
+		end
 	end
 
 	lastKnownData[player.UserId] = nil
@@ -517,8 +546,10 @@ function LbdsManager:Init()
 	local lbList = {}
 	for _, lb in leaderboards_storage:GetChildren() do
 		if lb:GetAttribute("disabled") then continue end
+		if not lb:FindFirstChild("Leaderboard") then continue end
 		table.insert(lbList, lb)
 	end
+
 	table.sort(lbList, function(a, b)
 		return a.Name < b.Name
 	end)
@@ -533,23 +564,24 @@ function LbdsManager:Init()
 	Players.PlayerAdded:Connect(function(player)
 		task.spawn(onPlayerAdded, player)
 	end)
-	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	Players.PlayerRemoving:Connect(function(player)
+		task.spawn(onPlayerRemoving, player)
+	end)
 
 	for _, lb in ipairs(lbList) do
 		queueLBUpdate(lb)
-		task.wait(0.1)
 	end
 
 	task.spawn(function()
 		while task.wait(SAVE_INTERVAL) do
 			for _, lb in ipairs(trackedLeaderboards) do
-				saveAllForLeaderboard(lb)
+				pcall(saveAllForLeaderboard, lb)
 			end
 		end
 	end)
 
 	task.spawn(function()
-		while task.wait(120) do
+		while task.wait(UPDATE_INTERVAL) do
 			for _, lb in ipairs(trackedLeaderboards) do
 				queueLBUpdate(lb)
 			end
