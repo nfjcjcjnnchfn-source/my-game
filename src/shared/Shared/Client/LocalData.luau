@@ -1,4 +1,0 @@
-return {
-	Data = {};
-	IsLoaded = false;
-}

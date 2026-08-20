@@ -2,6 +2,10 @@
   "name": "my-game",
   "tree": {
     "$className": "DataModel",
+    "ReplicatedFirst": {
+      "$className": "ReplicatedFirst",
+      "$path": "src/replicatedFirst"
+    },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "$path": "src/shared"
@@ -17,7 +21,8 @@
     "StarterGui": {
       "$className": "StarterGui",
       "$properties": {
-        "ScreenOrientation": "Sensor"
+        "ScreenOrientation": "Sensor",
+        "VirtualCursorMode": "Enabled"
       },
       "$path": "src/gui"
     },
@@ -33,6 +38,8 @@
       },
       "$properties": {
         "CameraMaxZoomDistance": 128.0,
+        "CharacterJumpHeight": 0.8960000276565552,
+        "CharacterJumpPower": 13.001999855041504,
         "CharacterUseJumpPower": false
       }
     }

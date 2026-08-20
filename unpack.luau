@@ -1,8 +1,15 @@
 local roblox = require("@lune/roblox")
 local fs = require("@lune/fs")
 
-local INPUT = "src/client/Game/Modules.rbxm"
-local OUTPUT = "src/client/Game/Modules"
+-- Папки, где все .rbxm распаковываются в скрипты, а сами .rbxm удаляются:
+--   src/gui             -> StarterGui
+--   src/replicatedFirst -> ReplicatedFirst
+-- ВНИМАНИЕ: сохраняются только скрипты и иерархия имён.
+-- Свойства визуальных объектов (Frame, TextButton, ImageLabel и т.д.) теряются.
+local SCAN_DIRS = {
+	"src/gui",
+	"src/replicatedFirst",
+}
 
 local function ext(inst)
 	if inst.ClassName == "Script" then return "server"
@@ -29,11 +36,44 @@ local function write(inst, path)
 	end
 end
 
-local roots = roblox.deserializeModel(fs.readFile(INPUT))
-local modules = roots[1]
-fs.writeDir(OUTPUT)
-for _, child in modules:GetChildren() do
-	write(child, OUTPUT .. "/" .. child.Name)
+-- Рекурсивно собираем все .rbxm внутри папки
+local function collectRbxm(dir, out)
+	if not fs.isDir(dir) then return end
+	for _, name in fs.readDir(dir) do
+		local full = dir .. "/" .. name
+		if fs.isDir(full) then
+			collectRbxm(full, out)
+		elseif name:sub(-5) == ".rbxm" then
+			table.insert(out, full)
+		end
+	end
 end
 
-print("Готово: распаковано в " .. OUTPUT)
+local function unpackFile(filePath)
+	local roots = roblox.deserializeModel(fs.readFile(filePath))
+	local base = filePath:sub(1, #filePath - 5) -- убираем ".rbxm"
+
+	if #roots == 1 then
+		write(roots[1], base)
+	else
+		fs.writeDir(base)
+		for _, root in roots do
+			write(root, base .. "/" .. root.Name)
+		end
+	end
+
+	fs.removeFile(filePath)
+	print("Распаковано: " .. filePath .. " -> " .. base)
+end
+
+local total = 0
+for _, dir in SCAN_DIRS do
+	local files = {}
+	collectRbxm(dir, files)
+	for _, filePath in files do
+		unpackFile(filePath)
+		total += 1
+	end
+end
+
+print("Готово. Распаковано файлов: " .. total)

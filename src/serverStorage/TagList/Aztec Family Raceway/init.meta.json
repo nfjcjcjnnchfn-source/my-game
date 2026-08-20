@@ -1,0 +1,17 @@
+{
+  "attributes": {
+    "AlwaysOnTop": false,
+    "Color": {
+      "Color3": [
+        0.15149535,
+        0.12596479,
+        0.33294117
+      ]
+    },
+    "DrawType": "Box",
+    "Group": "",
+    "Icon": "tag_green",
+    "Visible": true
+  },
+  "className": "Configuration"
+}

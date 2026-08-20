@@ -1,0 +1,17 @@
+{
+  "attributes": {
+    "AlwaysOnTop": false,
+    "Color": {
+      "Color3": [
+        0.45647058,
+        0.020386644,
+        0.06238284
+      ]
+    },
+    "DrawType": "Box",
+    "Group": "",
+    "Icon": "rbxasset://textures/TagEditor/Tag.png",
+    "Visible": true
+  },
+  "className": "Configuration"
+}

@@ -1,1 +1,0 @@
-return require(game.ServerScriptService.Utils.Fame.GetData)

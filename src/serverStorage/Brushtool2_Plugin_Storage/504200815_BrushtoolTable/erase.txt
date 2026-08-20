@@ -1,0 +1,1 @@
+{"radius":65,"ignoreInvisible":false,"ignoreWater":false}
