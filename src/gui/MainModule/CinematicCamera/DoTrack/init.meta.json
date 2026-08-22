@@ -1,0 +1,55 @@
+{
+  "properties": {
+    "FontFace": {
+      "family": "rbxasset://fonts/families/TitilliumWeb.json",
+      "weight": "Regular",
+      "style": "Normal",
+      "cachedFaceId": "rbxasset://fonts/TitilliumWeb-Regular.ttf"
+    },
+    "TextXAlignment": "Left",
+    "Position": {
+      "UDim2": [
+        [
+          0.0,
+          20
+        ],
+        [
+          1.0,
+          -30
+        ]
+      ]
+    },
+    "TextYAlignment": "Bottom",
+    "TextSize": 30.0,
+    "BackgroundTransparency": 1.0,
+    "RichText": true,
+    "Text": "DoTrack: <font color=\"rgb(255,100,100)\">false</font>",
+    "AnchorPoint": [
+      0.0,
+      1.0
+    ],
+    "TextColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "Size": {
+      "UDim2": [
+        [
+          0.0,
+          200
+        ],
+        [
+          0.0,
+          50
+        ]
+      ]
+    }
+  },
+  "className": "TextLabel"
+}

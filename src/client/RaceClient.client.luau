@@ -233,7 +233,8 @@ ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 ScreenGui.Parent = PlayerGui
 
-local PhaseBanner = MakeFrame({
+local UI = {}
+UI.PhaseBanner = MakeFrame({
 	Name = "PhaseBanner",
 	Size = UDim2.new(0, 200, 0, 28),
 	Position = UDim2.new(0.5, -100, 0, 4),
@@ -241,10 +242,10 @@ local PhaseBanner = MakeFrame({
 	Vis = false, Cr = 6, Parent = ScreenGui,
 })
 
-local PhaseBannerLabel = MakeLabel({
+UI.PhaseBannerLabel = MakeLabel({
 	Size = UDim2.new(1, 0, 1, 0),
 	Text = "", TC = CLR_TEXT_PRIMARY,
-	Font = Enum.Font.GothamBlack, Parent = PhaseBanner,
+	Font = Enum.Font.GothamBlack, Parent = UI.PhaseBanner,
 })
 
 local HubButton = MakeButton({
@@ -364,26 +365,26 @@ local CurrentLapLabel = MakeLabel({
 })
 CurrentLapLabel.AnchorPoint = Vector2.new(1, 0)
 
-local CheckpointBg = MakeFrame({
+UI.CheckpointBg = MakeFrame({
 	Size = UDim2.new(0, 140, 0, 6),
 	Position = UDim2.new(1, -15, 0, 92),
 	Bg = CLR_BG_TERTIARY, Cr = 3, Parent = HUD,
 })
-CheckpointBg.AnchorPoint = Vector2.new(1, 0)
+UI.CheckpointBg.AnchorPoint = Vector2.new(1, 0)
 
-local CheckpointFill = MakeFrame({
+UI.CheckpointFill = MakeFrame({
 	Size = UDim2.new(0, 0, 1, 0),
-	Bg = CLR_ACCENT_GREEN, Cr = 4, Parent = CheckpointBg,
+	Bg = CLR_ACCENT_GREEN, Cr = 4, Parent = UI.CheckpointBg,
 })
 
-local FlagImage = Instance.new("ImageLabel")
-FlagImage.Name = "FlagImage"
-FlagImage.Size = UDim2.new(0, 70, 0, 70)
-FlagImage.Position = UDim2.new(1, -85, 0, 10)
-FlagImage.BackgroundTransparency = 1
-FlagImage.Image = ""
-FlagImage.Visible = false
-FlagImage.Parent = HUD
+UI.FlagImage = Instance.new("ImageLabel")
+UI.FlagImage.Name = "FlagImage"
+UI.FlagImage.Size = UDim2.new(0, 70, 0, 70)
+UI.FlagImage.Position = UDim2.new(1, -85, 0, 10)
+UI.FlagImage.BackgroundTransparency = 1
+UI.FlagImage.Image = ""
+UI.FlagImage.Visible = false
+UI.FlagImage.Parent = HUD
 
 local PenaltyPopup = MakeLabel({
 	Name = "PenaltyPopup",
@@ -445,31 +446,31 @@ function MXFX.showMissedCheckpoint()
 	end)
 end
 
-local StandingsPanel = MakeFrame({
+UI.StandingsPanel = MakeFrame({
 	Name = "StandingsPanel",
 	Size = UDim2.new(0, 260, 0, 320),
 	Position = UDim2.new(1, -10, 0.5, -160),
 	Bg = CLR_BG_PRIMARY, BgT = 0.25,
 	Vis = false, Cr = 8, Parent = ScreenGui,
 })
-StandingsPanel.AnchorPoint = Vector2.new(1, 0.5)
-StandingsPanel.ClipsDescendants = true
+UI.StandingsPanel.AnchorPoint = Vector2.new(1, 0.5)
+UI.StandingsPanel.ClipsDescendants = true
 
-local StandingsLapHeader = MakeLabel({
+UI.StandingsLapHeader = MakeLabel({
 	Name = "LapHeader",
 	Size = UDim2.new(1, 0, 0, 32),
 	Position = UDim2.new(0, 0, 0, 0),
 	Text = "LAP 0 / 0", TC = CLR_GOLD,
 	Font = Enum.Font.GothamBlack,
 	Bg = Color3.fromRGB(20, 20, 28), BgT = 0.2,
-	Cr = 8, Parent = StandingsPanel,
+	Cr = 8, Parent = UI.StandingsPanel,
 })
 
-local StandingsScroll = MakeScroll({
+UI.StandingsScroll = MakeScroll({
 	Name = "StandingsScroll",
 	Size = UDim2.new(1, -6, 1, -38),
 	Position = UDim2.new(0, 3, 0, 35),
-	BgT = 1, Pad = 2, Parent = StandingsPanel,
+	BgT = 1, Pad = 2, Parent = UI.StandingsPanel,
 })
 
 local LeaveRaceButton = MakeButton({
@@ -491,113 +492,113 @@ local RetryButton = MakeButton({
 })
 RetryButton.Visible = false
 
-local DnfBanner = MakeFrame({
+UI.DnfBanner = MakeFrame({
 	Name = "DnfBanner",
 	Size = UDim2.new(0, 600, 0, 110),
 	Position = UDim2.new(0.5, 0, 0.4, 0),
 	Bg = Color3.fromRGB(40, 12, 12),
 	Vis = false, Cr = 16, Parent = ScreenGui,
 })
-DnfBanner.AnchorPoint = Vector2.new(0.5, 0.5)
-DnfBanner.ZIndex = 100
+UI.DnfBanner.AnchorPoint = Vector2.new(0.5, 0.5)
+UI.DnfBanner.ZIndex = 100
 
 do
 	local sc = Instance.new("UISizeConstraint")
 	sc.MinSize, sc.MaxSize = Vector2.new(320, 90), Vector2.new(900, 130)
-	sc.Parent = DnfBanner
+	sc.Parent = UI.DnfBanner
 end
 
 do
-local DnfBannerStroke = Instance.new("UIStroke")
-DnfBannerStroke.Color = Colors.DNF_ALERT
-DnfBannerStroke.Thickness = 3
-DnfBannerStroke.Parent = DnfBanner
+	local DnfBannerStroke = Instance.new("UIStroke")
+	DnfBannerStroke.Color = Colors.DNF_ALERT
+	DnfBannerStroke.Thickness = 3
+	DnfBannerStroke.Parent = UI.DnfBanner
 end
 
-local DnfBannerTitle = MakeLabel({
+UI.DnfBannerTitle = MakeLabel({
 	Size = UDim2.new(1, -16, 0, 50),
 	Position = UDim2.new(0, 8, 0, 6),
 	Text = "DNF", TC = Colors.DNF_ALERT,
-	Font = Enum.Font.GothamBlack, Parent = DnfBanner,
+	Font = Enum.Font.GothamBlack, Parent = UI.DnfBanner,
 })
 
-local DnfBannerReason = MakeLabel({
+UI.DnfBannerReason = MakeLabel({
 	Size = UDim2.new(1, -16, 0, 42),
 	Position = UDim2.new(0, 8, 0, 60),
 	Text = "", TC = CLR_TEXT_PRIMARY,
-	Font = Enum.Font.GothamBold, Parent = DnfBanner,
+	Font = Enum.Font.GothamBold, Parent = UI.DnfBanner,
 })
 
-local PbToast = MakeFrame({
+UI.PbToast = MakeFrame({
 	Name = "PbToast",
 	Size = UDim2.new(0, 360, 0, 56),
 	Position = UDim2.new(0.5, -180, 0, 80),
 	Bg = Color3.fromRGB(40, 30, 8),
 	Vis = false, Cr = 10, Parent = ScreenGui,
 })
-PbToast.ZIndex = 90
+UI.PbToast.ZIndex = 90
 
 do
-local PbToastStroke = Instance.new("UIStroke")
-PbToastStroke.Color = CLR_GOLD
-PbToastStroke.Thickness = 2
-PbToastStroke.Parent = PbToast
+	local PbToastStroke = Instance.new("UIStroke")
+	PbToastStroke.Color = CLR_GOLD
+	PbToastStroke.Thickness = 2
+	PbToastStroke.Parent = UI.PbToast
 end
 
-local PbToastTitle = MakeLabel({
+UI.PbToastTitle = MakeLabel({
 	Size = UDim2.new(1, -8, 0, 26),
 	Position = UDim2.new(0, 4, 0, 4),
 	Text = "NEW PERSONAL BEST",
-	TC = CLR_GOLD, Font = Enum.Font.GothamBlack, Parent = PbToast,
+	TC = CLR_GOLD, Font = Enum.Font.GothamBlack, Parent = UI.PbToast,
 })
 
-local PbToastDetail = MakeLabel({
+UI.PbToastDetail = MakeLabel({
 	Size = UDim2.new(1, -8, 0, 26),
 	Position = UDim2.new(0, 4, 0, 30),
 	Text = "", TC = CLR_TEXT_PRIMARY,
-	Font = Enum.Font.GothamBold, Parent = PbToast,
+	Font = Enum.Font.GothamBold, Parent = UI.PbToast,
 })
 
-local CountdownOverlay = MakeFrame({
+UI.CountdownOverlay = MakeFrame({
 	Name = "CountdownOverlay",
 	Size = UDim2.new(1, 0, 1, 0),
 	BgT = 1, Vis = false, Parent = ScreenGui,
 })
 
-local PitboardText = MakeLabel({
+UI.PitboardText = MakeLabel({
 	Name = "PitboardText",
 	Size = UDim2.new(0.3, 0, 0.15, 0),
 	Position = UDim2.new(0.35, 0, 0.35, 0),
 	Text = "", TC = CLR_TEXT_PRIMARY,
 	Font = Enum.Font.GothamBlack, Bg = CLR_BG_PRIMARY,
-	BgT = 0.3, Cr = 12, Parent = CountdownOverlay,
+	BgT = 0.3, Cr = 12, Parent = UI.CountdownOverlay,
 })
-PitboardText.Visible = false
+UI.PitboardText.Visible = false
 
-local LightPanel = MakeFrame({
+UI.LightPanel = MakeFrame({
 	Name = "LightPanel",
 	Size = UDim2.new(0, 180, 0, 60),
 	Position = UDim2.new(0.5, -90, 0.25, -35),
 	Bg = Color3.fromRGB(15, 15, 15),
-	Cr = 8, Vis = false, Parent = CountdownOverlay,
+	Cr = 8, Vis = false, Parent = UI.CountdownOverlay,
 })
 
-local LightRed = MakeFrame({
+UI.LightRed = MakeFrame({
 	Size = UDim2.new(0, 44, 0, 44),
 	Position = UDim2.new(0, 8, 0.5, -22),
-	Bg = Colors.LIGHT_OFF, Cr = 22, Parent = LightPanel,
+	Bg = Colors.LIGHT_OFF, Cr = 22, Parent = UI.LightPanel,
 })
 
-local LightYellow = MakeFrame({
+UI.LightYellow = MakeFrame({
 	Size = UDim2.new(0, 44, 0, 44),
 	Position = UDim2.new(0.5, -22, 0.5, -22),
-	Bg = Colors.LIGHT_OFF, Cr = 22, Parent = LightPanel,
+	Bg = Colors.LIGHT_OFF, Cr = 22, Parent = UI.LightPanel,
 })
 
-local LightGreen = MakeFrame({
+UI.LightGreen = MakeFrame({
 	Size = UDim2.new(0, 44, 0, 44),
 	Position = UDim2.new(1, -52, 0.5, -22),
-	Bg = Colors.LIGHT_OFF, Cr = 22, Parent = LightPanel,
+	Bg = Colors.LIGHT_OFF, Cr = 22, Parent = UI.LightPanel,
 })
 
 local GatePanel = MakeFrame({
@@ -723,50 +724,50 @@ State.UpdateRaceInfoLabel = function()
 	State.RaceInfoLabel.Visible = true
 end
 
-local ResultsBoard = MakeFrame({
+UI.ResultsBoard = MakeFrame({
 	Name = "ResultsBoard",
 	Size = UDim2.new(0.55, 0, 0.7, 0),
 	Position = UDim2.new(0.5, 0, 0.5, 0),
 	Vis = false, Cr = 12, Parent = ScreenGui,
 })
-ResultsBoard.AnchorPoint = Vector2.new(0.5, 0.5)
+UI.ResultsBoard.AnchorPoint = Vector2.new(0.5, 0.5)
 
 do
 	local aspect = Instance.new("UIAspectRatioConstraint")
 	aspect.AspectRatio = 1.3
 	aspect.AspectType = Enum.AspectType.ScaleWithParentSize
 	aspect.DominantAxis = Enum.DominantAxis.Width
-	aspect.Parent = ResultsBoard
+	aspect.Parent = UI.ResultsBoard
 
 	local sc = Instance.new("UISizeConstraint")
 	sc.MinSize, sc.MaxSize = Vector2.new(300, 230), Vector2.new(800, 600)
-	sc.Parent = ResultsBoard
+	sc.Parent = UI.ResultsBoard
 end
 
-local ResultsTitle = MakeLabel({
+UI.ResultsTitle = MakeLabel({
 	Size = UDim2.new(1, 0, 0, 40),
 	Text = "RACE RESULTS",
-	TC = CLR_TEXT_PRIMARY, Font = Enum.Font.GothamBlack, Parent = ResultsBoard,
+	TC = CLR_TEXT_PRIMARY, Font = Enum.Font.GothamBlack, Parent = UI.ResultsBoard,
 })
 
-local FastestLapLabel = MakeLabel({
+UI.FastestLapLabel = MakeLabel({
 	Size = UDim2.new(1, 0, 0, 24),
 	Position = UDim2.new(0, 0, 0, 40),
 	Text = "", TC = CLR_GOLD,
-	Font = Enum.Font.GothamBold, Parent = ResultsBoard,
+	Font = Enum.Font.GothamBold, Parent = UI.ResultsBoard,
 })
 
-local ResultsScroll = MakeScroll({
+UI.ResultsScroll = MakeScroll({
 	Size = UDim2.new(1, -8, 1, -72),
 	Position = UDim2.new(0, 4, 0, 68),
 	Bg = CLR_BG_SECONDARY, BgT = 0.5,
-	Cr = 6, Pad = 3, Parent = ResultsBoard,
+	Cr = 6, Pad = 3, Parent = UI.ResultsBoard,
 })
 
-local ResultsCloseButton = MakeButton({
+UI.ResultsCloseButton = MakeButton({
 	Size = UDim2.new(0, 36, 0, 36),
 	Position = UDim2.new(1, -40, 0, 2),
-	Bg = CLR_ACCENT_RED, Text = "X", Cr = 6, Parent = ResultsBoard,
+	Bg = CLR_ACCENT_RED, Text = "X", Cr = 6, Parent = UI.ResultsBoard,
 })
 
 local SpectatorHUD = MakeFrame({
@@ -929,182 +930,182 @@ local PendingPasswordBikeClass = nil
 local StopSpectating, ResetState, ShowToast
 
 do
-local BikePickerFrame
-local BikePickerScroll
-local BikePickerCloseBtn
-local BikePickerTitle
-local BikePickerItemTemplate
-local BikePickerEmptyLabel = nil
-local BikePickerDynamicItems = {}
-local PendingPickerRaceId = nil
-local PendingPickerPassword = nil
+	local BikePickerFrame
+	local BikePickerScroll
+	local BikePickerCloseBtn
+	local BikePickerTitle
+	local BikePickerItemTemplate
+	local BikePickerEmptyLabel = nil
+	local BikePickerDynamicItems = {}
+	local PendingPickerRaceId = nil
+	local PendingPickerPassword = nil
 
-CloseBikePicker = function()
-	for _, item in ipairs(BikePickerDynamicItems) do
-		if item.Parent then item:Destroy() end
-	end
-	BikePickerDynamicItems = {}
-	if BikePickerEmptyLabel and BikePickerEmptyLabel.Parent then
-		BikePickerEmptyLabel:Destroy()
-		BikePickerEmptyLabel = nil
-	end
-	if BikePickerFrame then BikePickerFrame.Visible = false end
-	if HubPanel then
-		HubPanel.Visible = State.HubOpen == true
-		HubPanel.BackgroundTransparency = 0
-	end
-	State.PickerOpen = false
-	if State._pendingWaitingForHost then
-		State._pendingWaitingForHost = false
-		PhaseBanner.Visible = true
-		PhaseBannerLabel.Text = "WAITING FOR HOST"
-		PhaseBannerLabel.TextColor3 = Colors.CUT_WARNING
-		HostBeginButton.Visible = IsLocalHost()
-		if IsLocalHost() then LeaveRaceButton.Text = "CANCEL RACE" end
-	end
-	PendingPickerRaceId = nil
-	PendingPickerPassword = nil
-end
-
-local function BuildBikeItem(displayClone, bikeName, bikeBrand, onClick)
-	local item = BikePickerItemTemplate:Clone()
-	item.Name = "item_" .. bikeName
-	item.Visible = true
-	item.Parent = BikePickerScroll
-	local nameLbl  = item:FindFirstChild("motocyclename")
-	local brandLbl = item:FindFirstChild("motocyclebrand")
-	if nameLbl  then nameLbl.Text  = bikeName end
-	if brandLbl then brandLbl.Text = bikeBrand or "" end
-	item.MouseButton1Click:Connect(onClick)
-	return item
-end
-
-local function ShowBikePickerEmptyState(classDisplayName)
-	if BikePickerEmptyLabel and BikePickerEmptyLabel.Parent then BikePickerEmptyLabel:Destroy() end
-	BikePickerEmptyLabel = Instance.new("TextLabel")
-	BikePickerEmptyLabel.Size = UDim2.new(1, -20, 0.3, 0)
-	BikePickerEmptyLabel.Position = UDim2.new(0, 10, 0.35, 0)
-	BikePickerEmptyLabel.BackgroundTransparency = 1
-	BikePickerEmptyLabel.Text = ("No bikes available for %s class"):format(classDisplayName)
-	BikePickerEmptyLabel.TextColor3 = CLR_TEXT_MUTED
-	BikePickerEmptyLabel.TextScaled = true
-	BikePickerEmptyLabel.Font = Enum.Font.GothamBold
-	BikePickerEmptyLabel.Parent = BikePickerScroll
-end
-
-local function InitBikePickerRefs()
-	if BikePickerFrame then return true end
-	local pg = Players.LocalPlayer:WaitForChild("PlayerGui", 10)
-	local mxScreen = pg and pg:WaitForChild("mx", 5)
-	if not mxScreen then warn("[R4] mx ScreenGui missing"); return false end
-	local main = mxScreen:WaitForChild("main", 5)
-	local spawner = main and main:WaitForChild("spawner", 5)
-	if not spawner then warn("[R4] mx.main.spawner missing"); return false end
-	BikePickerFrame    = spawner
-	BikePickerScroll   = spawner:WaitForChild("ScrollingFrame", 5)
-	BikePickerCloseBtn = spawner:WaitForChild("X", 5)
-	BikePickerTitle    = spawner:WaitForChild("title", 5)
-	if not (BikePickerScroll and BikePickerCloseBtn and BikePickerTitle) then
-		BikePickerFrame = nil
-		warn("[R4] mx.main.spawner children missing")
-		return false
-	end
-
-	for _, child in ipairs(BikePickerScroll:GetChildren()) do
-		if child:IsA("ImageButton") and child.Name == "item" then
-			if not BikePickerItemTemplate then BikePickerItemTemplate = child end
-			child.Visible = false
+	CloseBikePicker = function()
+		for _, item in ipairs(BikePickerDynamicItems) do
+			if item.Parent then item:Destroy() end
 		end
-	end
-
-	BikePickerCloseBtn.MouseButton1Click:Connect(CloseBikePicker)
-	return true
-end
-
-OpenBikePickerForRace = function(raceId, bikeClassId, password)
-	if not InitBikePickerRefs() then
-		ShowToast("Bike picker unavailable - try again", CLR_ACCENT_RED, 3)
-		return
-	end
-	if not BikePickerItemTemplate then
-		ShowToast("Bike picker template missing - check mx.main.spawner", CLR_ACCENT_RED, 3)
-		return
-	end
-	State.PickerOpen = true
-
-	local classDef
-	for _, c in ipairs(RaceConfig.BIKE_CLASSES) do
-		if c.Id == bikeClassId then classDef = c; break end
-	end
-	if not classDef then
-		classDef = { Id = "open", DisplayName = "Open", Allowed = nil }
-	end
-
-	PendingPickerRaceId = raceId
-	PendingPickerPassword = password
-
-	local capturedRaceId = raceId
-	local capturedPassword = password
-
-	BikePickerTitle.Visible = false
-	BikePickerFrame.Visible = true
-	if HubPanel then HubPanel.Visible = false end
-
-	for _, item in ipairs(BikePickerDynamicItems) do
-		if item.Parent then item:Destroy() end
-	end
-	BikePickerDynamicItems = {}
-	if BikePickerEmptyLabel and BikePickerEmptyLabel.Parent then
-		BikePickerEmptyLabel:Destroy()
-		BikePickerEmptyLabel = nil
-	end
-
-	local svm = ReplicatedStorage:FindFirstChild("SpawnerViewportModels")
-	if not svm then
-		ShowBikePickerEmptyState(classDef.DisplayName)
-		warn("[R4] SpawnerViewportModels missing - free-roam spawner not initialized")
-		return
-	end
-
-	local function isAllowed(bikeClass)
-		if not classDef.Allowed then return true end
-		for _, a in ipairs(classDef.Allowed) do
-			if a == bikeClass then return true end
+		BikePickerDynamicItems = {}
+		if BikePickerEmptyLabel and BikePickerEmptyLabel.Parent then
+			BikePickerEmptyLabel:Destroy()
+			BikePickerEmptyLabel = nil
 		end
-		return false
+		if BikePickerFrame then BikePickerFrame.Visible = false end
+		if HubPanel then
+			HubPanel.Visible = State.HubOpen == true
+			HubPanel.BackgroundTransparency = 0
+		end
+		State.PickerOpen = false
+		if State._pendingWaitingForHost then
+			State._pendingWaitingForHost = false
+			UI.PhaseBanner.Visible = true
+			UI.PhaseBannerLabel.Text = "WAITING FOR HOST"
+			UI.PhaseBannerLabel.TextColor3 = Colors.CUT_WARNING
+			HostBeginButton.Visible = IsLocalHost()
+			if IsLocalHost() then LeaveRaceButton.Text = "CANCEL RACE" end
+		end
+		PendingPickerRaceId = nil
+		PendingPickerPassword = nil
 	end
 
-	-- Reset scroll per class switch: keeping the previous class's scroll
-	-- position left the list looking stuck/empty.
-	if BikePickerScroll then BikePickerScroll.CanvasPosition = Vector2.new(0, 0) end
+	local function BuildBikeItem(displayClone, bikeName, bikeBrand, onClick)
+		local item = BikePickerItemTemplate:Clone()
+		item.Name = "item_" .. bikeName
+		item.Visible = true
+		item.Parent = BikePickerScroll
+		local nameLbl  = item:FindFirstChild("motocyclename")
+		local brandLbl = item:FindFirstChild("motocyclebrand")
+		if nameLbl  then nameLbl.Text  = bikeName end
+		if brandLbl then brandLbl.Text = bikeBrand or "" end
+		item.MouseButton1Click:Connect(onClick)
+		return item
+	end
 
-	local count = 0
-	for _, displayClone in ipairs(svm:GetChildren()) do
-		local bikeClass = displayClone:GetAttribute("BikeClass")
-		local blocked   = displayClone:GetAttribute("Blocked")
-		if blocked ~= true and isAllowed(bikeClass) then
-			local brand = displayClone:GetAttribute("CarCategory") or ""
-			local bikeName = displayClone.Name
-			local onClick = function()
-				local payload = { RaceId = capturedRaceId, BikeName = bikeName }
-				if capturedPassword then payload.Password = capturedPassword end
-				JoinRaceEvent:FireServer(payload)
-				CloseBikePicker()
-				if IsLocalHost() then
-					HubPanel.Visible = false
-					State.HubOpen = false
-				end
+	local function ShowBikePickerEmptyState(classDisplayName)
+		if BikePickerEmptyLabel and BikePickerEmptyLabel.Parent then BikePickerEmptyLabel:Destroy() end
+		BikePickerEmptyLabel = Instance.new("TextLabel")
+		BikePickerEmptyLabel.Size = UDim2.new(1, -20, 0.3, 0)
+		BikePickerEmptyLabel.Position = UDim2.new(0, 10, 0.35, 0)
+		BikePickerEmptyLabel.BackgroundTransparency = 1
+		BikePickerEmptyLabel.Text = ("No bikes available for %s class"):format(classDisplayName)
+		BikePickerEmptyLabel.TextColor3 = CLR_TEXT_MUTED
+		BikePickerEmptyLabel.TextScaled = true
+		BikePickerEmptyLabel.Font = Enum.Font.GothamBold
+		BikePickerEmptyLabel.Parent = BikePickerScroll
+	end
+
+	local function InitBikePickerRefs()
+		if BikePickerFrame then return true end
+		local pg = Players.LocalPlayer:WaitForChild("PlayerGui", 10)
+		local mxScreen = pg and pg:WaitForChild("mx", 5)
+		if not mxScreen then warn("[R4] mx ScreenGui missing"); return false end
+		local main = mxScreen:WaitForChild("main", 5)
+		local spawner = main and main:WaitForChild("spawner", 5)
+		if not spawner then warn("[R4] mx.main.spawner missing"); return false end
+		BikePickerFrame    = spawner
+		BikePickerScroll   = spawner:WaitForChild("ScrollingFrame", 5)
+		BikePickerCloseBtn = spawner:WaitForChild("X", 5)
+		BikePickerTitle    = spawner:WaitForChild("title", 5)
+		if not (BikePickerScroll and BikePickerCloseBtn and BikePickerTitle) then
+			BikePickerFrame = nil
+			warn("[R4] mx.main.spawner children missing")
+			return false
+		end
+
+		for _, child in ipairs(BikePickerScroll:GetChildren()) do
+			if child:IsA("ImageButton") and child.Name == "item" then
+				if not BikePickerItemTemplate then BikePickerItemTemplate = child end
+				child.Visible = false
 			end
-			local item = BuildBikeItem(displayClone, bikeName, brand, onClick)
-			table.insert(BikePickerDynamicItems, item)
-			count = count + 1
 		end
+
+		BikePickerCloseBtn.MouseButton1Click:Connect(CloseBikePicker)
+		return true
 	end
 
-	if count == 0 then
-		ShowBikePickerEmptyState(classDef.DisplayName)
+	OpenBikePickerForRace = function(raceId, bikeClassId, password)
+		if not InitBikePickerRefs() then
+			ShowToast("Bike picker unavailable - try again", CLR_ACCENT_RED, 3)
+			return
+		end
+		if not BikePickerItemTemplate then
+			ShowToast("Bike picker template missing - check mx.main.spawner", CLR_ACCENT_RED, 3)
+			return
+		end
+		State.PickerOpen = true
+
+		local classDef
+		for _, c in ipairs(RaceConfig.BIKE_CLASSES) do
+			if c.Id == bikeClassId then classDef = c; break end
+		end
+		if not classDef then
+			classDef = { Id = "open", DisplayName = "Open", Allowed = nil }
+		end
+
+		PendingPickerRaceId = raceId
+		PendingPickerPassword = password
+
+		local capturedRaceId = raceId
+		local capturedPassword = password
+
+		BikePickerTitle.Visible = false
+		BikePickerFrame.Visible = true
+		if HubPanel then HubPanel.Visible = false end
+
+		for _, item in ipairs(BikePickerDynamicItems) do
+			if item.Parent then item:Destroy() end
+		end
+		BikePickerDynamicItems = {}
+		if BikePickerEmptyLabel and BikePickerEmptyLabel.Parent then
+			BikePickerEmptyLabel:Destroy()
+			BikePickerEmptyLabel = nil
+		end
+
+		local svm = ReplicatedStorage:FindFirstChild("SpawnerViewportModels")
+		if not svm then
+			ShowBikePickerEmptyState(classDef.DisplayName)
+			warn("[R4] SpawnerViewportModels missing - free-roam spawner not initialized")
+			return
+		end
+
+		local function isAllowed(bikeClass)
+			if not classDef.Allowed then return true end
+			for _, a in ipairs(classDef.Allowed) do
+				if a == bikeClass then return true end
+			end
+			return false
+		end
+
+		-- Reset scroll per class switch: keeping the previous class's scroll
+		-- position left the list looking stuck/empty.
+		if BikePickerScroll then BikePickerScroll.CanvasPosition = Vector2.new(0, 0) end
+
+		local count = 0
+		for _, displayClone in ipairs(svm:GetChildren()) do
+			local bikeClass = displayClone:GetAttribute("BikeClass")
+			local blocked   = displayClone:GetAttribute("Blocked")
+			if blocked ~= true and isAllowed(bikeClass) then
+				local brand = displayClone:GetAttribute("CarCategory") or ""
+				local bikeName = displayClone.Name
+				local onClick = function()
+					local payload = { RaceId = capturedRaceId, BikeName = bikeName }
+					if capturedPassword then payload.Password = capturedPassword end
+					JoinRaceEvent:FireServer(payload)
+					CloseBikePicker()
+					if IsLocalHost() then
+						HubPanel.Visible = false
+						State.HubOpen = false
+					end
+				end
+				local item = BuildBikeItem(displayClone, bikeName, brand, onClick)
+				table.insert(BikePickerDynamicItems, item)
+				count = count + 1
+			end
+		end
+
+		if count == 0 then
+			ShowBikePickerEmptyState(classDef.DisplayName)
+		end
 	end
-end
 end
 
 local function MakeRaceEntry(raceInfo, parent)
@@ -2108,20 +2109,20 @@ local function HideGateUI()
 end
 
 local function ResetTrafficLights()
-	LightRed.BackgroundColor3    = Colors.LIGHT_OFF
-	LightYellow.BackgroundColor3 = Colors.LIGHT_OFF
-	LightGreen.BackgroundColor3  = Colors.LIGHT_OFF
+	UI.LightRed.BackgroundColor3    = Colors.LIGHT_OFF
+	UI.LightYellow.BackgroundColor3 = Colors.LIGHT_OFF
+	UI.LightGreen.BackgroundColor3  = Colors.LIGHT_OFF
 end
 
 local function SetTrafficLight(color)
 	ResetTrafficLights()
 	if color == "RED" then
-		LightRed.BackgroundColor3 = Colors.LIGHT_RED
+		UI.LightRed.BackgroundColor3 = Colors.LIGHT_RED
 	elseif color == "YELLOW" then
-		LightRed.BackgroundColor3    = Colors.LIGHT_RED
-		LightYellow.BackgroundColor3 = Colors.LIGHT_YELLOW
+		UI.LightRed.BackgroundColor3    = Colors.LIGHT_RED
+		UI.LightYellow.BackgroundColor3 = Colors.LIGHT_YELLOW
 	elseif color == "GREEN" then
-		LightGreen.BackgroundColor3 = Colors.LIGHT_GREEN
+		UI.LightGreen.BackgroundColor3 = Colors.LIGHT_GREEN
 	end
 end
 
@@ -2134,49 +2135,49 @@ local PhaseBannerLabels = {
 
 local function ShowPhaseBanner(eventName, remaining)
 	local label = PhaseBannerLabels[eventName] or eventName
-	PhaseBanner.Visible = true
-	PhaseBannerLabel.Text = string.format("%s %ds", label, remaining or 0)
+	UI.PhaseBanner.Visible = true
+	UI.PhaseBannerLabel.Text = string.format("%s %ds", label, remaining or 0)
 
 	if remaining and remaining <= 5 then
-		PhaseBannerLabel.TextColor3 = CLR_ACCENT_RED
+		UI.PhaseBannerLabel.TextColor3 = CLR_ACCENT_RED
 	elseif remaining and remaining <= 10 then
-		PhaseBannerLabel.TextColor3 = Colors.CUT_WARNING
+		UI.PhaseBannerLabel.TextColor3 = Colors.CUT_WARNING
 	else
-		PhaseBannerLabel.TextColor3 = CLR_TEXT_PRIMARY
+		UI.PhaseBannerLabel.TextColor3 = CLR_TEXT_PRIMARY
 	end
 end
 
-local function HidePhaseBanner() PhaseBanner.Visible = false end
+local function HidePhaseBanner() UI.PhaseBanner.Visible = false end
 
 local function ShowCountdownNumber(number)
-	CountdownOverlay.Visible = true
-	LightPanel.Visible = true
+	UI.CountdownOverlay.Visible = true
+	UI.LightPanel.Visible = true
 
 	if number > 0 then
-		PitboardText.Visible = true
-		PitboardText.Text = tostring(number)
-		PitboardText.TextColor3 = CLR_TEXT_PRIMARY
-		PitboardText.TextTransparency = 0
+		UI.PitboardText.Visible = true
+		UI.PitboardText.Text = tostring(number)
+		UI.PitboardText.TextColor3 = CLR_TEXT_PRIMARY
+		UI.PitboardText.TextTransparency = 0
 		PlaySound("Beep")
-		Tween(PitboardText, { TextTransparency = 0.3 }, 0.8):Play()
+		Tween(UI.PitboardText, { TextTransparency = 0.3 }, 0.8):Play()
 	elseif number == 0 then
-		PitboardText.Text = "GO!"
-		PitboardText.TextColor3 = Colors.LIGHT_GREEN
-		PitboardText.TextTransparency = 0
+		UI.PitboardText.Text = "GO!"
+		UI.PitboardText.TextColor3 = Colors.LIGHT_GREEN
+		UI.PitboardText.TextTransparency = 0
 		PlaySound("Gate")
 		task.delay(1.5, function()
-			CountdownOverlay.Visible = false
-			PitboardText.Visible = false
-			LightPanel.Visible = false
+			UI.CountdownOverlay.Visible = false
+			UI.PitboardText.Visible = false
+			UI.LightPanel.Visible = false
 			ResetTrafficLights()
 		end)
 	end
 end
 
 local function HideCountdown()
-	CountdownOverlay.Visible = false
-	PitboardText.Visible = false
-	LightPanel.Visible = false
+	UI.CountdownOverlay.Visible = false
+	UI.PitboardText.Visible = false
+	UI.LightPanel.Visible = false
 	ResetTrafficLights()
 end
 
@@ -2202,13 +2203,13 @@ local function ShowHUD(totalLaps)
 	TimerLabel.Text = "0:00.000"
 	BestLapLabel.Text = "Best: -"
 	CurrentLapLabel.Text = "Lap: 0:00.000"
-	FlagImage.Visible = false
+	UI.FlagImage.Visible = false
 	PenaltyPopup.Visible = false
 	ToastLabel.Visible = false
-	CheckpointFill.Size = UDim2.new(0, 0, 1, 0)
+	UI.CheckpointFill.Size = UDim2.new(0, 0, 1, 0)
 
 	HUD.Visible = true
-	StandingsPanel.Visible = true
+	UI.StandingsPanel.Visible = true
 	State.StartTime = tick()
 	lapStartTime = tick()
 	lastTimerUpdate = 0
@@ -2231,7 +2232,7 @@ end
 
 local function HideHUD()
 	HUD.Visible = false
-	StandingsPanel.Visible = false
+	UI.StandingsPanel.Visible = false
 	RetryButton.Visible = false
 	if timerConnection then
 		timerConnection:Disconnect()
@@ -2243,7 +2244,7 @@ local function UpdateLap(lap, total, lapTime, bestTime)
 	State.Lap = lap
 	State.TotalLaps = total
 	lapStartTime = tick()
-	CheckpointFill.Size = UDim2.new(0, 0, 1, 0)
+	UI.CheckpointFill.Size = UDim2.new(0, 0, 1, 0)
 
 	if bestTime then
 		State.BestLap = bestTime
@@ -2325,7 +2326,7 @@ local function UpdateStandings(positionData)
 
 	if isPreRace then headerLap = math.max(1, headerLap) end
 
-	StandingsLapHeader.Text = string.format("LAP %d / %d", headerLap, headerTotal)
+	UI.StandingsLapHeader.Text = string.format("LAP %d / %d", headerLap, headerTotal)
 
 	if State.IsSpec then
 		State.SpecRacers = {}
@@ -2336,13 +2337,13 @@ local function UpdateStandings(positionData)
 		end
 	end
 
-	ClearChildren(StandingsScroll, { UIListLayout = true, UIPadding = true })
+	ClearChildren(UI.StandingsScroll, { UIListLayout = true, UIPadding = true })
 
 	for idx, entry in ipairs(positions) do
 		local row = MakeFrame({
 			Size = UDim2.new(1, -4, 0, 24),
 			Bg = idx % 2 == 0 and CLR_BG_SECONDARY or CLR_BG_TERTIARY,
-			BgT = 0.3, Cr = 4, Parent = StandingsScroll,
+			BgT = 0.3, Cr = 4, Parent = UI.StandingsScroll,
 		})
 		row.LayoutOrder = idx
 
@@ -2469,45 +2470,45 @@ end
 local function ShowFlag(flagType)
 	MXFX.flagGen += 1
 	local myGen = MXFX.flagGen
-	FlagImage.Visible = true
-	FlagImage.ImageTransparency = 0
-	FlagImage.ImageColor3 = Color3.new(1, 1, 1)
+	UI.FlagImage.Visible = true
+	UI.FlagImage.ImageTransparency = 0
+	UI.FlagImage.ImageColor3 = Color3.new(1, 1, 1)
 
 	if flagType == "WHITE" then
-		FlagImage.Image = RaceConfig.UI.FLAG_WHITE
+		UI.FlagImage.Image = RaceConfig.UI.FLAG_WHITE
 		PlaySound("LastLap")
 		task.spawn(function()
 			for _ = 1, 6 do
 				if MXFX.flagGen ~= myGen then return end
-				FlagImage.ImageTransparency = 0.5; task.wait(0.3)
+				UI.FlagImage.ImageTransparency = 0.5; task.wait(0.3)
 				if MXFX.flagGen ~= myGen then return end
-				FlagImage.ImageTransparency = 0; task.wait(0.3)
+				UI.FlagImage.ImageTransparency = 0; task.wait(0.3)
 			end
 		end)
 
 	elseif flagType == "CHECKERED" then
-		FlagImage.Image = RaceConfig.UI.FLAG_CHECKERED
+		UI.FlagImage.Image = RaceConfig.UI.FLAG_CHECKERED
 		task.spawn(function()
 			for _ = 1, 10 do
 				if MXFX.flagGen ~= myGen then return end
-				FlagImage.ImageTransparency = 0.3; task.wait(0.2)
+				UI.FlagImage.ImageTransparency = 0.3; task.wait(0.2)
 				if MXFX.flagGen ~= myGen then return end
-				FlagImage.ImageTransparency = 0; task.wait(0.2)
+				UI.FlagImage.ImageTransparency = 0; task.wait(0.2)
 			end
 		end)
 
 	elseif flagType == "FINISH" then
-		FlagImage.Image = RaceConfig.UI.FLAG_CHECKERED
-		FlagImage.ImageColor3 = CLR_GOLD
+		UI.FlagImage.Image = RaceConfig.UI.FLAG_CHECKERED
+		UI.FlagImage.ImageColor3 = CLR_GOLD
 		PlaySound("Finish")
 	end
 end
 
 local function HideFlag()
 	MXFX.flagGen += 1
-	FlagImage.Visible = false
-	FlagImage.ImageTransparency = 0
-	FlagImage.ImageColor3 = Color3.new(1, 1, 1)
+	UI.FlagImage.Visible = false
+	UI.FlagImage.ImageTransparency = 0
+	UI.FlagImage.ImageColor3 = Color3.new(1, 1, 1)
 end
 
 ShowToast = function(text, color, duration)
@@ -2536,11 +2537,11 @@ end
 local function ShowDnfBanner(reason)
 	print("[MX-DEBUG] [RaceClient] ShowDnfBanner |", reason)
 
-	DnfBanner.Visible = true
-	DnfBanner.BackgroundTransparency = 0.05
-	DnfBannerTitle.TextTransparency = 0
-	DnfBannerReason.TextTransparency = 0
-	DnfBannerReason.Text = reason or "Did not finish"
+	UI.DnfBanner.Visible = true
+	UI.DnfBanner.BackgroundTransparency = 0.05
+	UI.DnfBannerTitle.TextTransparency = 0
+	UI.DnfBannerReason.TextTransparency = 0
+	UI.DnfBannerReason.Text = reason or "Did not finish"
 
 	PlaySound("DnfAlert")
 
@@ -2548,34 +2549,34 @@ local function ShowDnfBanner(reason)
 
 	task.delay(duration, function()
 		print("[MX-DEBUG] [RaceClient] DnfBanner fading after", duration, "s")
-		local fade1 = Tween(DnfBanner, { BackgroundTransparency = 1 }, 0.5)
-		local fade2 = Tween(DnfBannerTitle, { TextTransparency = 1 }, 0.5)
-		local fade3 = Tween(DnfBannerReason, { TextTransparency = 1 }, 0.5)
+		local fade1 = Tween(UI.DnfBanner, { BackgroundTransparency = 1 }, 0.5)
+		local fade2 = Tween(UI.DnfBannerTitle, { TextTransparency = 1 }, 0.5)
+		local fade3 = Tween(UI.DnfBannerReason, { TextTransparency = 1 }, 0.5)
 		fade1:Play(); fade2:Play(); fade3:Play()
-		fade1.Completed:Once(function() DnfBanner.Visible = false end)
+		fade1.Completed:Once(function() UI.DnfBanner.Visible = false end)
 	end)
 end
 
 local function ShowPbToast(lapTime, lap)
 	print("[MX-DEBUG] [RaceClient] ShowPbToast | lap:", lap, "| time:", lapTime)
 
-	PbToastDetail.Text = string.format("%s   (Lap %d)",
+	UI.PbToastDetail.Text = string.format("%s   (Lap %d)",
 		RaceUtil.FormatTime(lapTime), lap or 0)
 
-	PbToast.Visible = true
-	PbToast.BackgroundTransparency = 0.1
-	PbToastTitle.TextTransparency = 0
-	PbToastDetail.TextTransparency = 0
+	UI.PbToast.Visible = true
+	UI.PbToast.BackgroundTransparency = 0.1
+	UI.PbToastTitle.TextTransparency = 0
+	UI.PbToastDetail.TextTransparency = 0
 
 	PlaySound("PersonalBest")
 
 	task.delay(4, function()
 		print("[MX-DEBUG] [RaceClient] PbToast fading")
-		local fade1 = Tween(PbToast, { BackgroundTransparency = 1 }, 0.5)
-		local fade2 = Tween(PbToastTitle, { TextTransparency = 1 }, 0.5)
-		local fade3 = Tween(PbToastDetail, { TextTransparency = 1 }, 0.5)
+		local fade1 = Tween(UI.PbToast, { BackgroundTransparency = 1 }, 0.5)
+		local fade2 = Tween(UI.PbToastTitle, { TextTransparency = 1 }, 0.5)
+		local fade3 = Tween(UI.PbToastDetail, { TextTransparency = 1 }, 0.5)
 		fade1:Play(); fade2:Play(); fade3:Play()
-		fade1.Completed:Once(function() PbToast.Visible = false end)
+		fade1.Completed:Once(function() UI.PbToast.Visible = false end)
 	end)
 end
 
@@ -2623,28 +2624,28 @@ local function ShowResults(resultsData)
 	if not resultsData or not resultsData.Results then return end
 	print("[MX-DEBUG] [RaceClient] ShowResults |", #resultsData.Results, "results")
 
-	ClearChildren(ResultsScroll, { UIListLayout = true, UIPadding = true })
+	ClearChildren(UI.ResultsScroll, { UIListLayout = true, UIPadding = true })
 
-	ResultsTitle.Text = (resultsData.TrackName or "RACE") .. " - RESULTS"
+	UI.ResultsTitle.Text = (resultsData.TrackName or "RACE") .. " - RESULTS"
 
 	if resultsData.FastestLap then
 		local fl = resultsData.FastestLap
 		local flText = "Fastest: " .. fl.PlayerName .. " - " .. fl.Time .. " (Lap " .. fl.Lap .. ")"
 		if fl.IsTrackRecord then
 			flText = "NEW RECORD - " .. flText
-			FastestLapLabel.TextColor3 = CLR_ACCENT_RED
+			UI.FastestLapLabel.TextColor3 = CLR_ACCENT_RED
 		else
-			FastestLapLabel.TextColor3 = CLR_GOLD
+			UI.FastestLapLabel.TextColor3 = CLR_GOLD
 		end
-		FastestLapLabel.Text = flText
-		FastestLapLabel.Visible = true
+		UI.FastestLapLabel.Text = flText
+		UI.FastestLapLabel.Visible = true
 	else
-		FastestLapLabel.Visible = false
+		UI.FastestLapLabel.Visible = false
 	end
 
 	local headerRow = MakeFrame({
 		Size = UDim2.new(1, -4, 0, 22),
-		Bg = Color3.fromRGB(20, 20, 28), Cr = 4, Parent = ResultsScroll,
+		Bg = Color3.fromRGB(20, 20, 28), Cr = 4, Parent = UI.ResultsScroll,
 	})
 	headerRow.LayoutOrder = 0
 
@@ -2680,7 +2681,7 @@ local function ShowResults(resultsData)
 			Size = UDim2.new(1, -4, 0, 32),
 			Bg = isLocal and Colors.LOCAL_PLAYER_HIGHLIGHT
 				or (idx % 2 == 0 and CLR_BG_SECONDARY or CLR_BG_TERTIARY),
-			Cr = 4, Parent = ResultsScroll,
+			Cr = 4, Parent = UI.ResultsScroll,
 		})
 		row.LayoutOrder = idx
 
@@ -2766,22 +2767,22 @@ local function ShowResults(resultsData)
 		})
 	end
 
-	ResultsBoard.Visible = true
-	ResultsBoard.BackgroundTransparency = 0
+	UI.ResultsBoard.Visible = true
+	UI.ResultsBoard.BackgroundTransparency = 0
 end
 
 HideResults = function()
-	if not ResultsBoard.Visible then return end
+	if not UI.ResultsBoard.Visible then return end
 	print("[MX-DEBUG] [RaceClient] Hiding results board")
-	local fade = Tween(ResultsBoard, { BackgroundTransparency = 1 }, 0.3)
+	local fade = Tween(UI.ResultsBoard, { BackgroundTransparency = 1 }, 0.3)
 	fade:Play()
 	fade.Completed:Once(function()
-		ResultsBoard.Visible = false
-		ResultsBoard.BackgroundTransparency = 0
+		UI.ResultsBoard.Visible = false
+		UI.ResultsBoard.BackgroundTransparency = 0
 	end)
 end
 
-ResultsCloseButton.MouseButton1Click:Connect(function()
+UI.ResultsCloseButton.MouseButton1Click:Connect(function()
 	print("[MX-DEBUG] [RaceClient] Results close button clicked")
 	HideResults()
 	if State.RaceId then
@@ -3056,9 +3057,9 @@ SpectatorDropdownButton.MouseButton1Click:Connect(ToggleSpectatorDropdown)
 FreeCamButton.MouseButton1Click:Connect(ToggleFreeCam)
 
 if UserInputService.TouchEnabled then
-	StandingsPanel.Size = UDim2.new(0, 160, 0, -200)
-	StandingsPanel.Position = UDim2.new(1, -2, 0, -700)
-	StandingsPanel.AnchorPoint = Vector2.new(1, 0)
+	UI.StandingsPanel.Size = UDim2.new(0, 160, 0, -200)
+	UI.StandingsPanel.Position = UDim2.new(1, -2, 0, -700)
+	UI.StandingsPanel.AnchorPoint = Vector2.new(1, 0)
 	RetryButton.Size = UDim2.new(0, 110, 0, 36)
 	RetryButton.Position = UDim2.new(0, 642, 0, 150)
 	RetryButton.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -3120,203 +3121,203 @@ end)
 
 local ApplyVisibility, HidePlayerCharacter, HideBikeModel
 do
-local function RestoreHidden()
-	for _, cached in pairs(State.Hidden) do
-		local model = cached.Character or cached.BikeModel
-		if model and model.Parent then
-			for _, part in ipairs(model:GetDescendants()) do
-				if part:IsA("BasePart") then
-					if cached.OriginalTransparency then
-						part.Transparency = cached.OriginalTransparency[part] or 0
-					elseif cached.OriginalModifier then
-						part.LocalTransparencyModifier = cached.OriginalModifier[part] or 0
+	local function RestoreHidden()
+		for _, cached in pairs(State.Hidden) do
+			local model = cached.Character or cached.BikeModel
+			if model and model.Parent then
+				for _, part in ipairs(model:GetDescendants()) do
+					if part:IsA("BasePart") then
+						if cached.OriginalTransparency then
+							part.Transparency = cached.OriginalTransparency[part] or 0
+						elseif cached.OriginalModifier then
+							part.LocalTransparencyModifier = cached.OriginalModifier[part] or 0
+						end
+					elseif cached.EmitterEnabled and cached.EmitterEnabled[part] ~= nil then
+						part.Enabled = cached.EmitterEnabled[part]
 					end
-				elseif cached.EmitterEnabled and cached.EmitterEnabled[part] ~= nil then
-					part.Enabled = cached.EmitterEnabled[part]
 				end
 			end
 		end
-	end
-	State.Hidden = {}
-end
-
-HidePlayerCharacter = function(player)
-	-- VISUAL HIDING REMOVED by request: the system was unreliable (players
-	-- stuck invisible, dirt effects and bikes escaping the hide). Collision
-	-- groups still keep racers physically separate from freeroamers — only
-	-- the invisibility is gone. RestoreHidden still runs so anyone hidden
-	-- by an older build gets restored.
-	if true then return end
-	if not player.Character then return end
-	if player == LocalPlayer then return end
-	local cached = State.Hidden[player.UserId]
-	if cached then
-		if cached.Character == player.Character then return end
-		State.Hidden[player.UserId] = nil
+		State.Hidden = {}
 	end
 
-	local cache = { Character = player.Character, OriginalModifier = {}, EmitterEnabled = {} }
-
-	for _, part in ipairs(player.Character:GetDescendants()) do
-		if part:IsA("BasePart") then
-			cache.OriginalModifier[part] = part.LocalTransparencyModifier
-			part.LocalTransparencyModifier = 1
-		elseif part:IsA("ParticleEmitter") or part:IsA("Trail") or part:IsA("Beam") then
-			cache.EmitterEnabled[part] = part.Enabled
-			part.Enabled = false
+	HidePlayerCharacter = function(player)
+		-- VISUAL HIDING REMOVED by request: the system was unreliable (players
+		-- stuck invisible, dirt effects and bikes escaping the hide). Collision
+		-- groups still keep racers physically separate from freeroamers — only
+		-- the invisibility is gone. RestoreHidden still runs so anyone hidden
+		-- by an older build gets restored.
+		if true then return end
+		if not player.Character then return end
+		if player == LocalPlayer then return end
+		local cached = State.Hidden[player.UserId]
+		if cached then
+			if cached.Character == player.Character then return end
+			State.Hidden[player.UserId] = nil
 		end
-	end
 
-	State.Hidden[player.UserId] = cache
-end
+		local cache = { Character = player.Character, OriginalModifier = {}, EmitterEnabled = {} }
 
-HideBikeModel = function(bikeModel, key)
-	-- VISUAL HIDING REMOVED — see HidePlayerCharacter.
-	if true then return end
-	if not bikeModel or not bikeModel.Parent then return end
-	-- Already hidden: re-caching would store transparency=1 as the "original".
-	if State.Hidden[key] then return end
-	local cache = { BikeModel = bikeModel, OriginalModifier = {}, EmitterEnabled = {} }
-	for _, part in ipairs(bikeModel:GetDescendants()) do
-		if part:IsA("BasePart") then
-			cache.OriginalModifier[part] = part.LocalTransparencyModifier
-			part.LocalTransparencyModifier = 1
-		elseif part:IsA("ParticleEmitter") or part:IsA("Trail") or part:IsA("Beam") then
-			cache.EmitterEnabled[part] = part.Enabled
-			part.Enabled = false
+		for _, part in ipairs(player.Character:GetDescendants()) do
+			if part:IsA("BasePart") then
+				cache.OriginalModifier[part] = part.LocalTransparencyModifier
+				part.LocalTransparencyModifier = 1
+			elseif part:IsA("ParticleEmitter") or part:IsA("Trail") or part:IsA("Beam") then
+				cache.EmitterEnabled[part] = part.Enabled
+				part.Enabled = false
+			end
 		end
-	end
-	State.Hidden[key] = cache
-end
 
-local function IsRacerInPayload(visData, userId)
-	if not visData then return false end
-	if visData.RacerUserIds then
-		if visData.RacerUserIds[userId] == true then return true end
-		if visData.RacerUserIds[tostring(userId)] == true then return true end
+		State.Hidden[player.UserId] = cache
 	end
-	if visData.RacerIdArray then
-		for _, id in ipairs(visData.RacerIdArray) do
-			if id == userId then return true end
+
+	HideBikeModel = function(bikeModel, key)
+		-- VISUAL HIDING REMOVED — see HidePlayerCharacter.
+		if true then return end
+		if not bikeModel or not bikeModel.Parent then return end
+		-- Already hidden: re-caching would store transparency=1 as the "original".
+		if State.Hidden[key] then return end
+		local cache = { BikeModel = bikeModel, OriginalModifier = {}, EmitterEnabled = {} }
+		for _, part in ipairs(bikeModel:GetDescendants()) do
+			if part:IsA("BasePart") then
+				cache.OriginalModifier[part] = part.LocalTransparencyModifier
+				part.LocalTransparencyModifier = 1
+			elseif part:IsA("ParticleEmitter") or part:IsA("Trail") or part:IsA("Beam") then
+				cache.EmitterEnabled[part] = part.Enabled
+				part.Enabled = false
+			end
 		end
+		State.Hidden[key] = cache
 	end
-	return false
-end
 
-ApplyVisibility = function(visData)
-	if not visData then return end
-	RestoreHidden()
+	local function IsRacerInPayload(visData, userId)
+		if not visData then return false end
+		if visData.RacerUserIds then
+			if visData.RacerUserIds[userId] == true then return true end
+			if visData.RacerUserIds[tostring(userId)] == true then return true end
+		end
+		if visData.RacerIdArray then
+			for _, id in ipairs(visData.RacerIdArray) do
+				if id == userId then return true end
+			end
+		end
+		return false
+	end
 
-	if not visData.Enabled then
+	ApplyVisibility = function(visData)
+		if not visData then return end
+		RestoreHidden()
+
+		if not visData.Enabled then
+			State.RacerIds = {}
+			State.VisibilityActive = false
+			State.LastRaceBikes = nil
+			return
+		end
+
 		State.RacerIds = {}
-		State.VisibilityActive = false
-		State.LastRaceBikes = nil
-		return
-	end
-
-	State.RacerIds = {}
-	if visData.RacerIdArray then
-		for _, id in ipairs(visData.RacerIdArray) do
-			State.RacerIds[id] = true
-		end
-	elseif visData.RacerUserIds then
-		for k, v in pairs(visData.RacerUserIds) do
-			if v == true then
-				local n = tonumber(k) or k
-				State.RacerIds[n] = true
+		if visData.RacerIdArray then
+			for _, id in ipairs(visData.RacerIdArray) do
+				State.RacerIds[id] = true
 			end
-		end
-	end
-
-	local isRacer     = visData.IsRacer == true
-	local isSpectator = visData.IsSpectator == true
-	local isOutsider  = visData.IsOutsider == true
-
-	if not isRacer and not isSpectator and not isOutsider then
-		isRacer = IsRacerInPayload(visData, LocalPlayer.UserId)
-		isOutsider = not isRacer
-	end
-
-	local racerCount = 0
-	for _ in pairs(State.RacerIds) do racerCount += 1 end
-	print("[MX-DEBUG] [RaceClient] ApplyVisibility | racers:", racerCount,
-		"| localRacer:", isRacer, "| spec:", isSpectator, "| outsider:", isOutsider)
-
-	if isRacer or isSpectator then
-		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= LocalPlayer and not State.RacerIds[p.UserId] then
-				HidePlayerCharacter(p)
-			end
-		end
-		local raceBikes = {}
-		if visData.RacerBikes then
-			for _, bikeModel in pairs(visData.RacerBikes) do
-				raceBikes[bikeModel] = true
-			end
-		end
-
-		for _, child in ipairs(workspace:GetChildren()) do
-			if child:IsA("Model") and child:FindFirstChildWhichIsA("VehicleSeat", true) then
-				if not raceBikes[child] then
-					-- Key by instance: duplicate-named bikes escaped Name-keyed hiding.
-					HideBikeModel(child, child)
+		elseif visData.RacerUserIds then
+			for k, v in pairs(visData.RacerUserIds) do
+				if v == true then
+					local n = tonumber(k) or k
+					State.RacerIds[n] = true
 				end
 			end
 		end
-	elseif isOutsider then
+
+		local isRacer     = visData.IsRacer == true
+		local isSpectator = visData.IsSpectator == true
+		local isOutsider  = visData.IsOutsider == true
+
+		if not isRacer and not isSpectator and not isOutsider then
+			isRacer = IsRacerInPayload(visData, LocalPlayer.UserId)
+			isOutsider = not isRacer
+		end
+
+		local racerCount = 0
+		for _ in pairs(State.RacerIds) do racerCount += 1 end
+		print("[MX-DEBUG] [RaceClient] ApplyVisibility | racers:", racerCount,
+			"| localRacer:", isRacer, "| spec:", isSpectator, "| outsider:", isOutsider)
+
+		if isRacer or isSpectator then
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p ~= LocalPlayer and not State.RacerIds[p.UserId] then
+					HidePlayerCharacter(p)
+				end
+			end
+			local raceBikes = {}
+			if visData.RacerBikes then
+				for _, bikeModel in pairs(visData.RacerBikes) do
+					raceBikes[bikeModel] = true
+				end
+			end
+
+			for _, child in ipairs(workspace:GetChildren()) do
+				if child:IsA("Model") and child:FindFirstChildWhichIsA("VehicleSeat", true) then
+					if not raceBikes[child] then
+						-- Key by instance: duplicate-named bikes escaped Name-keyed hiding.
+						HideBikeModel(child, child)
+					end
+				end
+			end
+		elseif isOutsider then
+		end
+
+		State.VisibilityActive = (isRacer or isSpectator)
+		State.LastRaceBikes = visData.RacerBikes
 	end
 
-	State.VisibilityActive = (isRacer or isSpectator)
-	State.LastRaceBikes = visData.RacerBikes
-end
-
-VisibilityUpdate.OnClientEvent:Connect(ApplyVisibility)
+	VisibilityUpdate.OnClientEvent:Connect(ApplyVisibility)
 end
 
 do
-local function IsRaceBike(bikeModel)
-	if not State.LastRaceBikes then return false end
-	for _, m in pairs(State.LastRaceBikes) do
-		if m == bikeModel then return true end
+	local function IsRaceBike(bikeModel)
+		if not State.LastRaceBikes then return false end
+		for _, m in pairs(State.LastRaceBikes) do
+			if m == bikeModel then return true end
+		end
+		return false
 	end
-	return false
-end
 
-local function HideIfNonRacer(player)
-	if not State.VisibilityActive then return end
-	if player == LocalPlayer then return end
-	if State.RacerIds[player.UserId] then return end
-	HidePlayerCharacter(player)
-end
+	local function HideIfNonRacer(player)
+		if not State.VisibilityActive then return end
+		if player == LocalPlayer then return end
+		if State.RacerIds[player.UserId] then return end
+		HidePlayerCharacter(player)
+	end
 
-Players.PlayerAdded:Connect(function(p)
-	p.CharacterAdded:Connect(function()
-		task.wait(0.2)
-		HideIfNonRacer(p)
+	Players.PlayerAdded:Connect(function(p)
+		p.CharacterAdded:Connect(function()
+			task.wait(0.2)
+			HideIfNonRacer(p)
+		end)
 	end)
-end)
 
-;(function()
-	for _, p in ipairs(Players:GetPlayers()) do
-		if p ~= LocalPlayer then
-			p.CharacterAdded:Connect(function()
-				task.wait(0.2)
-				HideIfNonRacer(p)
-			end)
+	;(function()
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= LocalPlayer then
+				p.CharacterAdded:Connect(function()
+					task.wait(0.2)
+					HideIfNonRacer(p)
+				end)
+			end
 		end
-	end
-end)()
+	end)()
 
-workspace.ChildAdded:Connect(function(child)
-	if not State.VisibilityActive then return end
-	task.wait(0.1)
-	if not child.Parent then return end
-	if child:IsA("Model") and child:FindFirstChildWhichIsA("VehicleSeat", true) then
-		if not IsRaceBike(child) then
-			HideBikeModel(child, child)
+	workspace.ChildAdded:Connect(function(child)
+		if not State.VisibilityActive then return end
+		task.wait(0.1)
+		if not child.Parent then return end
+		if child:IsA("Model") and child:FindFirstChildWhichIsA("VehicleSeat", true) then
+			if not IsRaceBike(child) then
+				HideBikeModel(child, child)
+			end
 		end
-	end
-end)
+	end)
 end
 
 -- Hide every unrelated ScreenGui while racing (freeroam spawner, teleport,
@@ -3398,7 +3399,7 @@ ResetState = function()
 	if CloseBikePicker then CloseBikePicker() end
 
 	HubButton.Visible = false
-	StandingsPanel.Visible = false
+	UI.StandingsPanel.Visible = false
 
 	HideHUD()
 	HideGateUI()
@@ -3417,7 +3418,7 @@ ResetState = function()
 	ApplyVisibility({ Enabled = false })
 
 	print("[MX-DEBUG] [RaceClient] ResetState complete | DnfBanner.Visible:",
-		DnfBanner.Visible, "| PbToast.Visible:", PbToast.Visible)
+		UI.DnfBanner.Visible, "| PbToast.Visible:", UI.PbToast.Visible)
 end
 
 LeaveAndReset = function()
@@ -3455,7 +3456,7 @@ RaceStateUpdate.OnClientEvent:Connect(function(data)
 		LeaveRaceButton.Text = IsLocalHost() and "CANCEL RACE" or "LEAVE RACE"
 		HubButton.Visible = false
 		LeaveRaceButton.Visible = true
-		StandingsPanel.Visible = true
+		UI.StandingsPanel.Visible = true
 		print("[MX-DEBUG] [RaceClient] JOIN_SUCCESS | race:", data.RaceId, "| laps:", State.TotalLaps)
 		if HubPanel.Visible then
 			HubPanel.Visible = false
@@ -3473,9 +3474,9 @@ RaceStateUpdate.OnClientEvent:Connect(function(data)
 		if State.PickerOpen then
 			State._pendingWaitingForHost = true
 		else
-			PhaseBanner.Visible = true
-			PhaseBannerLabel.Text = "WAITING FOR HOST"
-			PhaseBannerLabel.TextColor3 = Colors.CUT_WARNING
+			UI.PhaseBanner.Visible = true
+			UI.PhaseBannerLabel.Text = "WAITING FOR HOST"
+			UI.PhaseBannerLabel.TextColor3 = Colors.CUT_WARNING
 			HostBeginButton.Visible = IsLocalHost()
 			if IsLocalHost() then LeaveRaceButton.Text = "CANCEL RACE" end
 		end
@@ -3546,7 +3547,7 @@ RaceStateUpdate.OnClientEvent:Connect(function(data)
 		State.IsRacing = false
 		State.IsDNF = true
 		HubButton.Visible = false
-		StandingsPanel.Visible = false
+		UI.StandingsPanel.Visible = false
 		HideHUD()
 		ShowToast("DNF - returned to spawn", Colors.CUT_WARNING, 3)
 
@@ -3677,14 +3678,14 @@ CountdownUpdate.OnClientEvent:Connect(function(data)
 		ShowPhaseBanner("PITBOARD", data.Seconds)
 		if data.Seconds <= 10 then
 			SetTrafficLight("RED")
-			LightPanel.Visible = true
-			CountdownOverlay.Visible = true
+			UI.LightPanel.Visible = true
+			UI.CountdownOverlay.Visible = true
 		end
 
 	elseif event == "LIGHT" then
 		SetTrafficLight(data.Color)
-		LightPanel.Visible = true
-		CountdownOverlay.Visible = true
+		UI.LightPanel.Visible = true
+		UI.CountdownOverlay.Visible = true
 
 	elseif event == "FINAL_COUNTDOWN" then
 		HostBeginButton.Visible = false
@@ -3710,7 +3711,7 @@ LapUpdate.OnClientEvent:Connect(function(data)
 		PlaySound("Checkpoint")
 		if data.TotalCheckpoints and data.TotalCheckpoints > 0 and data.CheckpointIndex then
 			local progress = data.CheckpointIndex / data.TotalCheckpoints
-			Tween(CheckpointFill, { Size = UDim2.new(progress, 0, 1, 0) }, 0.2):Play()
+			Tween(UI.CheckpointFill, { Size = UDim2.new(progress, 0, 1, 0) }, 0.2):Play()
 		end
 		return
 	end
@@ -3833,7 +3834,7 @@ RaceFinishedEvent.OnClientEvent:Connect(function(data)
 
 	local finishedRaceId = State.RaceId
 	task.delay(RaceConfig.UI.RESULTS_AUTO_CLOSE, function()
-		if not ResultsBoard.Visible then return end
+		if not UI.ResultsBoard.Visible then return end
 		-- Player may have joined a different race since; leave it alone.
 		if State.RaceId ~= finishedRaceId then return end
 		HideResults()
@@ -3862,13 +3863,13 @@ HidePhaseBanner()
 HubPanel.Visible = false
 HUD.Visible = false
 GatePanel.Visible = false
-CountdownOverlay.Visible = false
-ResultsBoard.Visible = false
+UI.CountdownOverlay.Visible = false
+UI.ResultsBoard.Visible = false
 SpectatorHUD.Visible = false
 PasswordPrompt.Visible = false
 SpectatorDropdown.Visible = false
-DnfBanner.Visible = false
-PbToast.Visible = false
+UI.DnfBanner.Visible = false
+UI.PbToast.Visible = false
 RetryButton.Visible = false
 
 print(string.format(

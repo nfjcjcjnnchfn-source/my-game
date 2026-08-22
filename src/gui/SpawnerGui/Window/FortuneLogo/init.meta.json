@@ -1,0 +1,47 @@
+{
+  "properties": {
+    "BorderSizePixel": 0.0,
+    "Position": {
+      "UDim2": [
+        [
+          0.68,
+          0
+        ],
+        [
+          0.021,
+          0
+        ]
+      ]
+    },
+    "BackgroundTransparency": 1.0,
+    "ImageContent": "rbxassetid://130128332606089",
+    "ScaleType": "Crop",
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "AnchorPoint": [
+      1.0,
+      0.0
+    ],
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "Size": {
+      "UDim2": [
+        [
+          0.34893703,
+          0
+        ],
+        [
+          0.12643635,
+          0
+        ]
+      ]
+    }
+  },
+  "className": "ImageLabel"
+}

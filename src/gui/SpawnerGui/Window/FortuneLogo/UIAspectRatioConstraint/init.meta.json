@@ -1,0 +1,6 @@
+{
+  "properties": {
+    "AspectRatio": 5.0
+  },
+  "className": "UIAspectRatioConstraint"
+}

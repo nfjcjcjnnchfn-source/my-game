@@ -422,6 +422,17 @@ end
 
 CreateGateHighlight = function(race, userId, slotNumber)
 	RemoveGateHighlight(race, userId)
+	local gatePart = race._gateSlotParts and race._gateSlotParts[slotNumber]
+	if not gatePart then return end
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "GateHighlight_" .. tostring(userId)
+	highlight.Adornee = gatePart
+	highlight.FillColor = Color3.fromRGB(0, 170, 255)
+	highlight.FillTransparency = 0.65
+	highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+	highlight.OutlineTransparency = 0.2
+	highlight.Parent = gatePart
+	race._gateHighlights[userId] = highlight
 end
 
 RemoveGateHighlight = function(race, userId)
@@ -798,7 +809,7 @@ AddRacer = function(race, player)
 	end
 	if PlayerRaceMap[player.UserId] then return false, "You are already in a race" end
 	if race._racerCount >= race.MaxRacers then return false, "Race is full" end
-	
+
 	local function GetSeatedBike(p)
 		if not p.Character then return nil end
 		local _hum = p.Character:FindFirstChildOfClass("Humanoid")
@@ -1340,7 +1351,7 @@ SpawnAerialBike = function(race, player, gatePart)
 		bike:Destroy()
 		return false, "Player has no Humanoid"
 	end
-	
+
 	pcall(function() primary:SetNetworkOwner(player) end)
 
 	-- Player may still be seated on a freeroam bike (public spawner): Sit() on
@@ -3323,7 +3334,7 @@ StartCountdown = function(race)
 						if _primary and _rd.GateSlot and race._gateSlotParts and race._gateSlotParts[_rd.GateSlot] then
 							local _gateY = race._gateSlotParts[_rd.GateSlot].Position.Y
 							local _v = _primary.AssemblyLinearVelocity
-								if (_primary.Position.Y - _gateY <= 3) and (_v.Y > -8) then
+							if (_primary.Position.Y - _gateY <= 3) and (_v.Y > -8) then
 								WeldOneBikeToGate(race, _rd, userId)
 								print(string.format("[MX-DEBUG] Touchdown anchor: userId=%d", userId))
 							else

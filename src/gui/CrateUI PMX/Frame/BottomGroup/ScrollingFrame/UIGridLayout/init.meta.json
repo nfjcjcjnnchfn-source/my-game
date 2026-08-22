@@ -1,0 +1,19 @@
+{
+  "properties": {
+    "SortOrder": "LayoutOrder",
+    "FillDirectionMaxCells": 2.0,
+    "CellSize": {
+      "UDim2": [
+        [
+          0.0,
+          286
+        ],
+        [
+          0.0,
+          35
+        ]
+      ]
+    }
+  },
+  "className": "UIGridLayout"
+}

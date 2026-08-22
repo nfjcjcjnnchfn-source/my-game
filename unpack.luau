@@ -4,17 +4,41 @@ local fs = require("@lune/fs")
 -- Папки, где все .rbxm распаковываются в скрипты, а сами .rbxm удаляются:
 --   src/gui             -> StarterGui
 --   src/replicatedFirst -> ReplicatedFirst
+--   src/shared          -> ReplicatedStorage
 -- ВНИМАНИЕ: сохраняются только скрипты и иерархия имён.
 -- Свойства визуальных объектов (Frame, TextButton, ImageLabel и т.д.) теряются.
 local SCAN_DIRS = {
 	"src/gui",
 	"src/replicatedFirst",
+	"src/shared",
 }
 
 local function ext(inst)
 	if inst.ClassName == "Script" then return "server"
 	elseif inst.ClassName == "LocalScript" then return "client"
 	else return nil end
+end
+
+-- Заменяем запрещённые в Windows символы (< > : " / \ | ? *) и управляющие,
+-- а также хвостовые точки и пробелы, чтобы fs не падал на os error 123.
+local function sanitize(name)
+	local s = name:gsub('[<>:"/\\|?*%c]', "_")
+	s = s:gsub("[ .]+$", "")
+	if s == "" then s = "_" end
+	return s
+end
+
+-- Гарантируем уникальное имя в пределах одной папки (регистр Windows не важен),
+-- чтобы два одинаково названных объекта не затёрли друг друга.
+local function uniqueName(name, used)
+	local candidate = name
+	local i = 2
+	while used[candidate:lower()] do
+		candidate = name .. "_" .. i
+		i += 1
+	end
+	used[candidate:lower()] = true
+	return candidate
 end
 
 local function write(inst, path)
@@ -28,11 +52,19 @@ local function write(inst, path)
 			fs.writeDir(path)
 			local initName = e and ("init." .. e .. ".luau") or "init.luau"
 			fs.writeFile(path .. "/" .. initName, inst.Source)
-			for _, c in children do write(c, path .. "/" .. c.Name) end
+			local used = {}
+			for _, c in children do
+				local nm = uniqueName(sanitize(c.Name), used)
+				write(c, path .. "/" .. nm)
+			end
 		end
 	else
 		fs.writeDir(path)
-		for _, c in children do write(c, path .. "/" .. c.Name) end
+		local used = {}
+		for _, c in children do
+			local nm = uniqueName(sanitize(c.Name), used)
+			write(c, path .. "/" .. nm)
+		end
 	end
 end
 
@@ -57,8 +89,10 @@ local function unpackFile(filePath)
 		write(roots[1], base)
 	else
 		fs.writeDir(base)
+		local used = {}
 		for _, root in roots do
-			write(root, base .. "/" .. root.Name)
+			local nm = uniqueName(sanitize(root.Name), used)
+			write(root, base .. "/" .. nm)
 		end
 	end
 

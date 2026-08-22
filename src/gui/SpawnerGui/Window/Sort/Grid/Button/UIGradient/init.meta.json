@@ -1,0 +1,28 @@
+{
+  "properties": {
+    "Rotation": 90.0,
+    "Color": {
+      "ColorSequence": {
+        "keypoints": [
+          {
+            "time": 0.0,
+            "color": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          {
+            "time": 1.0,
+            "color": [
+              0.49019608,
+              0.49019608,
+              0.49019608
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "className": "UIGradient"
+}

@@ -1,0 +1,59 @@
+{
+  "properties": {
+    "FontFace": {
+      "family": "rbxasset://fonts/families/GothamSSm.json",
+      "weight": "Bold",
+      "style": "Normal",
+      "cachedFaceId": null
+    },
+    "BorderSizePixel": 0.0,
+    "Position": {
+      "UDim2": [
+        [
+          0.5,
+          0
+        ],
+        [
+          0.16299918,
+          0
+        ]
+      ]
+    },
+    "TextWrapped": true,
+    "TextSize": 20.0,
+    "BackgroundColor3": [
+      0.7843137383460999,
+      0.0,
+      0.0
+    ],
+    "Visible": false,
+    "Text": "ACCESS DENIED",
+    "Size": {
+      "UDim2": [
+        [
+          0.5,
+          0
+        ],
+        [
+          0.08149959,
+          0
+        ]
+      ]
+    },
+    "AnchorPoint": [
+      0.5,
+      0.0
+    ],
+    "TextColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "className": "TextLabel"
+}

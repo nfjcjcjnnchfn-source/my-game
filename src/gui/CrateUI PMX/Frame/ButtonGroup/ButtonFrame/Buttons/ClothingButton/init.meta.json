@@ -1,0 +1,37 @@
+{
+  "properties": {
+    "FontFace": {
+      "family": "rbxasset://fonts/families/GothamSSm.json",
+      "weight": "ExtraBold",
+      "style": "Normal",
+      "cachedFaceId": null
+    },
+    "TextSize": 13.0,
+    "BackgroundTransparency": 1.0,
+    "Text": "RIDER KIT",
+    "BackgroundColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "TextColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "LayoutOrder": 2.0,
+    "Size": {
+      "UDim2": [
+        [
+          0.0,
+          114
+        ],
+        [
+          0.0,
+          35
+        ]
+      ]
+    }
+  },
+  "className": "TextButton"
+}

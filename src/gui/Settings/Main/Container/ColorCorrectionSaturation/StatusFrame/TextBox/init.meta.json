@@ -1,0 +1,47 @@
+{
+  "properties": {
+    "FontFace": {
+      "family": "rbxasset://fonts/families/Arial.json",
+      "weight": "Bold",
+      "style": "Normal",
+      "cachedFaceId": null
+    },
+    "BorderSizePixel": 0.0,
+    "TextWrapped": true,
+    "TextScaled": true,
+    "TextSize": 50.0,
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BackgroundColor3": [
+      0.8509804606437683,
+      0.8509804606437683,
+      0.8509804606437683
+    ],
+    "PlaceholderColor3": [
+      0.699999988079071,
+      0.699999988079071,
+      0.699999988079071
+    ],
+    "TextColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Size": {
+      "UDim2": [
+        [
+          1.0,
+          0
+        ],
+        [
+          1.0,
+          0
+        ]
+      ]
+    }
+  },
+  "className": "TextBox"
+}

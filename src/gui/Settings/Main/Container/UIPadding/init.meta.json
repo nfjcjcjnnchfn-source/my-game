@@ -1,0 +1,11 @@
+{
+  "properties": {
+    "PaddingTop": {
+      "UDim": [
+        0.015,
+        0
+      ]
+    }
+  },
+  "className": "UIPadding"
+}

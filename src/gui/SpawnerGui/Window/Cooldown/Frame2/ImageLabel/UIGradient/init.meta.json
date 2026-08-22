@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "Rotation": 180.0,
+    "Transparency": {
+      "NumberSequence": {
+        "keypoints": [
+          {
+            "time": 0.0,
+            "value": 0.0,
+            "envelope": 0.0
+          },
+          {
+            "time": 0.5,
+            "value": 0.0,
+            "envelope": 0.0
+          },
+          {
+            "time": 0.501,
+            "value": 1.0,
+            "envelope": 0.0
+          },
+          {
+            "time": 1.0,
+            "value": 1.0,
+            "envelope": 0.0
+          }
+        ]
+      }
+    }
+  },
+  "className": "UIGradient"
+}

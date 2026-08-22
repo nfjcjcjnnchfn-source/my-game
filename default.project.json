@@ -14,10 +14,6 @@
       "$className": "ServerScriptService",
       "$path": "src/server"
     },
-    "ServerStorage": {
-      "$className": "ServerStorage",
-      "$path": "src/serverStorage"
-    },
     "StarterGui": {
       "$className": "StarterGui",
       "$properties": {

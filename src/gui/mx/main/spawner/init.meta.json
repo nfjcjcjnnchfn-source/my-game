@@ -1,0 +1,47 @@
+{
+  "properties": {
+    "Tags": [
+      "blob-ui-object"
+    ],
+    "Position": {
+      "UDim2": [
+        [
+          0.26446566,
+          0
+        ],
+        [
+          0.27870816,
+          0
+        ]
+      ]
+    },
+    "Visible": false,
+    "Size": {
+      "UDim2": [
+        [
+          0.45023537,
+          0
+        ],
+        [
+          0.45100898,
+          0
+        ]
+      ]
+    },
+    "BorderSizePixel": 0.0,
+    "Active": true,
+    "BackgroundTransparency": 1.0,
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "ImageContent": "rbxassetid://86789686277030"
+  },
+  "className": "ImageLabel"
+}

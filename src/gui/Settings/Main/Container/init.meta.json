@@ -1,0 +1,60 @@
+{
+  "properties": {
+    "CanvasSize": {
+      "UDim2": [
+        [
+          0.0,
+          0
+        ],
+        [
+          4.0,
+          0
+        ]
+      ]
+    },
+    "BorderSizePixel": 0.0,
+    "Position": {
+      "UDim2": [
+        [
+          0.13800004,
+          0
+        ],
+        [
+          -0.017094042,
+          0
+        ]
+      ]
+    },
+    "BackgroundTransparency": 0.3499999940395355,
+    "ScrollBarImageColor3": [
+      0.5098039507865906,
+      0.5098039507865906,
+      0.5098039507865906
+    ],
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "ScrollBarThickness": 0.0,
+    "BackgroundColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Size": {
+      "UDim2": [
+        [
+          0.7280163,
+          0
+        ],
+        [
+          1.0286622,
+          0
+        ]
+      ]
+    },
+    "Active": true
+  },
+  "className": "ScrollingFrame"
+}

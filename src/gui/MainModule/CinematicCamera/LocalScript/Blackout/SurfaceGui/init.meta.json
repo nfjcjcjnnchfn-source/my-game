@@ -1,0 +1,10 @@
+{
+  "properties": {
+    "Enabled": false,
+    "Face": "Back",
+    "SizingMode": "PixelsPerStud",
+    "ZIndexBehavior": "Sibling",
+    "ClipsDescendants": true
+  },
+  "className": "SurfaceGui"
+}

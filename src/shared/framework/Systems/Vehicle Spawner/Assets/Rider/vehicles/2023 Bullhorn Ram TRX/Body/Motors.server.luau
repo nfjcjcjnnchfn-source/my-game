@@ -1,0 +1,22 @@
+
+local d2 = Instance.new("Motor", script.Parent.Parent.Misc.D2.SS)
+local d3 = Instance.new("Motor", script.Parent.Parent.Misc.D3.SS)
+local d4 = Instance.new("Motor", script.Parent.Parent.Misc.D4.SS)
+local d5 = Instance.new("Motor", script.Parent.Parent.Misc.D5.SS)
+
+d2.MaxVelocity = 0.05
+d2.Part0 = script.Parent.D2
+d2.Part1 = d2.Parent
+
+d3.MaxVelocity = 0.05
+d3.Part0 = script.Parent.D3
+d3.Part1 = d3.Parent
+
+d4.MaxVelocity = 0.05
+d4.Part0 = script.Parent.D4
+d4.Part1 = d4.Parent
+
+d5.MaxVelocity = 0.05
+d5.Part0 = script.Parent.D5
+d5.Part1 = d5.Parent
+

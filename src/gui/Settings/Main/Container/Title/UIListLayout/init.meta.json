@@ -1,0 +1,9 @@
+{
+  "properties": {
+    "SortOrder": "LayoutOrder",
+    "VerticalAlignment": "Center",
+    "HorizontalAlignment": "Center",
+    "FillDirection": "Horizontal"
+  },
+  "className": "UIListLayout"
+}

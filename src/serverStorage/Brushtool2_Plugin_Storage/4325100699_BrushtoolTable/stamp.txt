@@ -1,1 +1,0 @@
-{"currentlyStamping":"{8b864ba1-52d7-4381-8b7a-e49e339b46a7}","ignoreInvisible":false,"ignoreWater":false}
