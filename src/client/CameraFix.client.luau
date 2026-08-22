@@ -10,8 +10,7 @@ local LERP_ALPHA = 0.18          -- how fast camera offset smooths (0.1–0.3 ra
 
 -- Current smoothing state
 local currentOffset = Vector3.new(0, 0, 0)
-
-local connection       -- we'll store the RenderStepped connection here
+local lastOffset = nil
 
 local function setupCharacter(character)
 	if not character then return end
@@ -25,13 +24,12 @@ local function setupCharacter(character)
 		return
 	end
 
-	-- Clean up previous connection if exists
-	if connection then
-		connection:Disconnect()
-		connection = nil
-	end
+	-- Clean up previous binding if exists
+	RunService:UnbindFromRenderStep("CameraFix")
+	currentOffset = Vector3.new(0, 0, 0)
+	lastOffset = nil
 
-	connection = RunService.RenderStepped:Connect(function()
+	RunService:BindToRenderStep("CameraFix", Enum.RenderPriority.Camera.Value + 1, function()
 		----------------------------------------------------------------
 		-- First-person detection (with buffer zone)
 		----------------------------------------------------------------
@@ -43,23 +41,22 @@ local function setupCharacter(character)
 		----------------------------------------------------------------
 		local targetOffset = isFirstPerson and Vector3.new(0, 0, -1.8) or Vector3.new()
 		currentOffset = currentOffset:Lerp(targetOffset, LERP_ALPHA)
-		humanoid.CameraOffset = currentOffset
+		if (currentOffset - targetOffset).Magnitude < 0.001 then
+			currentOffset = targetOffset
+		end
+		if currentOffset ~= lastOffset then
+			humanoid.CameraOffset = currentOffset
+			lastOffset = currentOffset
+		end
 
 		----------------------------------------------------------------
-		-- Reset transparency of all BaseParts
+		-- Reset transparency + handle accessories (keep gloves visible)
 		----------------------------------------------------------------
 		for _, v in character:GetChildren() do
 			if v:IsA("BasePart") then
 				v.LocalTransparencyModifier = 0
-			end
-		end
-
-		----------------------------------------------------------------
-		-- Handle accessories (keep gloves visible)
-		----------------------------------------------------------------
-		for _, acc in character:GetChildren() do
-			if acc:IsA("Accessory") then
-				local handle = acc:FindFirstChild("Handle")
+			elseif v:IsA("Accessory") then
+				local handle = v:FindFirstChild("Handle")
 				if handle then
 					local att = handle:FindFirstChildWhichIsA("Attachment")
 					local isGlove = false

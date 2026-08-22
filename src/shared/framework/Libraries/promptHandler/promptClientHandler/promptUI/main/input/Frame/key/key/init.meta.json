@@ -1,0 +1,59 @@
+{
+  "properties": {
+    "TextScaled": true,
+    "Size": {
+      "UDim2": [
+        [
+          0.8,
+          0
+        ],
+        [
+          0.8,
+          0
+        ]
+      ]
+    },
+    "TextSize": 14.0,
+    "Position": {
+      "UDim2": [
+        [
+          0.5,
+          0
+        ],
+        [
+          0.5,
+          0
+        ]
+      ]
+    },
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "AnchorPoint": [
+      0.5,
+      0.5
+    ],
+    "BackgroundColor3": [
+      0.8235294222831726,
+      0.8235294222831726,
+      0.8235294222831726
+    ],
+    "TextWrapped": true,
+    "Text": "E",
+    "TextColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "FontFace": {
+      "family": "rbxasset://fonts/families/GothamSSm.json",
+      "weight": "SemiBold",
+      "style": "Normal",
+      "cachedFaceId": null
+    },
+    "BorderSizePixel": 0.0
+  },
+  "className": "TextLabel"
+}

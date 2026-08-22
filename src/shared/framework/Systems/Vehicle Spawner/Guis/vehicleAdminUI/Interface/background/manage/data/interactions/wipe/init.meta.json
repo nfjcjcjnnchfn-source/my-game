@@ -1,0 +1,60 @@
+{
+  "properties": {
+    "TextScaled": true,
+    "Size": {
+      "UDim2": [
+        [
+          1.0,
+          0
+        ],
+        [
+          0.2777778,
+          0
+        ]
+      ]
+    },
+    "TextSize": 14.0,
+    "Position": {
+      "UDim2": [
+        [
+          0.9,
+          0
+        ],
+        [
+          0.5,
+          0
+        ]
+      ]
+    },
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "AnchorPoint": [
+      0.5,
+      0.5
+    ],
+    "BackgroundColor3": [
+      0.4705882668495178,
+      0.27843138575553894,
+      0.30588236451148987
+    ],
+    "TextWrapped": true,
+    "LayoutOrder": 3.0,
+    "TextColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "FontFace": {
+      "family": "rbxasset://fonts/families/SourceSansPro.json",
+      "weight": "Regular",
+      "style": "Normal",
+      "cachedFaceId": "rbxasset://fonts/SourceSansPro-Regular.ttf"
+    },
+    "BorderSizePixel": 0.0,
+    "Text": ""
+  },
+  "className": "TextButton"
+}

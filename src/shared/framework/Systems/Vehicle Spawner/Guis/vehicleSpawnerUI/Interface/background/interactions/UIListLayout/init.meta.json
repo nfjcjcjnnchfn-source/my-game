@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "VerticalAlignment": "Center",
+    "FillDirection": "Horizontal",
+    "HorizontalAlignment": "Center",
+    "Padding": {
+      "UDim": [
+        0.02,
+        0
+      ]
+    },
+    "SortOrder": "LayoutOrder"
+  },
+  "className": "UIListLayout"
+}

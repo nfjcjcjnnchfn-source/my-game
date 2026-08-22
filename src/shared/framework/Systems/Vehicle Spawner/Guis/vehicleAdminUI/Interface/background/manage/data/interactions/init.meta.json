@@ -1,0 +1,45 @@
+{
+  "properties": {
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "Size": {
+      "UDim2": [
+        [
+          0.24925224,
+          0
+        ],
+        [
+          0.9,
+          0
+        ]
+      ]
+    },
+    "BackgroundTransparency": 1.0,
+    "AnchorPoint": [
+      0.5,
+      0.5
+    ],
+    "Position": {
+      "UDim2": [
+        [
+          0.86299026,
+          0
+        ],
+        [
+          0.50000006,
+          0
+        ]
+      ]
+    },
+    "BorderSizePixel": 0.0,
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "className": "Frame"
+}

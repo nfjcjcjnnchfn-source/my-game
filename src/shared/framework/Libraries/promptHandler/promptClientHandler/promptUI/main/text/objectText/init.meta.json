@@ -1,0 +1,46 @@
+{
+  "properties": {
+    "ZIndex": 2.0,
+    "TextXAlignment": "Left",
+    "Size": {
+      "UDim2": [
+        [
+          0.0,
+          0
+        ],
+        [
+          1.0,
+          0
+        ]
+      ]
+    },
+    "TextSize": 14.0,
+    "Position": {
+      "UDim2": [
+        [
+          0.0,
+          0
+        ],
+        [
+          0.0,
+          -10
+        ]
+      ]
+    },
+    "AutomaticSize": "X",
+    "BackgroundTransparency": 1.0,
+    "TextColor3": [
+      0.8823530077934265,
+      0.8823530077934265,
+      0.8823530077934265
+    ],
+    "FontFace": {
+      "family": "rbxasset://fonts/families/GothamSSm.json",
+      "weight": "Medium",
+      "style": "Normal",
+      "cachedFaceId": null
+    },
+    "Text": ""
+  },
+  "className": "TextLabel"
+}

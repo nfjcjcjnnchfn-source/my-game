@@ -1,0 +1,11 @@
+{
+  "properties": {
+    "PaddingRight": {
+      "UDim": [
+        0.0,
+        10
+      ]
+    }
+  },
+  "className": "UIPadding"
+}

@@ -1,0 +1,11 @@
+{
+  "properties": {
+    "ApplyStrokeMode": "Border",
+    "Color": [
+      0.27450981736183167,
+      0.27450981736183167,
+      0.27450981736183167
+    ]
+  },
+  "className": "UIStroke"
+}

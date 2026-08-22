@@ -1,0 +1,8 @@
+{
+  "properties": {
+    "ResetOnSpawn": false,
+    "DisplayOrder": 4.0,
+    "ZIndexBehavior": "Sibling"
+  },
+  "className": "ScreenGui"
+}

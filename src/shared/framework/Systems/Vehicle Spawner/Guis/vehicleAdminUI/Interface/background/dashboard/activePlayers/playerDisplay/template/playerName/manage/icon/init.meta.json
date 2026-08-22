@@ -1,0 +1,36 @@
+{
+  "properties": {
+    "Size": {
+      "UDim2": [
+        [
+          0.21197988,
+          0
+        ],
+        [
+          0.86580086,
+          0
+        ]
+      ]
+    },
+    "BackgroundTransparency": 1.0,
+    "AnchorPoint": [
+      0.5,
+      0.5
+    ],
+    "Position": {
+      "UDim2": [
+        [
+          0.15,
+          0
+        ],
+        [
+          0.5,
+          0
+        ]
+      ]
+    },
+    "BorderSizePixel": 0.0,
+    "ImageContent": "http://www.roblox.com/asset/?id=6034328955"
+  },
+  "className": "ImageLabel"
+}

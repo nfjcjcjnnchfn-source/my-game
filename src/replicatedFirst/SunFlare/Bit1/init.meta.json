@@ -1,14 +1,5 @@
 {
   "properties": {
-    "CanTouch": false,
-    "TopSurface": "Smooth",
-    "Anchored": true,
-    "CanQuery": false,
-    "Size": [
-      1.0,
-      1.0,
-      1.0
-    ],
     "CFrame": [
       -1664.7379150390625,
       470.3582763671875,
@@ -23,9 +14,18 @@
       0.0,
       0.0
     ],
-    "CanCollide": false,
+    "Size": [
+      1.0,
+      1.0,
+      1.0
+    ],
     "BottomSurface": "Smooth",
-    "Transparency": 1.0
+    "CanCollide": false,
+    "CanQuery": false,
+    "Transparency": 1.0,
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "CanTouch": false
   },
   "className": "Part"
 }

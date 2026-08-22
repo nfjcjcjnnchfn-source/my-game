@@ -1,0 +1,8 @@
+{
+  "properties": {
+    "ResetOnSpawn": false,
+    "ScreenInsets": "DeviceSafeInsets",
+    "ZIndexBehavior": "Sibling"
+  },
+  "className": "ScreenGui"
+}

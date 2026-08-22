@@ -141,7 +141,43 @@ local economyConfig = {}
 local systemsConfig = {}
 local baseConfig = nil
 
+local didSetup = false
+
+local CLONE_TARGETS = {
+	["ReplicatedStorage"] = true,
+	["ServerStorage"] = true,
+}
+
+local function sortedByName(children)
+	local list = {}
+	for _, child in ipairs(children) do
+		table.insert(list, child)
+	end
+	table.sort(list, function(a, b)
+		return a.Name < b.Name
+	end)
+	return list
+end
+
+local function runParallel(thunks)
+	local total = #thunks
+	if total == 0 then return end
+	local completed = 0
+	for _, thunk in ipairs(thunks) do
+		task.spawn(function()
+			pcall(thunk)
+			completed += 1
+		end)
+	end
+	while completed < total do
+		task.wait()
+	end
+end
+
 function framework.setup()
+	if didSetup then return end
+	didSetup = true
+
 	local existingSystems = {}
 
 	local function safeInit(modSource, isSystem, extra)
@@ -196,38 +232,56 @@ function framework.setup()
 	local isServer = not isClient
 
 	if isClient then
-		for _, module in ipairs(librariesChildren) do
+		local libTasks = {}
+		for _, module in ipairs(sortedByName(librariesChildren)) do
 			if module:IsA("ModuleScript") and module:HasTag("client") then
-				task.spawn(processLibraryModule, module)
+				table.insert(libTasks, function()
+					processLibraryModule(module)
+				end)
 			end
 		end
+		runParallel(libTasks)
 
-		for _, clientSystem in ipairs(systemsChildren) do
-			task.spawn(processSystem, clientSystem, true)
+		local systemTasks = {}
+		for _, clientSystem in ipairs(sortedByName(systemsChildren)) do
+			table.insert(systemTasks, function()
+				processSystem(clientSystem, true)
+			end)
 		end
+		runParallel(systemTasks)
 
 		print("URBAN STUDIOS - Client Framework Loaded")
 
 	elseif isServer then
-		for _, module in ipairs(librariesChildren) do
+		local libTasks = {}
+		for _, module in ipairs(sortedByName(librariesChildren)) do
 			if module:IsA("ModuleScript") and not module:HasTag("client") then
-				task.spawn(function()
+				table.insert(libTasks, function()
 					processLibraryModule(module)
 					for serviceName, service in pairs(framework.services) do
-						local folder = module:FindFirstChild(serviceName)
-						if folder and folder:IsA("Folder") then
-							for _, item in ipairs(folder:GetChildren()) do
-								item:Clone().Parent = service
+						if CLONE_TARGETS[serviceName] then
+							local folder = module:FindFirstChild(serviceName)
+							if folder and folder:IsA("Folder") then
+								for _, item in ipairs(folder:GetChildren()) do
+									if not service:FindFirstChild(item.Name) then
+										item:Clone().Parent = service
+									end
+								end
 							end
 						end
 					end
 				end)
 			end
 		end
+		runParallel(libTasks)
 
-		for _, serverSystem in ipairs(systemsChildren) do
-			task.spawn(processSystem, serverSystem, false)
+		local systemTasks = {}
+		for _, serverSystem in ipairs(sortedByName(systemsChildren)) do
+			table.insert(systemTasks, function()
+				processSystem(serverSystem, false)
+			end)
 		end
+		runParallel(systemTasks)
 
 		print("URBAN STUDIOS - Server Framework Loaded")
 	end

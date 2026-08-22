@@ -1,0 +1,8 @@
+{
+  "properties": {
+    "NormalMapContent": "rbxassetid://78458097615899",
+    "ColorMapContent": "rbxassetid://97577136601074",
+    "TexturePack": "rbxassetid://132841780113416"
+  },
+  "className": "SurfaceAppearance"
+}

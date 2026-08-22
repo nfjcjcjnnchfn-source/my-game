@@ -14,13 +14,42 @@ Category.PROMPT_GAMEPASS = true			-- Prompt player to purchase gamepass if they 
 
 --[[ END CONFIG ]]
 
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+
+local ownershipCache = {}
+
+Players.PlayerRemoving:Connect(function(plr)
+	ownershipCache[plr.UserId] = nil
+end)
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(plr, gamePassId, wasPurchased)
+	if wasPurchased and tostring(gamePassId) == tostring(Category.GAMEPASS_ID) then
+		ownershipCache[plr.UserId] = true
+	end
+end)
+
 Category.CanPlayerSpawn = function(plr: Player): boolean
 	if Category.ACCESS == "CUSTOM" then
 		-- Program custom behavior here
 	end
 
 	if Category.ACCESS == "GAMEPASS" then
-		return game:GetService("MarketplaceService"):UserOwnsGamePassAsync(plr.UserId, Category.GAMEPASS_ID)
+		local cached = ownershipCache[plr.UserId]
+		if cached ~= nil then
+			return cached
+		end
+
+		local ok, owns = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(plr.UserId, Category.GAMEPASS_ID)
+		end)
+
+		if not ok then
+			return false
+		end
+
+		ownershipCache[plr.UserId] = owns
+		return owns
 	end
 
 	return true

@@ -45,13 +45,16 @@ local function disableMovementTemporarily(humanoid, duration)
 	movementBlockVersion += 1
 	local currentVersion = movementBlockVersion
 
+	local prevWalkSpeed = humanoid.WalkSpeed
+	local prevJumpHeight = humanoid.JumpHeight
+
 	humanoid.WalkSpeed = 0
 	humanoid.JumpHeight = 0
 
 	task.delay(duration, function()
 		if movementBlockVersion == currentVersion then
-			humanoid.WalkSpeed = 16
-			humanoid.JumpHeight = 7.2
+			humanoid.WalkSpeed = prevWalkSpeed
+			humanoid.JumpHeight = prevJumpHeight
 		end
 	end)
 end

@@ -1,0 +1,42 @@
+{
+  "properties": {
+    "Size": {
+      "UDim2": [
+        [
+          0.321,
+          0
+        ],
+        [
+          0.21947327,
+          0
+        ]
+      ]
+    },
+    "TextSize": 14.0,
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BackgroundColor3": [
+      0.05882353335618973,
+      0.05882353335618973,
+      0.05882353335618973
+    ],
+    "BackgroundTransparency": 0.10000000149011612,
+    "TextColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "FontFace": {
+      "family": "rbxasset://fonts/families/SourceSansPro.json",
+      "weight": "Regular",
+      "style": "Normal",
+      "cachedFaceId": "rbxasset://fonts/SourceSansPro-Regular.ttf"
+    },
+    "BorderSizePixel": 0.0,
+    "Text": ""
+  },
+  "className": "TextButton"
+}

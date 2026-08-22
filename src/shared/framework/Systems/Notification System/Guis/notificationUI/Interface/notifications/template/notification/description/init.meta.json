@@ -1,0 +1,55 @@
+{
+  "properties": {
+    "TextScaled": true,
+    "RichText": true,
+    "Size": {
+      "UDim2": [
+        [
+          0.98936164,
+          0
+        ],
+        [
+          0.6075,
+          0
+        ]
+      ]
+    },
+    "TextSize": 18.0,
+    "Position": {
+      "UDim2": [
+        [
+          0.5,
+          0
+        ],
+        [
+          0.393,
+          0
+        ]
+      ]
+    },
+    "AnchorPoint": [
+      0.5,
+      0.0
+    ],
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "TextWrapped": true,
+    "BackgroundTransparency": 1.0,
+    "TextColor3": [
+      0.8980392813682556,
+      0.8980392813682556,
+      0.8980392813682556
+    ],
+    "FontFace": {
+      "family": "rbxasset://fonts/families/SourceSansPro.json",
+      "weight": "SemiBold",
+      "style": "Normal",
+      "cachedFaceId": null
+    },
+    "Text": "description"
+  },
+  "className": "TextLabel"
+}
