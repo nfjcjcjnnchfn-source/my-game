@@ -2,13 +2,13 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local SOUND_DATA = {
-	Climbing = { SoundId = "", Looped = true },
-	Died = { SoundId = "" },
-	FreeFalling = { SoundId = "", Looped = true },
-	GettingUp = { SoundId = "" },
-	Jumping = { SoundId = "" },
-	Landing = { SoundId = "" },
-	Running = { SoundId = "", Looped = true, Pitch = 1.85 },
+	Climbing = { SoundId = "rbxasset://sounds/action_footsteps_plastic.mp3", Looped = true },
+	Died = { SoundId = "rbxasset://sounds/uuhhh.mp3" },
+	FreeFalling = { SoundId = "rbxasset://sounds/action_falling.mp3", Looped = true },
+	GettingUp = { SoundId = "rbxasset://sounds/action_get_up.mp3" },
+	Jumping = { SoundId = "rbxasset://sounds/action_jump.mp3" },
+	Landing = { SoundId = "rbxasset://sounds/action_jump_land.mp3" },
+	Running = { SoundId = "rbxasset://sounds/action_footsteps_plastic.mp3", Looped = true, Pitch = 1.85 },
 	Splash = { SoundId = "rbxasset://sounds/impact_water.mp3" },
 	Swimming = { SoundId = "rbxasset://sounds/action_swim.mp3", Looped = true, Pitch = 1.6 },
 }
@@ -211,7 +211,4 @@ local function playerAdded(player)
 	player.CharacterAdded:Connect(characterAdded)
 end
 
-Players.PlayerAdded:Connect(playerAdded)
-for _, player in ipairs(Players:GetPlayers()) do
-	playerAdded(player)
-end
+playerAdded(Players.LocalPlayer)

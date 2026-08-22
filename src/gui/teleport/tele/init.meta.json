@@ -12,10 +12,8 @@
         ]
       ]
     },
-    "AnchorPoint": [
-      0.5,
-      0.5
-    ],
+    "Visible": false,
+    "SelectionOrder": 2.0,
     "Position": {
       "UDim2": [
         [
@@ -28,15 +26,17 @@
         ]
       ]
     },
-    "Visible": false,
+    "AnchorPoint": [
+      0.5,
+      0.5
+    ],
+    "BackgroundTransparency": 0.550000011920929,
+    "BorderSizePixel": 0.0,
     "BackgroundColor3": [
       0.0,
       0.0,
       0.0
-    ],
-    "BackgroundTransparency": 0.550000011920929,
-    "BorderSizePixel": 0.0,
-    "SelectionOrder": 2.0
+    ]
   },
   "className": "Frame"
 }

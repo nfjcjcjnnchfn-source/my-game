@@ -1,10 +1,5 @@
 {
   "properties": {
-    "BackgroundColor3": [
-      1.0,
-      0.0,
-      0.0
-    ],
     "Size": {
       "UDim2": [
         [
@@ -17,6 +12,8 @@
         ]
       ]
     },
+    "BorderSizePixel": 0.0,
+    "SelectionOrder": 2.0,
     "Position": {
       "UDim2": [
         [
@@ -29,8 +26,11 @@
         ]
       ]
     },
-    "BorderSizePixel": 0.0,
-    "SelectionOrder": 2.0
+    "BackgroundColor3": [
+      1.0,
+      0.0,
+      0.0
+    ]
   },
   "className": "Frame"
 }

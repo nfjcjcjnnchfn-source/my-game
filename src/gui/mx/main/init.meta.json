@@ -12,9 +12,10 @@
         ]
       ]
     },
-    "AnchorPoint": [
-      0.5,
-      0.5
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
     ],
     "Position": {
       "UDim2": [
@@ -28,21 +29,20 @@
         ]
       ]
     },
+    "AnchorPoint": [
+      0.5,
+      0.5
+    ],
+    "BackgroundTransparency": 1.0,
+    "BorderSizePixel": 0.0,
     "Tags": [
       "blob-ui-object"
-    ],
-    "BorderColor3": [
-      0.0,
-      0.0,
-      0.0
     ],
     "BackgroundColor3": [
       1.0,
       1.0,
       1.0
-    ],
-    "BackgroundTransparency": 1.0,
-    "BorderSizePixel": 0.0
+    ]
   },
   "className": "Frame"
 }

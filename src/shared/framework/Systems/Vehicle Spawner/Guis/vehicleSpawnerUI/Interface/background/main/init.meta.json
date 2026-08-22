@@ -1,10 +1,5 @@
 {
   "properties": {
-    "BackgroundColor3": [
-      0.05882353335618973,
-      0.05882353335618973,
-      0.05882353335618973
-    ],
     "Size": {
       "UDim2": [
         [
@@ -17,11 +12,16 @@
         ]
       ]
     },
-    "BackgroundTransparency": 0.10000000149011612,
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
     "AnchorPoint": [
       0.5,
       0.5
     ],
+    "BackgroundTransparency": 0.10000000149011612,
     "Position": {
       "UDim2": [
         [
@@ -35,10 +35,10 @@
       ]
     },
     "BorderSizePixel": 0.0,
-    "BorderColor3": [
-      0.0,
-      0.0,
-      0.0
+    "BackgroundColor3": [
+      0.05882353335618973,
+      0.05882353335618973,
+      0.05882353335618973
     ]
   },
   "className": "Frame"

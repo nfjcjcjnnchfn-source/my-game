@@ -1,10 +1,6 @@
 {
   "properties": {
-    "BackgroundColor3": [
-      1.0,
-      1.0,
-      1.0
-    ],
+    "TextSize": 14.0,
     "Size": {
       "UDim2": [
         [
@@ -17,20 +13,24 @@
         ]
       ]
     },
-    "BackgroundTransparency": 1.0,
-    "TextColor3": [
-      0.0,
-      0.0,
-      0.0
-    ],
     "FontFace": {
       "family": "rbxasset://fonts/families/SourceSansPro.json",
       "weight": "Regular",
       "style": "Normal",
       "cachedFaceId": "rbxasset://fonts/SourceSansPro-Regular.ttf"
     },
-    "TextSize": 14.0,
-    "TextTransparency": 1.0
+    "TextColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BackgroundTransparency": 1.0,
+    "TextTransparency": 1.0,
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ]
   },
   "className": "TextButton"
 }

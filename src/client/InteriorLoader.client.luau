@@ -1,12 +1,28 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
-local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 
 local checkInterval = 0.5
 local currentZone = nil
+
+local Interiors = ReplicatedStorage:WaitForChild("Interiors")
+local InteriorZones = Workspace:WaitForChild("InteriorZones")
+local LoadedInteriors = Workspace:WaitForChild("LoadedInteriors")
+
+local character = nil
+local rootPart = nil
+
+local function onCharacterAdded(newCharacter)
+	character = newCharacter
+	rootPart = newCharacter:WaitForChild("HumanoidRootPart")
+end
+
+if player.Character then
+	onCharacterAdded(player.Character)
+end
+player.CharacterAdded:Connect(onCharacterAdded)
 
 local function isPlayerInZone(playerPosition, zone)
 	local zoneCFrame = zone.CFrame
@@ -20,27 +36,26 @@ local function isPlayerInZone(playerPosition, zone)
 end
 
 local function loadInterior(interiorName)
-	local interior = ReplicatedStorage.Interiors:FindFirstChild(interiorName)
+	local interior = Interiors:FindFirstChild(interiorName)
 	if interior then
 		local clonedInterior = interior:Clone()
-		clonedInterior.Parent = Workspace.LoadedInteriors
+		clonedInterior.Parent = LoadedInteriors
 		clonedInterior.Name = interiorName
 	end
 end
 
 local function unloadInterior(interiorName)
-	local loadedInterior = Workspace.LoadedInteriors:FindFirstChild(interiorName)
+	local loadedInterior = LoadedInteriors:FindFirstChild(interiorName)
 	if loadedInterior then
 		loadedInterior:Destroy()
 	end
 end
 
 local function checkProximity()
-	local character = player.Character or player.CharacterAdded:Wait()
-	if not character or not character:FindFirstChild("HumanoidRootPart") then return end
-	local playerPosition = character.HumanoidRootPart.Position
+	if not character or not rootPart or not rootPart.Parent then return end
+	local playerPosition = rootPart.Position
 
-	for _, zone in ipairs(Workspace.InteriorZones:GetChildren()) do
+	for _, zone in ipairs(InteriorZones:GetChildren()) do
 		if zone:IsA("BasePart") then
 			local inZone = isPlayerInZone(playerPosition, zone)
 			if inZone and currentZone ~= zone.Name then
@@ -57,6 +72,7 @@ local function checkProximity()
 	end
 end
 
-RunService.RenderStepped:Connect(function()
+while true do
 	checkProximity()
-end)
+	task.wait(checkInterval)
+end
