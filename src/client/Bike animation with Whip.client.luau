@@ -112,14 +112,21 @@ local function resetAll()
 	mobileSteer, mobileThrottle = 0, 0
 end
 
+local AIRBORNE_RAY = Vector3.new(0, -7, 0)
+local airborneParams = RaycastParams.new()
+airborneParams.FilterType = Enum.RaycastFilterType.Exclude
+local airborneFilterBike, airborneFilterChar
+
 local function isFullyAirborne(seat)
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = {seat.Parent, player.Character}
-	local result = Workspace:Raycast(seat.Position, Vector3.new(0, -7, 0), params)
+	local bike = seat.Parent
+	local char = player.Character
+	if airborneFilterBike ~= bike or airborneFilterChar ~= char then
+		airborneFilterBike, airborneFilterChar = bike, char
+		airborneParams.FilterDescendantsInstances = {bike, char}
+	end
+	local result = Workspace:Raycast(seat.Position, AIRBORNE_RAY, airborneParams)
 	return result == nil
 end
-
 
 local function connectMobileSupport()
 	local pGui = player:WaitForChild("PlayerGui")
@@ -177,7 +184,6 @@ local function handleGroundAnimations(seat)
 	end
 end
 
-
 RunService.RenderStepped:Connect(function(dt)
 	if not humanoid then return end
 
@@ -204,14 +210,16 @@ RunService.RenderStepped:Connect(function(dt)
 
 
 	local isL3Down = false
-	local gamepads = UserInputService:GetConnectedGamepads()
-	if #gamepads > 0 then
-		local state = UserInputService:GetGamepadState(gamepads[1])
-		for _, input in ipairs(state) do
-			-- Verifichiamo il KeyCode corretto per l'analogico sinistro
-			if input.KeyCode == Enum.KeyCode.Thumbstick1 then 
-				if input.Position.Y <= L3_LOWER_THRESHOLD then
-					isL3Down = true
+	if UserInputService.GamepadEnabled then
+		local gamepads = UserInputService:GetConnectedGamepads()
+		if #gamepads > 0 then
+			local state = UserInputService:GetGamepadState(gamepads[1])
+			for _, input in ipairs(state) do
+				-- Verifichiamo il KeyCode corretto per l'analogico sinistro
+				if input.KeyCode == Enum.KeyCode.Thumbstick1 then 
+					if input.Position.Y <= L3_LOWER_THRESHOLD then
+						isL3Down = true
+					end
 				end
 			end
 		end

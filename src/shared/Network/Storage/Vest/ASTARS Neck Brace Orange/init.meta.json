@@ -1,6 +1,5 @@
 {
   "properties": {
-    "AccessoryType": "Neck",
     "AttachmentPoint": [
       0.0044956207275390625,
       0.12483716011047363,
@@ -14,7 +13,8 @@
       0.0,
       0.0,
       -1.0
-    ]
+    ],
+    "AccessoryType": "Neck"
   },
   "className": "Accessory"
 }

@@ -12,8 +12,6 @@
         ]
       ]
     },
-    "BorderSizePixel": 0.0,
-    "SelectionOrder": 2.0,
     "Position": {
       "UDim2": [
         [
@@ -26,6 +24,8 @@
         ]
       ]
     },
+    "SelectionOrder": 2.0,
+    "BorderSizePixel": 0.0,
     "BackgroundColor3": [
       1.0,
       0.0,

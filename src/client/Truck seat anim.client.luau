@@ -21,7 +21,7 @@ local function findVehicleSeat(part)
 	return nil
 end
 
-player.CharacterAdded:Connect(function(character)
+local function setupCharacter(character)
 	humanoid = character:WaitForChild("Humanoid")
 	local animator = humanoid:WaitForChild("Animator")
 
@@ -30,19 +30,24 @@ player.CharacterAdded:Connect(function(character)
 	animTrack = animator:LoadAnimation(anim)
 	animTrack.Priority = Enum.AnimationPriority.Action2
 	animTrack.Looped = true
+end
 
-	RunService.RenderStepped:Connect(function()
-		if not humanoid or not animTrack then return end
+player.CharacterAdded:Connect(setupCharacter)
+if player.Character then
+	setupCharacter(player.Character)
+end
 
-		local seat = findVehicleSeat(humanoid.SeatPart)
-		if seat and seat.Color == TARGET_COLOR then
-			if not animTrack.IsPlaying then
-				animTrack:Play()
-			end
-		else
-			if animTrack.IsPlaying then
-				animTrack:Stop()
-			end
+RunService.RenderStepped:Connect(function()
+	if not humanoid or not animTrack then return end
+
+	local seat = findVehicleSeat(humanoid.SeatPart)
+	if seat and seat.Color == TARGET_COLOR then
+		if not animTrack.IsPlaying then
+			animTrack:Play()
 		end
-	end)
+	else
+		if animTrack.IsPlaying then
+			animTrack:Stop()
+		end
+	end
 end)
