@@ -705,10 +705,21 @@ end
 
 local function DetachCountdownGateWeld(rd)
 	if not rd then return end
+	if rd._countdownWelds then
+		for _, _w in ipairs(rd._countdownWelds) do
+			if _w and _w.Parent then _w:Destroy() end
+		end
+		rd._countdownWelds = nil
+	end
 	if rd._countdownGateWeld and rd._countdownGateWeld.Parent then
 		rd._countdownGateWeld:Destroy()
 	end
 	rd._countdownGateWeld = nil
+	if rd._countdownAnchorMap and rd._bikeModel and rd._bikeModel.Parent then
+		SetBikeAnchored(rd._bikeModel, false, rd._countdownAnchorMap)
+	end
+	rd._countdownAnchorMap = nil
+	rd._weldInFlight = nil
 end
 
 TeleportToExitSpawn = function(player, race)
@@ -1125,9 +1136,13 @@ local function WeldOneBikeToGate(race, rd, userId)
 	local primary = rd._bikeModel.PrimaryPart
 	if not (primary and primary.Parent) then return false end
 	if rd._countdownAnchored then return false end
+	if rd._weldInFlight then return false end
 	if race._greenReleased then return false end
 	local gateSlot = rd.GateSlot and race._gateSlotParts and race._gateSlotParts[rd.GateSlot]
 	if not (gateSlot and gateSlot.Parent) then return false end
+
+	rd._weldInFlight = true
+	local _weldBikeRef = rd._bikeModel
 
 	pcall(function() primary:SetNetworkOwner(nil) end)
 
@@ -1154,7 +1169,18 @@ local function WeldOneBikeToGate(race, rd, userId)
 	-- The gyro-arm loop above can yield up to 2s: if the green release fired
 	-- during the wait, welding now would bolt the bike to the gate with
 	-- nothing left to unweld it.
-	if race._greenReleased or race._destroyed then return false end
+	if race._greenReleased or race._destroyed then
+		rd._weldInFlight = nil
+		return false
+	end
+	if rd._countdownAnchored
+		or rd._bikeModel ~= _weldBikeRef
+		or not (rd._bikeModel and rd._bikeModel.Parent)
+		or not primary.Parent
+		or not gateSlot.Parent then
+		rd._weldInFlight = nil
+		return false
+	end
 
 	print(string.format("[MX-DEBUG] gyro-state userId=%d phase=pre-freeze leanMaxTorque=%s steerMaxTorque=%s motorMaxTorque=%s",
 		userId,
@@ -1214,11 +1240,14 @@ local function WeldOneBikeToGate(race, rd, userId)
 	wc.Part1 = gateSlot
 	wc.Parent = primary
 	rd._countdownGateWeld = wc
+	rd._countdownWelds = rd._countdownWelds or {}
+	rd._countdownWelds[#rd._countdownWelds + 1] = wc
 
 	if rd._aerialAlign and rd._aerialAlign.Parent then
 		rd._aerialAlign.Enabled = false
 	end
 	rd._countdownAnchored = true
+	rd._weldInFlight = nil
 
 	race._countdownBikeAnchors = race._countdownBikeAnchors or {}
 	race._countdownBikeAnchors[#race._countdownBikeAnchors + 1] = true
@@ -1386,12 +1415,16 @@ SpawnAerialBike = function(race, player, gatePart)
 	task.spawn(function()
 		for _ = 1, 4 do
 			task.wait(2)
+			if race._destroyed then return end
+			if rd._bikeModel ~= nil and rd._bikeModel ~= bike then return end
+			if race.Phase ~= PHASE_INTERMISSION and race.Phase ~= PHASE_GATE_PICK then return end
 			if not (bike.Parent and vSeat.Parent and humanoid.Parent) then return end
 			if vSeat.Occupant ~= humanoid then return end
 			local pg = player:FindFirstChild("PlayerGui")
 			if pg and pg:FindFirstChild("Interface") then return end
 			local tunerNow = bike:FindFirstChild("Tuner")
 			if tunerNow and tunerNow:FindFirstChild("Plugins") then continue end
+			if rd._countdownAnchored or rd._countdownGateWeld or rd._weldInFlight then continue end
 			warn(string.format("[F2] Interface missing for %s — re-seating to re-arm chassis", player.Name))
 			humanoid.Sit = false
 			task.wait(0.4)
@@ -1422,6 +1455,15 @@ end
 
 DestroyRaceBike = function(rd)
 	if not rd then return end
+	if rd._countdownWelds then
+		for _, _w in ipairs(rd._countdownWelds) do
+			if _w and _w.Parent then _w:Destroy() end
+		end
+	end
+	if rd._countdownGateWeld and rd._countdownGateWeld.Parent then rd._countdownGateWeld:Destroy() end
+	if rd._countdownAnchorMap and rd._bikeModel and rd._bikeModel.Parent then
+		SetBikeAnchored(rd._bikeModel, false, rd._countdownAnchorMap)
+	end
 	if rd._aerialAlign and rd._aerialAlign.Parent then rd._aerialAlign:Destroy() end
 	if rd._aerialAttachment and rd._aerialAttachment.Parent then rd._aerialAttachment:Destroy() end
 	-- Only destroy race-spawned clones; AddRacer primes the player's personal
@@ -1435,6 +1477,9 @@ DestroyRaceBike = function(rd)
 	rd._bikeSeat = nil
 	rd._countdownAnchored = nil
 	rd._countdownGateWeld = nil
+	rd._countdownWelds = nil
+	rd._countdownAnchorMap = nil
+	rd._weldInFlight = nil
 	rd._landWeldPending = nil
 end
 
@@ -1640,7 +1685,6 @@ HandleOverflow = function(race)
 end
 
 local function StartGateZoneMonitor(race)
-	if race._gateZoneMonitorGen then return end
 	local thisGen = (race._gateZoneMonitorGen or 0) + 1
 	race._gateZoneMonitorGen = thisGen
 
@@ -1655,7 +1699,7 @@ local function StartGateZoneMonitor(race)
 
 			for userId, rd in pairs(race.Racers) do
 				if rd.GateSlot and not rd.DNF then
-					if not rd._countdownAnchored and not rd._landWeldPending
+					if not rd._countdownAnchored and not rd._landWeldPending and not rd._weldInFlight
 						and rd._bikeModel and rd._bikeModel.Parent then
 						local primary = rd._bikeModel.PrimaryPart
 						local gatePart = race._gateSlotParts[rd.GateSlot]
@@ -3252,6 +3296,10 @@ StartGateSelect = function(race)
 	end
 	race._gateDropped = false
 	race._greenReleased = false
+	for _, _rd in pairs(race.Racers) do
+		_rd._weldInFlight = nil
+		_rd._landWeldPending = nil
+	end
 	-- Race is past the join window: pull its announce card everywhere.
 	RaceAnnounceClose:FireAllClients({ RaceId = race.RaceId })
 
@@ -3335,7 +3383,15 @@ StartCountdown = function(race)
 							local _gateY = race._gateSlotParts[_rd.GateSlot].Position.Y
 							local _v = _primary.AssemblyLinearVelocity
 							if (_primary.Position.Y - _gateY <= 3) and (_v.Y > -8) then
-								WeldOneBikeToGate(race, _rd, userId)
+								if not _rd._weldInFlight then
+									local _wRd, _wId, _wBike = _rd, userId, _rd._bikeModel
+									task.spawn(function()
+										if _wRd._bikeModel == _wBike and _wBike and _wBike.Parent then
+											WeldOneBikeToGate(race, _wRd, _wId)
+										end
+									end)
+								end
+								_allDone = false
 								print(string.format("[MX-DEBUG] Touchdown anchor: userId=%d", userId))
 							else
 								_allDone = false
@@ -3362,7 +3418,7 @@ StartCountdown = function(race)
 			local _gateSlot = _rd.GateSlot and race._gateSlotParts and race._gateSlotParts[_rd.GateSlot]
 			if _primary and _gateSlot and (_primary.Position.Y - _gateSlot.Position.Y > 3) then
 				FreezeBikePhysics(_bikeModel)
-				_primary.Anchored = true
+				_rd._countdownAnchorMap = SetBikeAnchored(_bikeModel, true)
 				_rd._countdownAnchored = true
 				race._countdownBikeAnchors = race._countdownBikeAnchors or {}
 				race._countdownBikeAnchors[#race._countdownBikeAnchors + 1] = true
@@ -3427,7 +3483,7 @@ StartCountdown = function(race)
 		UnlockRacers(race)
 
 		for userId, rd in pairs(race.Racers) do
-			if rd._countdownGateWeld then rd._countdownGateWeld:Destroy(); rd._countdownGateWeld = nil end
+			rd._weldInFlight = nil
 			if rd._bikeModel and rd._bikeModel.Parent then
 				local primary = rd._bikeModel.PrimaryPart
 				if primary and primary.Parent then
@@ -3437,9 +3493,19 @@ StartCountdown = function(race)
 					local _gateSlotRelease = rd.GateSlot and race._gateSlotParts and race._gateSlotParts[rd.GateSlot]
 					local _gateYRelease = _gateSlotRelease and _gateSlotRelease.Position.Y or -1
 					local _primaryYBefore = primary.Position.Y
+					if rd._countdownWelds then
+						for _, _w in ipairs(rd._countdownWelds) do
+							if _w and _w.Parent then _w:Destroy() end
+						end
+						rd._countdownWelds = nil
+					end
 					if rd._countdownGateWeld and rd._countdownGateWeld.Parent then
 						rd._countdownGateWeld:Destroy()
-					elseif rd._countdownAnchored then
+					end
+					if rd._countdownAnchorMap then
+						SetBikeAnchored(rd._bikeModel, false, rd._countdownAnchorMap)
+						rd._countdownAnchorMap = nil
+					elseif primary.Anchored then
 						primary.Anchored = false
 					end
 					rd._countdownGateWeld = nil
@@ -3509,6 +3575,17 @@ StartCountdown = function(race)
 						if attachRef and attachRef.Parent then attachRef:Destroy() end
 					end)
 				end
+			else
+				if rd._countdownWelds then
+					for _, _w in ipairs(rd._countdownWelds) do
+						if _w and _w.Parent then _w:Destroy() end
+					end
+					rd._countdownWelds = nil
+				end
+				if rd._countdownGateWeld and rd._countdownGateWeld.Parent then rd._countdownGateWeld:Destroy() end
+				rd._countdownGateWeld = nil
+				rd._countdownAnchored = nil
+				rd._countdownAnchorMap = nil
 			end
 		end
 
@@ -3683,8 +3760,18 @@ EndRace = function(race)
 	race._pausedPhase = nil
 	UnlockRacers(race)
 	for _, rd in pairs(race.Racers) do
+		rd._weldInFlight = nil
+		if rd._countdownWelds then
+			for _, _w in ipairs(rd._countdownWelds) do
+				if _w and _w.Parent then _w:Destroy() end
+			end
+			rd._countdownWelds = nil
+		end
 		if rd._countdownGateWeld then rd._countdownGateWeld:Destroy(); rd._countdownGateWeld = nil end
-		if rd._countdownAnchored and rd._bikeModel and rd._bikeModel.PrimaryPart then
+		if rd._countdownAnchorMap and rd._bikeModel and rd._bikeModel.Parent then
+			SetBikeAnchored(rd._bikeModel, false, rd._countdownAnchorMap)
+			rd._countdownAnchorMap = nil
+		elseif rd._countdownAnchored and rd._bikeModel and rd._bikeModel.PrimaryPart then
 			rd._bikeModel.PrimaryPart.Anchored = false
 		end
 		rd._countdownAnchored = nil
@@ -4691,15 +4778,27 @@ AdminCommand.OnServerEvent:Connect(function(player, data)
 			race._greenReleased = true
 			UnlockRacers(race)
 			for userId, rd in pairs(race.Racers) do
+				rd._weldInFlight = nil
+				if rd._countdownWelds then
+					for _, _w in ipairs(rd._countdownWelds) do
+						if _w and _w.Parent then _w:Destroy() end
+					end
+					rd._countdownWelds = nil
+				end
 				if rd._countdownGateWeld then rd._countdownGateWeld:Destroy(); rd._countdownGateWeld = nil end
 				if rd._bikeModel and rd._bikeModel.Parent then
 					local primary = rd._bikeModel.PrimaryPart
 					if primary and primary.Parent then
-						if rd._countdownAnchored then primary.Anchored = false end
+						if rd._countdownAnchorMap then
+							SetBikeAnchored(rd._bikeModel, false, rd._countdownAnchorMap)
+						elseif primary.Anchored then
+							primary.Anchored = false
+						end
 						local owner = Players:GetPlayerByUserId(userId)
 						if owner then pcall(function() primary:SetNetworkOwner(owner) end) end
 					end
 				end
+				rd._countdownAnchorMap = nil
 				rd._countdownAnchored = nil
 				if rd._aerialAlign and rd._aerialAlign.Parent then rd._aerialAlign:Destroy() end
 				if rd._aerialAttachment and rd._aerialAttachment.Parent then rd._aerialAttachment:Destroy() end
@@ -4742,8 +4841,7 @@ AdminCommand.OnServerEvent:Connect(function(player, data)
 			for _, rd in pairs(race.Racers) do
 				local _prim = rd._bikeModel and rd._bikeModel.PrimaryPart
 				if _prim and not _prim.Anchored then
-					_prim.Anchored = true
-					race._pauseAnchored[#race._pauseAnchored + 1] = _prim
+					race._pauseAnchored[#race._pauseAnchored + 1] = { rd._bikeModel, SetBikeAnchored(rd._bikeModel, true) }
 				end
 			end
 			StopPositionUpdates(race)
@@ -4770,8 +4868,9 @@ AdminCommand.OnServerEvent:Connect(function(player, data)
 			race._pausedPhase = nil
 			UnlockRacers(race)
 			if race._pauseAnchored then
-				for _, _prim in ipairs(race._pauseAnchored) do
-					if _prim.Parent then _prim.Anchored = false end
+				for _, _entry in ipairs(race._pauseAnchored) do
+					local _model, _map = _entry[1], _entry[2]
+					if _model and _model.Parent then SetBikeAnchored(_model, false, _map) end
 				end
 				race._pauseAnchored = nil
 			end

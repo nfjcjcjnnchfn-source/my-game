@@ -1,24 +1,9 @@
 {
   "properties": {
-    "Size": {
-      "UDim2": [
-        [
-          0.45023537,
-          0
-        ],
-        [
-          0.45100898,
-          0
-        ]
-      ]
-    },
     "Tags": [
       "blob-ui-object"
     ],
-    "ImageContent": "rbxassetid://86789686277030",
-    "BorderSizePixel": 0.0,
     "Active": true,
-    "Visible": false,
     "BackgroundTransparency": 1.0,
     "Position": {
       "UDim2": [
@@ -32,16 +17,31 @@
         ]
       ]
     },
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
     "BackgroundColor3": [
       1.0,
       1.0,
       1.0
     ],
-    "BorderColor3": [
-      0.0,
-      0.0,
-      0.0
-    ]
+    "Size": {
+      "UDim2": [
+        [
+          0.45023537,
+          0
+        ],
+        [
+          0.45100898,
+          0
+        ]
+      ]
+    },
+    "BorderSizePixel": 0.0,
+    "ImageContent": "rbxassetid://86789686277030",
+    "Visible": false
   },
   "className": "ImageLabel"
 }

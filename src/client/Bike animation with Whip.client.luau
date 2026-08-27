@@ -3,7 +3,6 @@ local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local UserInputService = game:GetService("UserInputService")
-local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 
 local player = Players.LocalPlayer
 
@@ -16,45 +15,22 @@ local HIGH_SPEED_THRESHOLD = 200 / 3.6
 local AIR_HOLD_TIME = 0.2
 local AIR_FORCE_TIME = 2
 
-local PUBLISHED_ANIMS = {
-	Mount         = "rbxassetid://133773573902313",
-	Idle          = "rbxassetid://133773573902313",
-	Forward       = "rbxassetid://133773573902313",
-	Backward      = "rbxassetid://133773573902313",
-	Left          = "rbxassetid://133773573902313",
-	Right         = "rbxassetid://133773573902313",
-	Air           = "rbxassetid://133773573902313",
-	HighSpeed     = "rbxassetid://133773573902313",
-	LeftControl   = "rbxassetid://133773573902313",
-	TurnLeftIdle  = "rbxassetid://133773573902313",
-	TurnRightIdle = "rbxassetid://133773573902313",
-	StartMoving   = "rbxassetid://133773573902313",
-	AirRight      = "rbxassetid://133773573902313",
-	AirLeft       = "rbxassetid://133773573902313"
+local ANIMS = {
+	Mount         = "rbxassetid://92586616092350",
+	Idle          = "rbxassetid://128325003537947",
+	Forward       = "rbxassetid://121479475204843",
+	Backward      = "rbxassetid://111158082490557",
+	Left          = "rbxassetid://92392057408751",
+	Right         = "rbxassetid://140013865927122",
+	Air           = "rbxassetid://135149819618633",
+	HighSpeed     = "rbxassetid://115669340153571",
+	LeftControl   = "rbxassetid://107997714416089",
+	TurnLeftIdle  = "rbxassetid://114686734308308",
+	TurnRightIdle = "rbxassetid://136440701592996",
+	StartMoving   = "rbxassetid://74951129185380",
+	AirRight      = "rbxassetid://91930325084194",
+	AirLeft       = "rbxassetid://76769743258447"
 }
-
-local LOCAL_PREVIEW_ENABLED = true
-local LOCAL_PREVIEW_NAME = "BikeRide"
-
-local ANIMS = table.clone(PUBLISHED_ANIMS)
-
-local function resolveLocalPreview()
-	if not LOCAL_PREVIEW_ENABLED then warn("[BikeAnim] preview dimatikan") return end
-	if not RunService:IsStudio() then return end
-	local folder = ReplicatedStorage:FindFirstChild("LocalAnimSaves")
-	if not folder then warn("[BikeAnim] ReplicatedStorage.LocalAnimSaves tidak ada") return end
-	local ks = folder:FindFirstChild(LOCAL_PREVIEW_NAME)
-	if not ks or not ks:IsA("KeyframeSequence") then warn("[BikeAnim] KeyframeSequence " .. LOCAL_PREVIEW_NAME .. " tidak ada") return end
-	local ok, hash = pcall(function()
-		return KeyframeSequenceProvider:RegisterKeyframeSequence(ks)
-	end)
-	if not ok then warn("[BikeAnim] RegisterKeyframeSequence ditolak: " .. tostring(hash)) return end
-	if not hash then warn("[BikeAnim] hash kosong") return end
-	for slot in pairs(ANIMS) do
-		ANIMS[slot] = hash
-	end
-	warn("[BikeAnim] Local preview aktif — semua slot pakai " .. LOCAL_PREVIEW_NAME .. ": " .. tostring(hash))
-end
 
 local IGNORED_COLORS = {
 	Color3.fromRGB(0,255,0),
@@ -128,6 +104,7 @@ local function isFullyAirborne(seat)
 	return result == nil
 end
 
+
 local function connectMobileSupport()
 	local pGui = player:WaitForChild("PlayerGui")
 	local function bind(obj)
@@ -183,6 +160,7 @@ local function handleGroundAnimations(seat)
 		end
 	end
 end
+
 
 RunService.RenderStepped:Connect(function(dt)
 	if not humanoid then return end
@@ -263,6 +241,5 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 connectMobileSupport()
-resolveLocalPreview()
 if player.Character then setupCharacter(player.Character) end
 player.CharacterAdded:Connect(setupCharacter)

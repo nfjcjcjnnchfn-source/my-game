@@ -1,29 +1,13 @@
 {
   "properties": {
-    "Size": [
-      1.5922276973724365,
-      0.8380207419395447,
-      1.8002351522445679
-    ],
-    "AudioCanCollide": false,
     "UnscaledVolInertiaDiags": [
       0.037068113684654236,
       0.07230386137962341,
       0.03878108784556389
     ],
+    "TextureContent": "rbxassetid://92539242113756",
+    "AudioCanCollide": false,
     "UnscaledVolume": 0.19801051914691925,
-    "MeshContent": "rbxassetid://82211870721759",
-    "InitialSize": [
-      1.5413627624511719,
-      0.6401991844177246,
-      1.5791536569595337
-    ],
-    "CanCollide": false,
-    "UnscaledVolInertiaOffDiags": [
-      -5.061885531176813e-6,
-      0.000015566038200631738,
-      0.0025451667606830597
-    ],
     "CFrame": [
       -86.17581176757812,
       0.4190101623535156,
@@ -38,13 +22,29 @@
       0.0,
       0.0
     ],
-    "InertiaMigrated": false,
+    "InitialSize": [
+      1.5413627624511719,
+      0.6401991844177246,
+      1.5791536569595337
+    ],
+    "UnscaledVolInertiaOffDiags": [
+      -5.061885531176813e-6,
+      0.000015566038200631738,
+      0.0025451667606830597
+    ],
     "UnscaledCofm": [
       -0.0005825259140692651,
       0.13869434595108032,
       -0.012495273724198341
     ],
-    "TextureContent": "rbxassetid://92539242113756"
+    "InertiaMigrated": false,
+    "Size": [
+      1.5922276973724365,
+      0.8380207419395447,
+      1.8002351522445679
+    ],
+    "MeshContent": "rbxassetid://82211870721759",
+    "CanCollide": false
   },
   "className": "MeshPart"
 }
