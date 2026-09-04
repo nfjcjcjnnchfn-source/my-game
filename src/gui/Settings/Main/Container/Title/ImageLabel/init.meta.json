@@ -1,6 +1,7 @@
 {
   "properties": {
-    "BorderSizePixel": 0.0,
+    "ImageContent": "rbxassetid://17124529105",
+    "LayoutOrder": -1.0,
     "Position": {
       "UDim2": [
         [
@@ -14,18 +15,6 @@
       ]
     },
     "BackgroundTransparency": 1.0,
-    "ImageContent": "rbxassetid://17124529105",
-    "ScaleType": "Fit",
-    "BorderColor3": [
-      0.0,
-      0.0,
-      0.0
-    ],
-    "BackgroundColor3": [
-      1.0,
-      1.0,
-      1.0
-    ],
     "Size": {
       "UDim2": [
         [
@@ -38,7 +27,21 @@
         ]
       ]
     },
-    "LayoutOrder": -1.0
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "Sink": {
+      "Enum": 0
+    },
+    "BorderSizePixel": 0.0,
+    "ScaleType": "Fit",
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ]
   },
   "className": "ImageLabel"
 }

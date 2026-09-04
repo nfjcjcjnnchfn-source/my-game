@@ -6,7 +6,7 @@
       "style": "Normal",
       "cachedFaceId": "rbxasset://fonts/SourceSansPro-Regular.ttf"
     },
-    "BorderSizePixel": 0.0,
+    "Text": "",
     "Position": {
       "UDim2": [
         [
@@ -19,19 +19,9 @@
         ]
       ]
     },
-    "TextSize": 14.0,
-    "Visible": false,
-    "Text": "",
-    "BackgroundColor3": [
-      0.19607843458652496,
-      0.19607843458652496,
-      0.19607843458652496
-    ],
-    "TextColor3": [
-      0.0,
-      0.0,
-      0.0
-    ],
+    "Sink": {
+      "Enum": 1
+    },
     "Size": {
       "UDim2": [
         [
@@ -43,7 +33,20 @@
           150
         ]
       ]
-    }
+    },
+    "BackgroundColor3": [
+      0.19607843458652496,
+      0.19607843458652496,
+      0.19607843458652496
+    ],
+    "TextColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BorderSizePixel": 0.0,
+    "TextSize": 14.0,
+    "Visible": false
   },
   "className": "TextButton"
 }

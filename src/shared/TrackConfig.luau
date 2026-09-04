@@ -406,6 +406,7 @@ TrackConfig.Tracks = {
 			"LEDVILLEMX_CP33",
 			"LEDVILLEMX_CP34",
 			"LEDVILLEMX_CP35",
+			"LEDVILLEMX_CP36",
 		},
 
 		GateSlotNames = {
@@ -741,6 +742,7 @@ TrackConfig.Tracks = {
 			"WILDFIREMX_CP45",
 			"WILDFIREMX_CP46",
 			"WILDFIREMX_CP47",
+			"WILDFIREMX_CP48",
 		},
 
 		GateSlotNames = {

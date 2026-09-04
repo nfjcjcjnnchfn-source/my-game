@@ -6,7 +6,6 @@
       "style": "Normal",
       "cachedFaceId": null
     },
-    "BorderSizePixel": 0.0,
     "Position": {
       "UDim2": [
         [
@@ -19,18 +18,26 @@
         ]
       ]
     },
-    "TextWrapped": true,
-    "TextScaled": true,
-    "TextSize": 14.0,
-    "BackgroundTransparency": 1.0,
-    "BackgroundColor3": [
+    "TextColor3": [
       1.0,
       1.0,
       1.0
     ],
+    "BorderSizePixel": 0.0,
+    "TextSize": 14.0,
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
     "Text": "X",
-    "Tags": [
-      "blob-ui-object"
+    "TextWrapped": true,
+    "Sink": {
+      "Enum": 0
+    },
+    "AnchorPoint": [
+      0.5,
+      0.5
     ],
     "Size": {
       "UDim2": [
@@ -44,20 +51,16 @@
         ]
       ]
     },
-    "AnchorPoint": [
-      0.5,
-      0.5
+    "TextScaled": true,
+    "Tags": [
+      "blob-ui-object"
     ],
-    "TextColor3": [
+    "BackgroundColor3": [
       1.0,
       1.0,
       1.0
     ],
-    "BorderColor3": [
-      0.0,
-      0.0,
-      0.0
-    ]
+    "BackgroundTransparency": 1.0
   },
   "className": "TextLabel"
 }

@@ -1,8 +1,0 @@
-{
-  "properties": {
-    "VerticalAlignment": "Center",
-    "FillDirection": "Horizontal",
-    "SortOrder": "LayoutOrder"
-  },
-  "className": "UIListLayout"
-}

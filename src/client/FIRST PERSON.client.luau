@@ -37,30 +37,6 @@ local hiddenAttachmentNames = {
 	["FaceCenterAttachment"] = true,
 }
 
-local cachedHiddenParts = {}
-
-local function rebuildHiddenParts()
-	table.clear(cachedHiddenParts)
-	if not character then return end
-	for _, child in ipairs(character:GetChildren()) do
-		if child:IsA("Accessory") then
-			local shouldHide = false
-			for _, att in ipairs(child:GetDescendants()) do
-				if att:IsA("Attachment") and hiddenAttachmentNames[att.Name] then
-					shouldHide = true; break
-				end
-			end
-			if shouldHide then
-				for _, part in ipairs(child:GetDescendants()) do
-					if part:IsA("BasePart") then
-						table.insert(cachedHiddenParts, part)
-					end
-				end
-			end
-		end
-	end
-end
-
 local function resetRobloxCameraSystems()
 	enabled = false
 	player.CameraMinZoomDistance = MinZoomThirdPerson
@@ -79,17 +55,6 @@ local function updateCharacterRefs(char)
 	humanoid = h
 	humanoidRootPart = char:WaitForChild("HumanoidRootPart")
 	head = char:WaitForChild("Head")
-	rebuildHiddenParts()
-	char.DescendantAdded:Connect(function(inst)
-		if inst:IsA("Accessory") or inst:IsA("Attachment") or inst:IsA("BasePart") then
-			rebuildHiddenParts()
-		end
-	end)
-	char.DescendantRemoving:Connect(function(inst)
-		if inst:IsA("Accessory") or inst:IsA("Attachment") or inst:IsA("BasePart") then
-			rebuildHiddenParts()
-		end
-	end)
 	h.Died:Connect(function()
 		resetRobloxCameraSystems()
 		h.AutoRotate = true
@@ -112,8 +77,20 @@ end
 local function updateCharacterVisibility(hide)
 	if not character or not head then return end
 	head.LocalTransparencyModifier = (hide and 1 or 0)
-	for _, part in ipairs(cachedHiddenParts) do
-		part.LocalTransparencyModifier = (hide and 1 or 0)
+	for _, child in ipairs(character:GetChildren()) do
+		if child:IsA("Accessory") then
+			local shouldHide = false
+			for _, att in ipairs(child:GetDescendants()) do
+				if att:IsA("Attachment") and hiddenAttachmentNames[att.Name] then
+					shouldHide = true; break
+				end
+			end
+			if shouldHide then
+				for _, part in ipairs(child:GetDescendants()) do
+					if part:IsA("BasePart") then part.LocalTransparencyModifier = (hide and 1 or 0) end
+				end
+			end
+		end
 	end
 end
 
@@ -199,7 +176,7 @@ UserInputService.InputChanged:Connect(function(input, gameProcessed)
 	end
 end)
 
-RunService:BindToRenderStep("FirstPersonCamera", Enum.RenderPriority.Camera.Value, function(dt)
+RunService.RenderStepped:Connect(function(dt)
 	if not enabled or not character or not head or not humanoidRootPart then return end
 
 	cam.FieldOfView = firstPersonFOV
@@ -248,3 +225,4 @@ RunService.Stepped:Connect(function()
 		humanoidRootPart.CFrame = CFrame.new(humanoidRootPart.Position) * CFrame.Angles(0, math.rad(AngleY), 0)
 	end
 end)
+

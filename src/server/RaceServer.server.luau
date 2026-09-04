@@ -158,9 +158,6 @@ local StartGateZoneMonitor
 local GetPlayerSpawnCFrame, GetZoneCFrame, IsPlayerInZone, ValidateRacersAtGates
 local CancelRace, AllRacersDNF, AllRacersFinishedOrDNF
 local TeleportToExitSpawn, TeleportToPart, TeleportToCFrame
--- Forward-declared so the pre-race death handler (defined above them) can
--- put a respawning racer back on their gate.
-local SpawnAerialBike, LockRacerOnGate
 
 local function _GATEDBG(tag, race, slotIdx)
 	local parts = race and race._gateSlotParts
@@ -422,17 +419,6 @@ end
 
 CreateGateHighlight = function(race, userId, slotNumber)
 	RemoveGateHighlight(race, userId)
-	local gatePart = race._gateSlotParts and race._gateSlotParts[slotNumber]
-	if not gatePart then return end
-	local highlight = Instance.new("Highlight")
-	highlight.Name = "GateHighlight_" .. tostring(userId)
-	highlight.Adornee = gatePart
-	highlight.FillColor = Color3.fromRGB(0, 170, 255)
-	highlight.FillTransparency = 0.65
-	highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
-	highlight.OutlineTransparency = 0.2
-	highlight.Parent = gatePart
-	race._gateHighlights[userId] = highlight
 end
 
 RemoveGateHighlight = function(race, userId)
@@ -518,179 +504,71 @@ local function FreezeBikePhysics(bikeModel)
 	end
 end
 
--- Every bike chassis clones its own "Interface" gauge into PlayerGui on the
--- SeatWeld event with NO already-exists guard, and its only cleanup runs on
--- unseat after a 0.2s wait -- which dies with the model whenever the race
--- system destroys a bike. Orphans then stack (duplicate speedometers) AND
--- satisfy SpawnAerialBike's re-arm watchdog, so a genuinely dead chassis is
--- never re-armed. Clearing them race-side beats editing 202 chassis templates.
-local function ClearBikeGuis(player)
-	if not player then return end
-	local pg = player:FindFirstChildOfClass("PlayerGui")
-	if not pg then return end
-	local removed = 0
-	for _, gui in ipairs(pg:GetChildren()) do
-		if gui:IsA("ScreenGui") and (gui.Name == "Interface" or gui.Name == "Screen") then
-			gui:Destroy()
-			removed += 1
-		end
-	end
-	if removed > 0 then
-		print(string.format("[MX-DEBUG] Cleared %d stale bike gui(s) for %s", removed, player.Name))
-	end
-end
-
--- Seat a rider and guarantee exactly one fresh chassis gui: wipe stale copies
--- first, then let the chassis clone its own on the SeatWeld event.
-local function SeatPlayerClean(player, seat, humanoid)
-	if not (seat and seat.Parent and humanoid and humanoid.Parent) then return false end
-	ClearBikeGuis(player)
-	local ok = pcall(function() seat:Sit(humanoid) end)
-	return ok
-end
-
--- Anchor/unanchor EVERY assembly root in the model. Anchoring only PrimaryPart
--- pins the engine block while wheels, forks and swingarm (separate assemblies
--- joined by HingeConstraints) keep simulating -- the constraint solver then
--- yanks them apart, which is the visible "bike flops" after a teleport.
-local function SetBikeAnchored(bikeModel, anchored, restoreMap)
-	local map = restoreMap or {}
-	for _, d in ipairs(bikeModel:GetDescendants()) do
-		if d:IsA("BasePart") then
-			if anchored then
-				map[d] = d.Anchored
-				d.Anchored = true
-			elseif map[d] ~= nil and d.Parent then
-				d.Anchored = map[d]
-			end
-		end
-	end
-	return map
-end
-
 local function TeleportPlayerWithBike(player, targetCFrame, riseOffset, options)
 	options = options or {}
-	if not player or not player.Character then return false end
+	if not player or not player.Character then return end
 	local hrp = player.Character:FindFirstChild("HumanoidRootPart")
-	if not hrp then return false end
+	if not hrp then return end
 
 	riseOffset = riseOffset or 5
 	local destinationCFrame = targetCFrame + Vector3.new(0, riseOffset, 0)
 
 	local bikeModel, bikeSeat = ResolveBikeForPlayer(player)
 
-	if not bikeModel or not bikeModel.Parent then
+	if not bikeModel then
 		hrp.CFrame = destinationCFrame
 		hrp.AssemblyLinearVelocity  = Vector3.zero
 		hrp.AssemblyAngularVelocity = Vector3.zero
-		return true
+		return
 	end
 
 	local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
-	local wasSeated = humanoid and bikeSeat and humanoid.SeatPart == bikeSeat
+	local alreadySeated = humanoid and humanoid.SeatPart == bikeSeat and bikeSeat ~= nil
 
 	print(string.format("[MX-DEBUG] Teleporting %s WITH bike %s (seated=%s)",
-		player.Name, bikeModel.Name, tostring(wasSeated)))
+		player.Name, bikeModel.Name, tostring(alreadySeated)))
 
-	local primary = bikeModel.PrimaryPart
-
-	-- 1. Take physics authority back from the rider's client BEFORE moving.
-	-- Without this, in-flight client packets (one RTT) reassert the old CFrame
-	-- and snap the bike -- and the welded rider -- back to where it started.
-	if primary then
-		pcall(function() primary:SetNetworkOwner(nil) end)
-	end
-
-	-- 2. Dismount. Moving a bike with the SeatWeld attached carries stale
-	-- chassis state to the destination (dead throttle) -- the chassis arms its
-	-- drive loop from the SeatWeld event and never re-arms on a CFrame jump.
-	if wasSeated and humanoid then
-		humanoid.Sit = false
-		local deadline = os.clock() + 0.5
-		while humanoid.SeatPart and os.clock() < deadline do
-			task.wait()
-		end
-	end
-
-	if not bikeModel.Parent then
-		-- Bike died during the dismount wait (destroy-on-join etc.): still move
-		-- the player so the teleport never silently does nothing.
-		hrp.CFrame = destinationCFrame
-		hrp.AssemblyLinearVelocity  = Vector3.zero
-		hrp.AssemblyAngularVelocity = Vector3.zero
-		return true
-	end
-
-	-- 3. Move both, fully anchored, with velocities cleared.
 	FreezeBikePhysics(bikeModel)
-	local anchorMap = SetBikeAnchored(bikeModel, true)
-	bikeModel:PivotTo(destinationCFrame)
-	hrp.CFrame = destinationCFrame + Vector3.new(0, 3, 0)
 	hrp.AssemblyLinearVelocity  = Vector3.zero
 	hrp.AssemblyAngularVelocity = Vector3.zero
 
-	-- 4. Settle + re-seat happen OFF the caller's thread: cleanup and exit
-	-- teleports run this over every racer in a loop, and blocking there would
-	-- stall a full race teardown by seconds per rider.
-	task.spawn(function()
-		-- Let the destination stream in and the assembly rebuild before
-		-- releasing -- the old code unanchored inside task.defer, i.e. before a
-		-- single physics frame had run, so the anchor did nothing protective.
-		pcall(function() player:RequestStreamAroundAsync(destinationCFrame.Position, 2) end)
-		task.wait(0.2)
+	local primary = bikeModel.PrimaryPart
+	local wasAnchored = nil
+	if primary then
+		wasAnchored = primary.Anchored
+		primary.Anchored = true
+	end
 
-		if not bikeModel.Parent then return end
-		FreezeBikePhysics(bikeModel)
-		SetBikeAnchored(bikeModel, false, anchorMap)
+	bikeModel:PivotTo(destinationCFrame)
 
-		if wasSeated and not options.skipRemount then
-			local settleStart = os.clock()
-			while os.clock() - settleStart < 1.5 do
-				local p = bikeModel.PrimaryPart
-				if os.clock() - settleStart >= 0.3 and p
-					and p.AssemblyLinearVelocity.Magnitude < 2 then
-					break
-				end
-				task.wait(0.1)
-			end
-			if bikeModel.Parent and bikeSeat and bikeSeat.Parent and humanoid and humanoid.Parent then
-				if SeatPlayerClean(player, bikeSeat, humanoid) then
+	if not alreadySeated then
+		hrp.CFrame = destinationCFrame + Vector3.new(0, 3, 0)
+	end
+
+	task.defer(function()
+		if bikeModel and bikeModel.Parent then
+			FreezeBikePhysics(bikeModel)
+		end
+		if hrp and hrp.Parent then
+			hrp.AssemblyLinearVelocity  = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
+		end
+
+		if not options.skipRemount and humanoid and humanoid.Parent and bikeSeat and bikeSeat.Parent then
+			if humanoid.SeatPart ~= bikeSeat then
+				local ok, err = pcall(function() bikeSeat:Sit(humanoid) end)
+				if ok then
 					print(string.format("[MX-DEBUG] Re-seated %s on bike %s", player.Name, bikeModel.Name))
 				else
-					warn(string.format("[MX-DEBUG] Re-seat failed for %s", player.Name))
+					warn(string.format("[MX-DEBUG] Re-seat failed for %s: %s", player.Name, tostring(err)))
 				end
 			end
 		end
 
-		if bikeModel.Parent and bikeModel.PrimaryPart then
-			pcall(function() bikeModel.PrimaryPart:SetNetworkOwner(player) end)
+		if primary and primary.Parent and wasAnchored ~= nil then
+			primary.Anchored = wasAnchored
 		end
 	end)
-	return true
-end
-
--- Checkpoint panels are ~43-stud vertical walls: their centre sits ~20 studs
--- above the dirt and their rotation faces ACROSS the track. Teleporting to the
--- raw part CFrame drops the bike from height, sideways. Ground it and face it
--- down the racing line instead.
-local function GroundedCheckpointCFrame(race, cpIndex)
-	local cpPart = race and race._checkpointParts and race._checkpointParts[cpIndex]
-	if not cpPart then return nil end
-	local origin = cpPart.Position
-	local rp = RaycastParams.new()
-	rp.FilterType = Enum.RaycastFilterType.Exclude
-	rp.FilterDescendantsInstances = { cpPart }
-	local hit = workspace:Raycast(origin, Vector3.new(0, -150, 0), rp)
-	local groundY = hit and hit.Position.Y or (origin.Y - cpPart.Size.Y * 0.5)
-	local pos = Vector3.new(origin.X, groundY + 4, origin.Z)
-	local total = #race._checkpointParts
-	local nextIdx = cpIndex + 1
-	if nextIdx > total then nextIdx = 1 end
-	local nextPos = race._checkpointPositions and race._checkpointPositions[nextIdx]
-	local face = nextPos and (nextPos - pos) or cpPart.CFrame.LookVector
-	face = Vector3.new(face.X, 0, face.Z)
-	face = face.Magnitude > 0.01 and face.Unit or Vector3.zAxis
-	return CFrame.lookAt(pos, pos + face)
 end
 
 TeleportToPart = function(player, targetPart, yOffset)
@@ -705,21 +583,10 @@ end
 
 local function DetachCountdownGateWeld(rd)
 	if not rd then return end
-	if rd._countdownWelds then
-		for _, _w in ipairs(rd._countdownWelds) do
-			if _w and _w.Parent then _w:Destroy() end
-		end
-		rd._countdownWelds = nil
-	end
 	if rd._countdownGateWeld and rd._countdownGateWeld.Parent then
 		rd._countdownGateWeld:Destroy()
 	end
 	rd._countdownGateWeld = nil
-	if rd._countdownAnchorMap and rd._bikeModel and rd._bikeModel.Parent then
-		SetBikeAnchored(rd._bikeModel, false, rd._countdownAnchorMap)
-	end
-	rd._countdownAnchorMap = nil
-	rd._weldInFlight = nil
 end
 
 TeleportToExitSpawn = function(player, race)
@@ -820,7 +687,7 @@ AddRacer = function(race, player)
 	end
 	if PlayerRaceMap[player.UserId] then return false, "You are already in a race" end
 	if race._racerCount >= race.MaxRacers then return false, "Race is full" end
-
+	
 	local function GetSeatedBike(p)
 		if not p.Character then return nil end
 		local _hum = p.Character:FindFirstChildOfClass("Humanoid")
@@ -876,17 +743,8 @@ AddRacer = function(race, player)
 		if _h then
 			_h.Sit = false
 			_h.Jump = true
-			-- Wait for the SeatWeld to actually break. Callers teleport on the
-			-- next line, and an un-awaited dismount left SeatPart populated so
-			-- the teleport took its "with bike" branch and never moved the
-			-- player -- the "sometimes host won't teleport" report.
-			local _dd = os.clock() + 0.5
-			while _h.SeatPart and os.clock() < _dd do task.wait() end
 		end
 		local _fr = primedBike
-		-- Destroying the freeroam bike orphans its chassis gui (the chassis
-		-- cleanup dies with the model), so clear the rider's guis here.
-		ClearBikeGuis(player)
 		task.delay(0.15, function()
 			if _fr.Parent then _fr:Destroy() end
 		end)
@@ -944,31 +802,6 @@ AddRacer = function(race, player)
 		if race.Phase == PHASE_RACING or race.Phase == PHASE_GRACE_PERIOD then return end
 		-- Lobby deaths are harmless; keep the racer entered.
 		if race.Phase == PHASE_INTERMISSION then return end
-		-- Pre-race deaths (gate pick / countdown) must NOT eject the racer.
-		-- Ejecting the host was fatal: it nils their client RaceId, so the
-		-- BEGIN COUNTDOWN button's own guard makes it inert and the race sits
-		-- until the idle timeout kills it. Respawn them onto their gate instead.
-		if race.Phase == PHASE_GATE_PICK or race.Phase == PHASE_COUNTDOWN then
-			local _preRd = race.Racers[player.UserId]
-			local _reConn
-			_reConn = player.CharacterAdded:Connect(function()
-				if _reConn then _reConn:Disconnect() end
-				task.wait(0.4)
-				if race._destroyed or not race.Racers[player.UserId] then return end
-				if race.Phase ~= PHASE_GATE_PICK and race.Phase ~= PHASE_COUNTDOWN then return end
-				local _gp = _preRd and _preRd.GateSlot
-					and race._gateSlotParts and race._gateSlotParts[_preRd.GateSlot]
-				if not _gp then return end
-				local _ok = SpawnAerialBike and SpawnAerialBike(race, player, _gp)
-				if not _ok then
-					TeleportToCFrame(player, GetPlayerSpawnCFrame(_gp))
-				end
-				if LockRacerOnGate and _preRd then LockRacerOnGate(_preRd, player) end
-				print(string.format("[MX-DEBUG] %s died pre-race — restored to gate %s",
-					player.Name, tostring(_preRd and _preRd.GateSlot)))
-			end)
-			return
-		end
 		local _rd = race.Racers[player.UserId]
 		if _rd._dnfFired then return end
 		_rd._dnfFired = true
@@ -1136,13 +969,9 @@ local function WeldOneBikeToGate(race, rd, userId)
 	local primary = rd._bikeModel.PrimaryPart
 	if not (primary and primary.Parent) then return false end
 	if rd._countdownAnchored then return false end
-	if rd._weldInFlight then return false end
 	if race._greenReleased then return false end
 	local gateSlot = rd.GateSlot and race._gateSlotParts and race._gateSlotParts[rd.GateSlot]
 	if not (gateSlot and gateSlot.Parent) then return false end
-
-	rd._weldInFlight = true
-	local _weldBikeRef = rd._bikeModel
 
 	pcall(function() primary:SetNetworkOwner(nil) end)
 
@@ -1169,18 +998,7 @@ local function WeldOneBikeToGate(race, rd, userId)
 	-- The gyro-arm loop above can yield up to 2s: if the green release fired
 	-- during the wait, welding now would bolt the bike to the gate with
 	-- nothing left to unweld it.
-	if race._greenReleased or race._destroyed then
-		rd._weldInFlight = nil
-		return false
-	end
-	if rd._countdownAnchored
-		or rd._bikeModel ~= _weldBikeRef
-		or not (rd._bikeModel and rd._bikeModel.Parent)
-		or not primary.Parent
-		or not gateSlot.Parent then
-		rd._weldInFlight = nil
-		return false
-	end
+	if race._greenReleased or race._destroyed then return false end
 
 	print(string.format("[MX-DEBUG] gyro-state userId=%d phase=pre-freeze leanMaxTorque=%s steerMaxTorque=%s motorMaxTorque=%s",
 		userId,
@@ -1240,14 +1058,11 @@ local function WeldOneBikeToGate(race, rd, userId)
 	wc.Part1 = gateSlot
 	wc.Parent = primary
 	rd._countdownGateWeld = wc
-	rd._countdownWelds = rd._countdownWelds or {}
-	rd._countdownWelds[#rd._countdownWelds + 1] = wc
 
 	if rd._aerialAlign and rd._aerialAlign.Parent then
 		rd._aerialAlign.Enabled = false
 	end
 	rd._countdownAnchored = true
-	rd._weldInFlight = nil
 
 	race._countdownBikeAnchors = race._countdownBikeAnchors or {}
 	race._countdownBikeAnchors[#race._countdownBikeAnchors + 1] = true
@@ -1276,20 +1091,9 @@ local function IsBikeAllowedInRace(race, bikeName)
 	return true
 end
 
-SpawnAerialBike = function(race, player, gatePart)
+local function SpawnAerialBike(race, player, gatePart)
 	local rd = race.Racers[player.UserId]
 	if not rd then return false, "Not in race" end
-	-- Dismount BEFORE destroying the old bike: destroying a model out from
-	-- under a seated rider strands the chassis cleanup (orphaned gauge) and
-	-- corrupts the next mount. Reachable simply by re-picking a gate.
-	if rd._bikeModel and rd._bikeModel.Parent then
-		local _dHum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if _dHum and _dHum.SeatPart and _dHum.SeatPart:IsDescendantOf(rd._bikeModel) then
-			_dHum.Sit = false
-			local _dd = os.clock() + 0.4
-			while _dHum.SeatPart and os.clock() < _dd do task.wait() end
-		end
-	end
 	local _wcCount = rd._countdownWelds and #rd._countdownWelds or 0
 	print(string.format("[MX-DEBUG] SpawnAerialBike: race=%s player=%s bike=%s gate=%s existingWelds=%d", race.RaceId, player.Name, tostring(rd.SelectedBikeName), gatePart and gatePart.Name or "nil", _wcCount))
 	_GATEDBG("spawn-aerial", race, rd.GateSlot)
@@ -1380,7 +1184,7 @@ SpawnAerialBike = function(race, player, gatePart)
 		bike:Destroy()
 		return false, "Player has no Humanoid"
 	end
-
+	
 	pcall(function() primary:SetNetworkOwner(player) end)
 
 	-- Player may still be seated on a freeroam bike (public spawner): Sit() on
@@ -1392,13 +1196,13 @@ SpawnAerialBike = function(race, player, gatePart)
 	end
 	task.wait(0.1)
 
-	SeatPlayerClean(player, vSeat, humanoid)
+	vSeat:Sit(humanoid)
 	task.wait()
 	if vSeat.Occupant ~= humanoid then
 		warn(string.format("[F2] Sit() didn't take for %s, retrying", player.Name))
 		pcall(function() primary:SetNetworkOwner(player) end)
 		task.wait(0.1)
-		SeatPlayerClean(player, vSeat, humanoid)
+		vSeat:Sit(humanoid)
 		task.wait()
 		if vSeat.Occupant ~= humanoid then
 			warn(string.format("[F2] Force-seat FAILED twice for %s on %s", player.Name, bike.Name))
@@ -1415,22 +1219,18 @@ SpawnAerialBike = function(race, player, gatePart)
 	task.spawn(function()
 		for _ = 1, 4 do
 			task.wait(2)
-			if race._destroyed then return end
-			if rd._bikeModel ~= nil and rd._bikeModel ~= bike then return end
-			if race.Phase ~= PHASE_INTERMISSION and race.Phase ~= PHASE_GATE_PICK then return end
 			if not (bike.Parent and vSeat.Parent and humanoid.Parent) then return end
 			if vSeat.Occupant ~= humanoid then return end
 			local pg = player:FindFirstChild("PlayerGui")
 			if pg and pg:FindFirstChild("Interface") then return end
 			local tunerNow = bike:FindFirstChild("Tuner")
 			if tunerNow and tunerNow:FindFirstChild("Plugins") then continue end
-			if rd._countdownAnchored or rd._countdownGateWeld or rd._weldInFlight then continue end
 			warn(string.format("[F2] Interface missing for %s — re-seating to re-arm chassis", player.Name))
 			humanoid.Sit = false
 			task.wait(0.4)
 			if bike.Parent and vSeat.Parent and humanoid.Parent then
 				pcall(function() primary:SetNetworkOwner(player) end)
-				SeatPlayerClean(player, vSeat, humanoid)
+				vSeat:Sit(humanoid)
 			end
 		end
 	end)
@@ -1455,15 +1255,6 @@ end
 
 DestroyRaceBike = function(rd)
 	if not rd then return end
-	if rd._countdownWelds then
-		for _, _w in ipairs(rd._countdownWelds) do
-			if _w and _w.Parent then _w:Destroy() end
-		end
-	end
-	if rd._countdownGateWeld and rd._countdownGateWeld.Parent then rd._countdownGateWeld:Destroy() end
-	if rd._countdownAnchorMap and rd._bikeModel and rd._bikeModel.Parent then
-		SetBikeAnchored(rd._bikeModel, false, rd._countdownAnchorMap)
-	end
 	if rd._aerialAlign and rd._aerialAlign.Parent then rd._aerialAlign:Destroy() end
 	if rd._aerialAttachment and rd._aerialAttachment.Parent then rd._aerialAttachment:Destroy() end
 	-- Only destroy race-spawned clones; AddRacer primes the player's personal
@@ -1477,13 +1268,10 @@ DestroyRaceBike = function(rd)
 	rd._bikeSeat = nil
 	rd._countdownAnchored = nil
 	rd._countdownGateWeld = nil
-	rd._countdownWelds = nil
-	rd._countdownAnchorMap = nil
-	rd._weldInFlight = nil
 	rd._landWeldPending = nil
 end
 
-LockRacerOnGate = function(rd, player)
+local function LockRacerOnGate(rd, player)
 	if player and player.Character then
 		local h = player.Character:FindFirstChildOfClass("Humanoid")
 		if h then
@@ -1685,6 +1473,7 @@ HandleOverflow = function(race)
 end
 
 local function StartGateZoneMonitor(race)
+	if race._gateZoneMonitorGen then return end
 	local thisGen = (race._gateZoneMonitorGen or 0) + 1
 	race._gateZoneMonitorGen = thisGen
 
@@ -1699,7 +1488,7 @@ local function StartGateZoneMonitor(race)
 
 			for userId, rd in pairs(race.Racers) do
 				if rd.GateSlot and not rd.DNF then
-					if not rd._countdownAnchored and not rd._landWeldPending and not rd._weldInFlight
+					if not rd._countdownAnchored and not rd._landWeldPending
 						and rd._bikeModel and rd._bikeModel.Parent then
 						local primary = rd._bikeModel.PrimaryPart
 						local gatePart = race._gateSlotParts[rd.GateSlot]
@@ -2067,17 +1856,6 @@ ConnectCheckpoints = function(race)
 							})
 							print(string.format("[MX-DEBUG] %s set new PB: %s on lap %d",
 								p.Name, RaceUtil.FormatTime(lapTime), rd.CurrentLap))
-							-- Write the record NOW, not at EndRace. A PB was previously
-							-- only persisted through SaveRaceStats, so it was lost if the
-							-- rider left, the race was cancelled, or the server shut down
-							-- before results — the "record never showed up" report.
-							if RaceDataStoreModule and RaceDataStoreModule.RecordBestLap then
-								local _pbPlayer, _pbTime, _pbBike = p, lapTime, rd.SelectedBikeName
-								local _pbTrack = race.TrackId
-								task.spawn(function()
-									pcall(RaceDataStoreModule.RecordBestLap, _pbPlayer, _pbTrack, _pbTime, _pbBike)
-								end)
-							end
 						end
 
 						print(string.format("[MX-DEBUG] %s completed lap %d in %.3fs",
@@ -2215,15 +1993,6 @@ ConnectCheckpoints = function(race)
 					CutWarning:FireClient(p, {
 						RaceId = race.RaceId, CutCount = rd.CutCount,
 						MaxCuts = RaceConfig.MAX_CUTS_BEFORE_DNF,
-					})
-
-					-- A cut invalidates the lap and (with MAX_CP_SKIP = 0) grants no
-					-- course progress, so the rider MUST retry to a previous checkpoint.
-					-- CHECKPOINT_MISSED used to fire only on the forgiven path, which is
-					-- the one case that does NOT need a retry -- so the prompt never
-					-- appeared when it mattered.
-					RaceStateUpdate:FireClient(p, {
-						RaceId = race.RaceId, Event = "CHECKPOINT_MISSED", Skipped = skipped,
 					})
 
 					if rd.CutCount >= RaceConfig.MAX_CUTS_BEFORE_DNF then
@@ -2841,78 +2610,6 @@ TriggerDNF = function(race, player, reason)
 	if AllRacersFinishedOrDNF(race) then EndRace(race) end
 end
 
--- Shared rollback-point solver for retry and mid-race respawn.
--- Checkpoint panels are ~55-66 studs wide, ~44 tall and 2 thick, so the part's
--- CENTROID hangs ~20 studs above the dirt and is not guaranteed to sit over the
--- racing line. Both rollback paths used to guess from that centroid -- retry
--- raycast down with almost nothing filtered out, respawn did not raycast at all
--- and simply dropped the character 25 studs up -- which is how riders ended up
--- off the track and on terrain.
---
--- Builders can override any panel by parenting a Part or Attachment named
--- "RespawnPoint" to the checkpoint; its CFrame is used verbatim.
-local function ResolveCheckpointSpawn(race, cpIndex, ignoreList)
-	local cpPart = race._checkpointParts and race._checkpointParts[cpIndex]
-	if not cpPart then return nil end
-
-	local marker = cpPart:FindFirstChild("RespawnPoint")
-	if marker then
-		if marker:IsA("BasePart") then return marker.CFrame end
-		if marker:IsA("Attachment") then return marker.WorldCFrame end
-	end
-
-	local ignore = { cpPart }
-	for _, part in ipairs(race._checkpointParts) do ignore[#ignore + 1] = part end
-	if race._finishLinePart then ignore[#ignore + 1] = race._finishLinePart end
-	for _, inst in ipairs(ignoreList or {}) do
-		if inst then ignore[#ignore + 1] = inst end
-	end
-
-	local rp = RaycastParams.new()
-	rp.FilterType = Enum.RaycastFilterType.Exclude
-	rp.FilterDescendantsInstances = ignore
-	-- Trigger volumes and decor are non-collidable: they are not ground.
-	rp.RespectCanCollide = true
-
-	local origin = cpPart.Position
-	local hit = workspace:Raycast(origin, Vector3.new(0, -200, 0), rp)
-	if not hit then
-		-- Panel centroid sits below the surface (embedded in a berm/jump face):
-		-- probe again from well above it.
-		hit = workspace:Raycast(origin + Vector3.new(0, 150, 0), Vector3.new(0, -450, 0), rp)
-	end
-
-	local groundY
-	if hit then
-		groundY = hit.Position.Y
-	else
-		-- Last resort: the panel's WORLD-space bottom. The old code used
-		-- Size.Y * 0.5, which is only correct for an unrotated part.
-		local cf, sz = cpPart.CFrame, cpPart.Size
-		local halfHeight = 0.5 * (math.abs(cf.XVector.Y) * sz.X
-			+ math.abs(cf.YVector.Y) * sz.Y
-			+ math.abs(cf.ZVector.Y) * sz.Z)
-		groundY = origin.Y - halfHeight
-		warn(string.format("[RaceServer] ResolveCheckpointSpawn: no ground under CP%d — using panel base", cpIndex))
-	end
-
-	local pos = Vector3.new(origin.X, groundY + 4, origin.Z)
-
-	-- Face the NEXT checkpoint. Use the RUNTIME array length: the config list
-	-- (_trackData.CheckpointNames) is wrong once panels are compacted, rotated
-	-- to the race's start, or a finish part is appended, so the old
-	-- #race._trackData.CheckpointNames could point the bike at the wrong panel.
-	local runtimeTotal = #race._checkpointParts
-	local nextIdx = cpIndex + 1
-	if runtimeTotal > 0 and nextIdx > runtimeTotal then nextIdx = 1 end
-	local nextPos = race._checkpointPositions and race._checkpointPositions[nextIdx]
-	local face = nextPos and (nextPos - pos) or cpPart.CFrame.LookVector
-	face = Vector3.new(face.X, 0, face.Z)
-	face = face.Magnitude > 0.01 and face.Unit or Vector3.zAxis
-
-	return CFrame.lookAt(pos, pos + face)
-end
-
 HandleRetry = function(race, player)
 	local rd = race.Racers[player.UserId]
 	if not rd then return false, "Not in this race" end
@@ -2970,18 +2667,6 @@ HandleRetry = function(race, player)
 			end
 		end
 		if cpPart and rd._bikeModel and rd._bikeModel.Parent then
-			-- Resolve the destination BEFORE dismounting: if the checkpoint has no
-			-- usable ground we abort with the rider still on the bike rather than
-			-- stranding them on foot mid-race.
-			local cf = ResolveCheckpointSpawn(race, cpIndexRetry, { rd._bikeModel, player.Character })
-			if not cf then
-				rd._retryCount = math.max(0, (rd._retryCount or 1) - 1)
-				warn(string.format("[RaceServer] Retry: no rollback point for CP%d (%s) — aborted",
-					cpIndexRetry, player.Name))
-				return false, "No rollback point at that checkpoint"
-			end
-			local _pos = cf.Position
-
 			DetachCountdownGateWeld(rd)
 			-- Teleporting the bike with the rider still seated corrupts the
 			-- chassis (dead throttle after retry). Dismount, move the bike,
@@ -2993,6 +2678,24 @@ HandleRetry = function(race, player)
 					task.wait(0.2)
 				end
 			end
+			-- Checkpoints are ~43-stud-tall vertical panels: their center hangs
+			-- ~20 studs above the dirt and their rotation faces across the track.
+			-- Snap to the ground under the panel and face the NEXT checkpoint.
+			local _origin = cpPart.Position
+			local _rp = RaycastParams.new()
+			_rp.FilterType = Enum.RaycastFilterType.Exclude
+			_rp.FilterDescendantsInstances = { rd._bikeModel, player.Character, cpPart }
+			local _hit = workspace:Raycast(_origin, Vector3.new(0, -150, 0), _rp)
+			local _groundY = _hit and _hit.Position.Y or (_origin.Y - cpPart.Size.Y * 0.5)
+			local _pos = Vector3.new(_origin.X, _groundY + 4, _origin.Z)
+			local _totalCPs = #race._trackData.CheckpointNames
+			local _nextIdx = cpIndexRetry + 1
+			if _nextIdx > _totalCPs then _nextIdx = 1 end
+			local _nextPos = race._checkpointPositions and race._checkpointPositions[_nextIdx]
+			local _face = _nextPos and (_nextPos - _pos) or cpPart.CFrame.LookVector
+			_face = Vector3.new(_face.X, 0, _face.Z)
+			_face = _face.Magnitude > 0.01 and _face.Unit or Vector3.zAxis
+			local cf = CFrame.lookAt(_pos, _pos + _face)
 			-- Stream the destination in before moving the bike there.
 			pcall(function()
 				player:RequestStreamAroundAsync(_pos, 2)
@@ -3056,7 +2759,7 @@ HandleRetry = function(race, player)
 			if _vSeat and _vSeat:IsA("VehicleSeat") and player.Character then
 				local _h = player.Character:FindFirstChildOfClass("Humanoid")
 				if _h and _vSeat.Occupant ~= _h then
-					SeatPlayerClean(player, _vSeat, _h)
+					_vSeat:Sit(_h)
 				end
 			end
 			task.wait()
@@ -3067,7 +2770,7 @@ HandleRetry = function(race, player)
 				if _h2 and _vSeat and _vSeat.Occupant ~= _h2 then
 					local _hrp = player.Character:FindFirstChild("HumanoidRootPart")
 					if _hrp then _hrp.CFrame = cf + Vector3.new(0, 4, 0) end
-					SeatPlayerClean(player, _vSeat, _h2)
+					pcall(function() _vSeat:Sit(_h2) end)
 				end
 			end
 			if _vSeat then
@@ -3082,14 +2785,7 @@ HandleRetry = function(race, player)
 				RaceId = race.RaceId, Event = "CONTROLS_UNLOCKED",
 			})
 		elseif cpPart then
-			-- Ground-corrected: raw panel CFrame drops the bike ~20 studs up,
-			-- rotated across the track.
-			local _gcf = GroundedCheckpointCFrame(race, cpIndexRetry)
-			if _gcf then
-				TeleportToCFrame(player, _gcf)
-			else
-				TeleportToPart(player, cpPart, 5)
-			end
+			TeleportToPart(player, cpPart, 5)
 		else
 			warn("[RaceServer] Retry: no CP part for " .. player.Name)
 			return false, "No retry target"
@@ -3221,9 +2917,6 @@ end
 
 StartIntermission = function(race)
 	if race._destroyed then return end
-	-- A RESTART re-enters intermission: clear the previous FORCE START so the
-	-- rerun uses the normal gate-pick / pitboard timings again.
-	race._forceStart = false
 	SetPhase(race, PHASE_INTERMISSION)
 	StartPositionUpdates(race)
 
@@ -3296,10 +2989,6 @@ StartGateSelect = function(race)
 	end
 	race._gateDropped = false
 	race._greenReleased = false
-	for _, _rd in pairs(race.Racers) do
-		_rd._weldInFlight = nil
-		_rd._landWeldPending = nil
-	end
 	-- Race is past the join window: pull its announce card everywhere.
 	RaceAnnounceClose:FireAllClients({ RaceId = race.RaceId })
 
@@ -3318,24 +3007,19 @@ StartGateSelect = function(race)
 
 	task.spawn(function()
 		race._endGatePickSignaled = false
-		-- FORCE START skips the whole gate-pick window: AutoAssignGates below
-		-- gives every unassigned racer a gate and spawns their bike.
-		if not race._forceStart then
-			BroadcastTimerLoop(race, RaceConfig.TIMING.GATE_PICK_DURATION, "GATE_SELECT_TIMER",
-				function()
-					if race._endGatePickSignaled then return true end
-					for _, rd in pairs(race.Racers) do
-						if not rd.GateSlot then return false end
-					end
-					return race._racerCount > 0
-				end)
-		end
+		BroadcastTimerLoop(race, RaceConfig.TIMING.GATE_PICK_DURATION, "GATE_SELECT_TIMER",
+			function()
+				if race._endGatePickSignaled then return true end
+				for _, rd in pairs(race.Racers) do
+					if not rd.GateSlot then return false end
+				end
+				return race._racerCount > 0
+			end)
 
 		if race._destroyed or race.Phase == PHASE_FINISHED then return end
 		race._gatePickGraceUntil = tick() + 0.25
 		AutoAssignGates(race)
-		-- FORCE START also bypasses the host's BEGIN COUNTDOWN press.
-		if race.HostType == "player" and not race._forceStart then
+		if race.HostType == "player" then
 			race._hostCountdownSignaled = false
 			race._lastActivity = os.clock()
 			BroadcastToAll(race, RaceStateUpdate, {
@@ -3382,16 +3066,8 @@ StartCountdown = function(race)
 						if _primary and _rd.GateSlot and race._gateSlotParts and race._gateSlotParts[_rd.GateSlot] then
 							local _gateY = race._gateSlotParts[_rd.GateSlot].Position.Y
 							local _v = _primary.AssemblyLinearVelocity
-							if (_primary.Position.Y - _gateY <= 3) and (_v.Y > -8) then
-								if not _rd._weldInFlight then
-									local _wRd, _wId, _wBike = _rd, userId, _rd._bikeModel
-									task.spawn(function()
-										if _wRd._bikeModel == _wBike and _wBike and _wBike.Parent then
-											WeldOneBikeToGate(race, _wRd, _wId)
-										end
-									end)
-								end
-								_allDone = false
+								if (_primary.Position.Y - _gateY <= 3) and (_v.Y > -8) then
+								WeldOneBikeToGate(race, _rd, userId)
 								print(string.format("[MX-DEBUG] Touchdown anchor: userId=%d", userId))
 							else
 								_allDone = false
@@ -3418,7 +3094,7 @@ StartCountdown = function(race)
 			local _gateSlot = _rd.GateSlot and race._gateSlotParts and race._gateSlotParts[_rd.GateSlot]
 			if _primary and _gateSlot and (_primary.Position.Y - _gateSlot.Position.Y > 3) then
 				FreezeBikePhysics(_bikeModel)
-				_rd._countdownAnchorMap = SetBikeAnchored(_bikeModel, true)
+				_primary.Anchored = true
 				_rd._countdownAnchored = true
 				race._countdownBikeAnchors = race._countdownBikeAnchors or {}
 				race._countdownBikeAnchors[#race._countdownBikeAnchors + 1] = true
@@ -3446,9 +3122,7 @@ StartCountdown = function(race)
 
 		if race._destroyed or race.Phase ~= PHASE_COUNTDOWN then return end
 
-		-- Server races normally hold a pitboard countdown before the lights.
-		-- FORCE START is an explicit "start it now", so it skips straight to RED.
-		if race.HostType ~= "player" and not race._forceStart then
+		if race.HostType ~= "player" then
 			local _pit = RaceConfig.TIMING.PITBOARD_DURATION or 15
 			BC({ Event = "PITBOARD", Seconds = _pit }); task.wait(_pit)
 			if race._destroyed or race.Phase ~= PHASE_COUNTDOWN then return end
@@ -3483,7 +3157,7 @@ StartCountdown = function(race)
 		UnlockRacers(race)
 
 		for userId, rd in pairs(race.Racers) do
-			rd._weldInFlight = nil
+			if rd._countdownGateWeld then rd._countdownGateWeld:Destroy(); rd._countdownGateWeld = nil end
 			if rd._bikeModel and rd._bikeModel.Parent then
 				local primary = rd._bikeModel.PrimaryPart
 				if primary and primary.Parent then
@@ -3493,19 +3167,9 @@ StartCountdown = function(race)
 					local _gateSlotRelease = rd.GateSlot and race._gateSlotParts and race._gateSlotParts[rd.GateSlot]
 					local _gateYRelease = _gateSlotRelease and _gateSlotRelease.Position.Y or -1
 					local _primaryYBefore = primary.Position.Y
-					if rd._countdownWelds then
-						for _, _w in ipairs(rd._countdownWelds) do
-							if _w and _w.Parent then _w:Destroy() end
-						end
-						rd._countdownWelds = nil
-					end
 					if rd._countdownGateWeld and rd._countdownGateWeld.Parent then
 						rd._countdownGateWeld:Destroy()
-					end
-					if rd._countdownAnchorMap then
-						SetBikeAnchored(rd._bikeModel, false, rd._countdownAnchorMap)
-						rd._countdownAnchorMap = nil
-					elseif primary.Anchored then
+					elseif rd._countdownAnchored then
 						primary.Anchored = false
 					end
 					rd._countdownGateWeld = nil
@@ -3575,25 +3239,12 @@ StartCountdown = function(race)
 						if attachRef and attachRef.Parent then attachRef:Destroy() end
 					end)
 				end
-			else
-				if rd._countdownWelds then
-					for _, _w in ipairs(rd._countdownWelds) do
-						if _w and _w.Parent then _w:Destroy() end
-					end
-					rd._countdownWelds = nil
-				end
-				if rd._countdownGateWeld and rd._countdownGateWeld.Parent then rd._countdownGateWeld:Destroy() end
-				rd._countdownGateWeld = nil
-				rd._countdownAnchored = nil
-				rd._countdownAnchorMap = nil
 			end
 		end
 
 		if race._destroyed or race.Phase ~= PHASE_COUNTDOWN then return end
 		DestroyAllHighlights(race)
 		DropGates(race)
-		-- Gate is dropped: hand the click detector back to players.
-		SetGateRaceActive(race, false)
 		BeginRacing(race)
 		task.delay(7, function()
 			if not race._destroyed then ResetGates(race) end
@@ -3760,18 +3411,8 @@ EndRace = function(race)
 	race._pausedPhase = nil
 	UnlockRacers(race)
 	for _, rd in pairs(race.Racers) do
-		rd._weldInFlight = nil
-		if rd._countdownWelds then
-			for _, _w in ipairs(rd._countdownWelds) do
-				if _w and _w.Parent then _w:Destroy() end
-			end
-			rd._countdownWelds = nil
-		end
 		if rd._countdownGateWeld then rd._countdownGateWeld:Destroy(); rd._countdownGateWeld = nil end
-		if rd._countdownAnchorMap and rd._bikeModel and rd._bikeModel.Parent then
-			SetBikeAnchored(rd._bikeModel, false, rd._countdownAnchorMap)
-			rd._countdownAnchorMap = nil
-		elseif rd._countdownAnchored and rd._bikeModel and rd._bikeModel.PrimaryPart then
+		if rd._countdownAnchored and rd._bikeModel and rd._bikeModel.PrimaryPart then
 			rd._bikeModel.PrimaryPart.Anchored = false
 		end
 		rd._countdownAnchored = nil
@@ -3815,9 +3456,7 @@ EndRace = function(race)
 			TotalTime = r.TotalRaceTime and RaceUtil.FormatTime(r.TotalRaceTime) or (r.DNF and "DNF" or "—"),
 			BestLap = (r.BestLapTime and r.BestLapTime < math.huge) and RaceUtil.FormatTime(r.BestLapTime) or "—",
 			Laps = r.CurrentLap or 0, DNF = r.DNF or false, DNFReason = r.DNFReason,
-			-- "Cuts" means cuts, not skipped panels -- it must match what the
-			-- position penalty is now calculated from.
-			Cuts = r.CutCount or 0, PositionPenalty = r.PositionPenalty or 0,
+			Cuts = r.MissedCheckpoints or 0, PositionPenalty = r.PositionPenalty or 0,
 			FalseStart = r.FalseStart or false,
 			Placeholder = r.Placeholder or false,
 		}
@@ -3938,7 +3577,7 @@ SaveRaceStats = function(race, finalResults)
 					TrackId = race.TrackId, FinalPosition = r.FinalPosition,
 					TotalTime = r.TotalRaceTime, BestLap = r.BestLapTime,
 					LapTimes = r.LapTimes, LapsCompleted = r.CurrentLap,
-					DNF = r.DNF, Cuts = r.CutCount, FieldSize = _savable,
+					DNF = r.DNF, Cuts = r.MissedCheckpoints, FieldSize = _savable,
 					Bike = r.Bike,
 				})
 			end)
@@ -3967,7 +3606,6 @@ CleanupRace = function(race)
 			if _p and _p.Character then
 				RestorePlayerControl(_p)
 				TeleportToExitSpawn(_p, race)
-				ClearBikeGuis(_p)
 			end
 			if rd._charAddedConn then rd._charAddedConn:Disconnect(); rd._charAddedConn = nil end
 			DestroyRaceBike(rd)
@@ -4056,31 +3694,20 @@ local function SetupCollisionGroups()
 	for _, g in ipairs({ RACER_GROUP, FREEROAM_GROUP, SPECTATOR_GROUP, "RaceCars", "Players Anti-Collide" }) do
 		pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, g)
 	end
-
-	-- MX groups: no self-collision (bikes/players within the same group must not collide)
+	-- Players and bikes share the same group; disable self-collision so they don't collide with each other
 	PhysicsService:CollisionGroupSetCollidable(RACER_GROUP,     RACER_GROUP,     false)
 	PhysicsService:CollisionGroupSetCollidable(FREEROAM_GROUP,  FREEROAM_GROUP,  false)
 	PhysicsService:CollisionGroupSetCollidable(SPECTATOR_GROUP, SPECTATOR_GROUP, false)
-
-	-- MX groups: no cross-collision between different MX groups
 	PhysicsService:CollisionGroupSetCollidable(RACER_GROUP,     FREEROAM_GROUP,  false)
 	PhysicsService:CollisionGroupSetCollidable(RACER_GROUP,     SPECTATOR_GROUP, false)
 	PhysicsService:CollisionGroupSetCollidable(FREEROAM_GROUP,  SPECTATOR_GROUP, false)
-
-	-- MX groups must NOT collide with the legacy "RaceCars" group (free-roam bikes)
-	-- or the "Players Anti-Collide" group (set immediately on spawn by Player Anti-Collide Handler).
-	-- Without these rules, players in MX_FreeRoam collide with bikes in RaceCars.
+	-- Cross-group rules: ensure MX groups don't collide with RaceCars or Players Anti-Collide
 	PhysicsService:CollisionGroupSetCollidable(RACER_GROUP,     "RaceCars",            false)
-	PhysicsService:CollisionGroupSetCollidable(FREEROAM_GROUP,  "RaceCars",            false)
+	PhysicsService:CollisionGroupSetCollidable(FREEROAM_GROUP,   "RaceCars",            false)
 	PhysicsService:CollisionGroupSetCollidable(SPECTATOR_GROUP,  "RaceCars",            false)
-	PhysicsService:CollisionGroupSetCollidable(RACER_GROUP,     "Players Anti-Collide", false)
-	PhysicsService:CollisionGroupSetCollidable(FREEROAM_GROUP,  "Players Anti-Collide", false)
-	PhysicsService:CollisionGroupSetCollidable(SPECTATOR_GROUP,  "Players Anti-Collide", false)
-
-	-- Legacy groups: no self-collision and no cross-collision
-	PhysicsService:CollisionGroupSetCollidable("RaceCars",            "RaceCars",            false)
-	PhysicsService:CollisionGroupSetCollidable("Players Anti-Collide", "Players Anti-Collide", false)
-	PhysicsService:CollisionGroupSetCollidable("RaceCars",            "Players Anti-Collide", false)
+	PhysicsService:CollisionGroupSetCollidable(RACER_GROUP,      "Players Anti-Collide", false)
+	PhysicsService:CollisionGroupSetCollidable(FREEROAM_GROUP,   "Players Anti-Collide", false)
+	PhysicsService:CollisionGroupSetCollidable(SPECTATOR_GROUP,   "Players Anti-Collide", false)
 end
 
 local function SetCharacterCollisionGroup(player, groupName)
@@ -4231,22 +3858,17 @@ local function HandlePlayerAdded(player)
 						player.Name, rd._respawnCount, maxRespawns))
 
 					if respawnCfg.ROLLBACK_TO_LAST_CP ~= false then
+						local cpPositions = race._checkpointPositions or {}
 						local lastCpIndex = rd.CurrentCheckpoint
 						if lastCpIndex == 0 and rd.CurrentLap > 0 then
-							lastCpIndex = #(race._checkpointParts or {})
+							lastCpIndex = #cpPositions
 						end
-						-- Was: CFrame.new(checkpointCentroid + (0, 5, 0)) with no
-						-- raycast, i.e. the rider was dropped ~25 studs above the
-						-- panel's midpoint and fell wherever gravity took them.
-						-- Same solver as retry now: ground-snapped and facing forward.
-						local rollbackCF = lastCpIndex > 0
-							and ResolveCheckpointSpawn(race, lastCpIndex, { player.Character })
-							or nil
-						if rollbackCF then
+						local rollbackPos = lastCpIndex > 0 and cpPositions[lastCpIndex] or nil
+						if rollbackPos then
 							local yOffset = respawnCfg.ROLLBACK_Y_OFFSET or 5
 							local newHrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 							if newHrp then
-								newHrp.CFrame = rollbackCF + Vector3.new(0, yOffset, 0)
+								newHrp.CFrame = CFrame.new(rollbackPos + Vector3.new(0, yOffset, 0))
 							end
 						end
 					end
@@ -4314,7 +3936,7 @@ local function HandlePlayerAdded(player)
 						local seat2 = rd2._bikeSeat
 						local h2 = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 						if seat2 and seat2.Parent and h2 and seat2.Occupant == nil then
-							SeatPlayerClean(player, seat2, h2)
+							pcall(function() seat2:Sit(h2) end)
 							print(string.format("[MX-DEBUG] Re-seated %s after pre-green dismount", player.Name))
 						end
 					end)
@@ -4692,22 +4314,12 @@ RequestHostRace.OnServerInvoke = function(player, data)
 	if RaceAdminModule then RaceAdminModule.SendWebhookRaceCreated(newRace) end
 
 	StartIntermission(newRace)
-	-- Honour AddRacer's result: a bike-class / blocked-bike mismatch used to
-	-- be discarded, leaving the host outside their own race while the UI
-	-- showed a lobby they weren't in (race then cancelled for 0 racers).
-	local _added, _addErr = AddRacer(newRace, player)
-	if _added == false then
-		CleanupRace(newRace)
-		return false, _addErr or "Could not join your own race"
-	end
+	AddRacer(newRace, player)
 	-- Host goes straight to the staging area like every other joiner:
 	-- being at the track pre-streams the gate region (bike physics) and
 	-- lets the host see the lobby fill up.
 	if newRace._stagingArea then
 		TeleportToPart(player, newRace._stagingArea, 5)
-	else
-		warn(string.format("[RaceServer] No staging area for %s — host %s not teleported",
-			tostring(newRace.TrackId), player.Name))
 	end
 	RaceStateUpdate:FireClient(player, {
 		RaceId = newRace.RaceId, Event = "JOIN_SUCCESS",
@@ -4753,11 +4365,6 @@ AdminCommand.OnServerEvent:Connect(function(player, data)
 
 	if command == "FORCE_START" and race then
 		if race.Phase == PHASE_INTERMISSION and race._racerCount >= 1 then
-			-- FORCE START means "go now": skip the gate-pick window, the host
-			-- BEGIN COUNTDOWN wait and the pitboard, so the race lands straight
-			-- on RED -> 3 -> 2 -> 1 -> GREEN. Anyone without a gate is
-			-- auto-assigned one (and has their bike spawned) by AutoAssignGates.
-			race._forceStart = true
 			race._hostBeginSignaled = true
 			StartGateSelect(race)
 		end
@@ -4778,27 +4385,15 @@ AdminCommand.OnServerEvent:Connect(function(player, data)
 			race._greenReleased = true
 			UnlockRacers(race)
 			for userId, rd in pairs(race.Racers) do
-				rd._weldInFlight = nil
-				if rd._countdownWelds then
-					for _, _w in ipairs(rd._countdownWelds) do
-						if _w and _w.Parent then _w:Destroy() end
-					end
-					rd._countdownWelds = nil
-				end
 				if rd._countdownGateWeld then rd._countdownGateWeld:Destroy(); rd._countdownGateWeld = nil end
 				if rd._bikeModel and rd._bikeModel.Parent then
 					local primary = rd._bikeModel.PrimaryPart
 					if primary and primary.Parent then
-						if rd._countdownAnchorMap then
-							SetBikeAnchored(rd._bikeModel, false, rd._countdownAnchorMap)
-						elseif primary.Anchored then
-							primary.Anchored = false
-						end
+						if rd._countdownAnchored then primary.Anchored = false end
 						local owner = Players:GetPlayerByUserId(userId)
 						if owner then pcall(function() primary:SetNetworkOwner(owner) end) end
 					end
 				end
-				rd._countdownAnchorMap = nil
 				rd._countdownAnchored = nil
 				if rd._aerialAlign and rd._aerialAlign.Parent then rd._aerialAlign:Destroy() end
 				if rd._aerialAttachment and rd._aerialAttachment.Parent then rd._aerialAttachment:Destroy() end
@@ -4807,7 +4402,6 @@ AdminCommand.OnServerEvent:Connect(function(player, data)
 			end
 			DestroyAllHighlights(race)
 			DropGates(race)
-			SetGateRaceActive(race, false)
 			BeginRacing(race)
 			task.delay(7, function()
 				if not race._destroyed then ResetGates(race) end
@@ -4841,7 +4435,8 @@ AdminCommand.OnServerEvent:Connect(function(player, data)
 			for _, rd in pairs(race.Racers) do
 				local _prim = rd._bikeModel and rd._bikeModel.PrimaryPart
 				if _prim and not _prim.Anchored then
-					race._pauseAnchored[#race._pauseAnchored + 1] = { rd._bikeModel, SetBikeAnchored(rd._bikeModel, true) }
+					_prim.Anchored = true
+					race._pauseAnchored[#race._pauseAnchored + 1] = _prim
 				end
 			end
 			StopPositionUpdates(race)
@@ -4868,9 +4463,8 @@ AdminCommand.OnServerEvent:Connect(function(player, data)
 			race._pausedPhase = nil
 			UnlockRacers(race)
 			if race._pauseAnchored then
-				for _, _entry in ipairs(race._pauseAnchored) do
-					local _model, _map = _entry[1], _entry[2]
-					if _model and _model.Parent then SetBikeAnchored(_model, false, _map) end
+				for _, _prim in ipairs(race._pauseAnchored) do
+					if _prim.Parent then _prim.Anchored = false end
 				end
 				race._pauseAnchored = nil
 			end
@@ -4995,12 +4589,7 @@ AdminCommand.OnServerEvent:Connect(function(player, data)
 		if idx and race._checkpointParts[idx] then
 			local _rd = race.Racers[player.UserId]
 			if _rd then DetachCountdownGateWeld(_rd) end
-			local _gcf = GroundedCheckpointCFrame(race, idx)
-			if _gcf then
-				TeleportToCFrame(player, _gcf)
-			else
-				TeleportToPart(player, race._checkpointParts[idx])
-			end
+			TeleportToPart(player, race._checkpointParts[idx])
 		end
 	end
 

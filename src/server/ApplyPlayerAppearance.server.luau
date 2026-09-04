@@ -16,8 +16,7 @@ Players.PlayerAdded:Connect(function(player)
 					or item:IsA("Pants")
 					or item:IsA("ShirtGraphic")
 					or item:IsA("BodyColors")
-					or item:IsA("CharacterMesh")
-					or item:IsA("Decal")) then
+					or item:IsA("CharacterMesh")) then
 
 					local alreadyExists = target:FindFirstChild(item.Name)
 					if not alreadyExists then

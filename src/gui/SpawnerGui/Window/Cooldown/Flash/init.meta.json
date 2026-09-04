@@ -1,6 +1,6 @@
 {
   "properties": {
-    "BorderSizePixel": 0.0,
+    "ZIndex": 0.0,
     "Position": {
       "UDim2": [
         [
@@ -13,22 +13,10 @@
         ]
       ]
     },
-    "Visible": false,
-    "BorderColor3": [
-      0.0,
-      0.0,
-      0.0
-    ],
     "AnchorPoint": [
       0.5,
       0.5
     ],
-    "BackgroundColor3": [
-      1.0,
-      0.49803921580314636,
-      0.0
-    ],
-    "ZIndex": 0.0,
     "Size": {
       "UDim2": [
         [
@@ -40,7 +28,22 @@
           0
         ]
       ]
-    }
+    },
+    "Visible": false,
+    "Sink": {
+      "Enum": 0
+    },
+    "BorderSizePixel": 0.0,
+    "BackgroundColor3": [
+      1.0,
+      0.49803921580314636,
+      0.0
+    ],
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ]
   },
   "className": "Frame"
 }

@@ -8,6 +8,9 @@
     },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
+      "$attributes": {
+        "Emitter2D_Version": 1.26
+      },
       "$path": "src/shared"
     },
     "ServerScriptService": {
@@ -17,8 +20,7 @@
     "StarterGui": {
       "$className": "StarterGui",
       "$properties": {
-        "ScreenOrientation": "Sensor",
-        "VirtualCursorMode": "Enabled"
+        "ScreenOrientation": "Sensor"
       },
       "$path": "src/gui"
     },
@@ -33,9 +35,9 @@
         "$path": "src/client"
       },
       "$properties": {
+        "AvatarJointUpgrade": "Enabled",
         "CameraMaxZoomDistance": 128.0,
-        "CharacterJumpHeight": 0.8960000276565552,
-        "CharacterJumpPower": 13.001999855041504,
+        "CharacterBreakJointsOnDeath": false,
         "CharacterUseJumpPower": false
       }
     }

@@ -4,7 +4,7 @@ local button = script.Parent
 local debounce = false
 
 -- Define the teleport position here
-local teleportPosition = Vector3.new(-2942.389, 163.873, -7083.604) -- Change to your desired position
+local teleportPosition = Vector3.new(-1940.867, 163.503, -6785.563) -- Change to your desired position
 
 function teleport()
 	if not debounce then

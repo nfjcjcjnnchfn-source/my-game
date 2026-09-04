@@ -1,6 +1,6 @@
 {
   "properties": {
-    "BackgroundTransparency": 0.550000011920929,
+    "SelectionOrder": 2.0,
     "Position": {
       "UDim2": [
         [
@@ -17,11 +17,6 @@
       0.5,
       0.5
     ],
-    "BackgroundColor3": [
-      0.0,
-      0.0,
-      0.0
-    ],
     "Size": {
       "UDim2": [
         [
@@ -35,8 +30,16 @@
       ]
     },
     "Visible": false,
+    "Sink": {
+      "Enum": 0
+    },
     "BorderSizePixel": 0.0,
-    "SelectionOrder": 2.0
+    "BackgroundTransparency": 0.550000011920929,
+    "BackgroundColor3": [
+      0.0,
+      0.0,
+      0.0
+    ]
   },
   "className": "Frame"
 }

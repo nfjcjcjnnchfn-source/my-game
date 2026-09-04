@@ -1,29 +1,8 @@
 {
   "properties": {
-    "BorderSizePixel": 0.0,
-    "Position": {
-      "UDim2": [
-        [
-          0.018108182,
-          0
-        ],
-        [
-          0.22750688,
-          0
-        ]
-      ]
+    "Sink": {
+      "Enum": 0
     },
-    "BorderColor3": [
-      0.0,
-      0.0,
-      0.0
-    ],
-    "BackgroundTransparency": 0.25,
-    "BackgroundColor3": [
-      1.0,
-      1.0,
-      1.0
-    ],
     "Size": {
       "UDim2": [
         [
@@ -32,6 +11,30 @@
         ],
         [
           0.58018565,
+          0
+        ]
+      ]
+    },
+    "BackgroundTransparency": 0.25,
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "BorderSizePixel": 0.0,
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Position": {
+      "UDim2": [
+        [
+          0.018108182,
+          0
+        ],
+        [
+          0.22750688,
           0
         ]
       ]

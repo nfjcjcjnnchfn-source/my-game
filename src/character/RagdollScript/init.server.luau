@@ -32,9 +32,7 @@ function IsRagdolled()
 end
 
 -- Set the OnInvoke callback to be our function
-if RagdollFunction then
-	RagdollFunction.OnInvoke = IsRagdolled
-end
+RagdollFunction.OnInvoke = IsRagdolled
 function RemoveValueFromArray(ChosenTable, ChosenValue)
 	if ChosenTable and ChosenValue then
 		if #ChosenTable > 0 then
@@ -171,6 +169,7 @@ end)
 local torso = Character:FindFirstChild("Torso") or Character:FindFirstChild("UpperTorso")
 Humanoid.BreakJointsOnDeath = false
 torso.ChildRemoved:Connect(function(Object)
+	print(Object)
 	if Object.Name == "Neck" then
 		if Humanoid.RigType == Enum.HumanoidRigType.R15 then
 			root.CanCollide = true

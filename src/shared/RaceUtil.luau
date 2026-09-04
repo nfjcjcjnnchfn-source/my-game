@@ -291,12 +291,8 @@ function RaceUtil.ApplyPenalties(results)
 		if not r.DNF then
 			local posPenalty = 0
 
-			-- Penalise CUTS, not skipped panels. MissedCheckpoints counts every
-			-- checkpoint jumped over, so a single cut past four panels cost four
-			-- positions and demoted the on-track winner to 2nd (which then handed
-			-- out the 2nd-place badge). One mistake is now one position.
-			if r.CutCount and r.CutCount > 0 then
-				posPenalty += r.CutCount * config.POSITION_PENALTY_PER_CUT
+			if r.MissedCheckpoints and r.MissedCheckpoints > 0 then
+				posPenalty += r.MissedCheckpoints * config.POSITION_PENALTY_PER_CUT
 			end
 
 			if r.FalseStart and config.FALSE_START_PENALTY_TYPE == "POSITION" then

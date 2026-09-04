@@ -1,7 +1,0 @@
-{
-  "properties": {
-    "ResetOnSpawn": false,
-    "ZIndexBehavior": "Sibling"
-  },
-  "className": "ScreenGui"
-}

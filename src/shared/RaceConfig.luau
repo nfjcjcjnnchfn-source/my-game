@@ -106,7 +106,7 @@ RaceConfig.RESPAWN = {
 RaceConfig.RETRY = {
 	ENABLED  = true,
 	-- How many retries each racer gets per race.
-	MAX_RETRIES = 15,
+	MAX_RETRIES = 3,
 	COOLDOWN = 0.2,
 	COUNTS_AS_CUT = false,
 	TIME_PENALTY  = 0,

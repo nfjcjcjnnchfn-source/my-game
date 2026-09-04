@@ -1,28 +1,6 @@
 {
   "properties": {
-    "Position": {
-      "UDim2": [
-        [
-          0.023675926,
-          0
-        ],
-        [
-          0.0,
-          0
-        ]
-      ]
-    },
-    "LightColor": [
-      0.0,
-      0.0,
-      0.0
-    ],
     "BackgroundTransparency": 1.0,
-    "BackgroundColor3": [
-      1.0,
-      1.0,
-      1.0
-    ],
     "Ambient": [
       1.0,
       1.0,
@@ -36,6 +14,31 @@
         ],
         [
           1.0,
+          0
+        ]
+      ]
+    },
+    "LightColor": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "Sink": {
+      "Enum": 0
+    },
+    "Position": {
+      "UDim2": [
+        [
+          0.023675926,
+          0
+        ],
+        [
+          0.0,
           0
         ]
       ]

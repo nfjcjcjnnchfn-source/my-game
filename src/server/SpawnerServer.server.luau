@@ -25,6 +25,11 @@ local vehicleIds = {}
 local playerCars = {}
 local categories = {}
 
+-- How hard to launch the player upward before a car is spawned/deleted,
+-- and how long to wait for them to clear the ground before continuing.
+local JUMP_POWER = Config.PreActionJumpPower or 50
+local JUMP_WAIT = Config.PreActionJumpWait or 0.15
+
 -- Collision group setup (replaces dead AntiCollideBike scripts inside bike models)
 local function SetupCollisionGroups()
 	pcall(function() PhysicsService:RegisterCollisionGroup("RaceCars") end)
@@ -108,6 +113,38 @@ local function PrepViewportModel(car)
 	return displayCar
 end
 
+-- Forces the player's character to hop upward and briefly waits, so that
+-- destroying/spawning a vehicle underneath or around them doesn't launch,
+-- clip, or otherwise break their character (especially if they're seated).
+local function ForceJumpClear(plr)
+	local character = plr.Character
+	if character == nil then
+		return
+	end
+
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil then
+		return
+	end
+
+	-- If they're sitting in a seat (e.g. the vehicle being deleted), eject them first
+	if humanoid.Sit then
+		humanoid.Sit = false
+	end
+
+	local rootPart = character.PrimaryPart or character:FindFirstChild("HumanoidRootPart")
+	if rootPart then
+		local velocity = rootPart.AssemblyLinearVelocity
+		rootPart.AssemblyLinearVelocity = Vector3.new(velocity.X, JUMP_POWER, velocity.Z)
+	end
+
+	pcall(function()
+		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+	end)
+
+	task.wait(JUMP_WAIT)
+end
+
 local function SpawnCar(plr, carId)
 	if playerCars[plr.UserId] == nil then
 		playerCars[plr.UserId] = {}
@@ -136,6 +173,15 @@ local function SpawnCar(plr, carId)
 			end
 			return false, "Player cannot access vehicle"
 		end
+	end
+
+	-- Make the player hop clear before anything is destroyed or spawned,
+	-- so they can't be crushed/clipped/left stuck mid-seat.
+	ForceJumpClear(plr)
+
+	-- Character may have changed (died, reset, etc.) while we waited - re-check.
+	if plr.Character == nil or plr.Character.PrimaryPart == nil then
+		return
 	end
 
 	if #cars >= Config.MaxCarsPerPlayer then
@@ -171,7 +217,16 @@ local function DeleteCars(plr)
 		return
 	end
 
-	for _, info in pairs(playerCars[plr.UserId]) do
+	-- Make the player hop clear before their vehicles are destroyed, in case
+	-- they're currently seated in one (prevents them being dropped/clipped).
+	ForceJumpClear(plr)
+
+	local cars = playerCars[plr.UserId]
+	if cars == nil then
+		return
+	end
+
+	for _, info in pairs(cars) do
 		info.car:Destroy()
 	end
 

@@ -6,7 +6,18 @@
       "style": "Normal",
       "cachedFaceId": "rbxasset://fonts/Montserrat-Bold.ttf"
     },
-    "TextXAlignment": "Left",
+    "Text": "1999 AQBCAS (FD154)",
+    "RichText": true,
+    "TextScaled": true,
+    "TextWrapped": true,
+    "Sink": {
+      "Enum": 0
+    },
+    "BackgroundTransparency": 1.0,
+    "AnchorPoint": [
+      1.0,
+      0.5
+    ],
     "Position": {
       "UDim2": [
         [
@@ -19,26 +30,6 @@
         ]
       ]
     },
-    "TextWrapped": true,
-    "TextScaled": true,
-    "TextSize": 14.0,
-    "BackgroundTransparency": 1.0,
-    "RichText": true,
-    "Text": "1999 AQBCAS (FD154)",
-    "AnchorPoint": [
-      1.0,
-      0.5
-    ],
-    "TextColor3": [
-      1.0,
-      1.0,
-      1.0
-    ],
-    "BackgroundColor3": [
-      1.0,
-      1.0,
-      1.0
-    ],
     "Size": {
       "UDim2": [
         [
@@ -50,7 +41,19 @@
           0
         ]
       ]
-    }
+    },
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "TextColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "TextXAlignment": "Left",
+    "TextSize": 14.0
   },
   "className": "TextLabel"
 }
