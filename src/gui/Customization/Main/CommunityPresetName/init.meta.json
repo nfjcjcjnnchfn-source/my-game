@@ -1,0 +1,73 @@
+{
+  "properties": {
+    "PlaceholderText": "INSERT NAME...",
+    "TextStrokeColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "Text": "",
+    "TextSize": 14.0,
+    "TextWrapped": true,
+    "BorderSizePixel": 0.0,
+    "FontFace": {
+      "family": "rbxassetid://16658221428",
+      "weight": "Bold",
+      "style": "Italic",
+      "cachedFaceId": null
+    },
+    "BackgroundTransparency": 0.20000000298023224,
+    "Size": {
+      "UDim2": [
+        [
+          0.0,
+          238
+        ],
+        [
+          0.0,
+          35
+        ]
+      ]
+    },
+    "Visible": false,
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "TextXAlignment": "Left",
+    "TextScaled": true,
+    "Sink": {
+      "Enum": 1
+    },
+    "TextColor3": [
+      0.19607843458652496,
+      0.19607843458652496,
+      0.19607843458652496
+    ],
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "PlaceholderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "RichText": true,
+    "Position": {
+      "UDim2": [
+        [
+          1.0352616,
+          0
+        ],
+        [
+          0.20660514,
+          0
+        ]
+      ]
+    }
+  },
+  "className": "TextBox"
+}

@@ -1,0 +1,60 @@
+{
+  "properties": {
+    "Position": {
+      "UDim2": [
+        [
+          0.5,
+          0
+        ],
+        [
+          0.5,
+          0
+        ]
+      ]
+    },
+    "Text": "",
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "TextSize": 14.0,
+    "AnchorPoint": [
+      0.5,
+      0.5
+    ],
+    "BorderSizePixel": 0.0,
+    "FontFace": {
+      "family": "rbxasset://fonts/families/SourceSansPro.json",
+      "weight": "Regular",
+      "style": "Normal",
+      "cachedFaceId": "rbxasset://fonts/SourceSansPro-Regular.ttf"
+    },
+    "Sink": {
+      "Enum": 1
+    },
+    "TextColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Size": {
+      "UDim2": [
+        [
+          0.015,
+          0
+        ],
+        [
+          2.4999998,
+          0
+        ]
+      ]
+    }
+  },
+  "className": "TextButton"
+}

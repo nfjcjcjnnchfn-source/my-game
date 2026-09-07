@@ -1,0 +1,29 @@
+{
+  "properties": {
+    "BottomLeftRadius": {
+      "UDim": [
+        0.2,
+        0
+      ]
+    },
+    "BottomRightRadius": {
+      "UDim": [
+        0.2,
+        0
+      ]
+    },
+    "TopLeftRadius": {
+      "UDim": [
+        0.2,
+        0
+      ]
+    },
+    "TopRightRadius": {
+      "UDim": [
+        0.2,
+        0
+      ]
+    }
+  },
+  "className": "UICorner"
+}

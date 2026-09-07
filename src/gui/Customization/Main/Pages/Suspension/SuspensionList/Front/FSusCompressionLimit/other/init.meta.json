@@ -1,0 +1,64 @@
+{
+  "properties": {
+    "Text": "FSUS Compression Limit",
+    "TextSize": 14.0,
+    "AnchorPoint": [
+      0.5,
+      0.0
+    ],
+    "TextWrapped": true,
+    "BorderSizePixel": 0.0,
+    "FontFace": {
+      "family": "rbxassetid://12187607287",
+      "weight": "Bold",
+      "style": "Normal",
+      "cachedFaceId": null
+    },
+    "BackgroundTransparency": 1.0,
+    "Size": {
+      "UDim2": [
+        [
+          0.456621,
+          0
+        ],
+        [
+          2.237822,
+          0
+        ]
+      ]
+    },
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "TextScaled": true,
+    "Sink": {
+      "Enum": 0
+    },
+    "TextColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "RichText": true,
+    "Position": {
+      "UDim2": [
+        [
+          0.5,
+          0
+        ],
+        [
+          -3.7453294,
+          0
+        ]
+      ]
+    }
+  },
+  "className": "TextLabel"
+}

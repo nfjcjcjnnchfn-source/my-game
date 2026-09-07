@@ -1,0 +1,49 @@
+{
+  "properties": {
+    "Position": {
+      "UDim2": [
+        [
+          0.50000006,
+          0
+        ],
+        [
+          0.41205892,
+          0
+        ]
+      ]
+    },
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "ImageContent": "rbxassetid://108028887234668",
+    "AnchorPoint": [
+      0.5,
+      0.5
+    ],
+    "BorderSizePixel": 0.0,
+    "Sink": {
+      "Enum": 0
+    },
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BackgroundTransparency": 1.0,
+    "Size": {
+      "UDim2": [
+        [
+          0.518,
+          0
+        ],
+        [
+          0.519,
+          0
+        ]
+      ]
+    }
+  },
+  "className": "ImageLabel"
+}

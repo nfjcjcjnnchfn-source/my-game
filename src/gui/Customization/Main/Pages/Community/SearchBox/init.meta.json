@@ -1,0 +1,66 @@
+{
+  "properties": {
+    "PlaceholderText": "Search by code or name...",
+    "Text": "",
+    "TextSize": 14.0,
+    "TextWrapped": true,
+    "BorderSizePixel": 0.0,
+    "FontFace": {
+      "family": "rbxassetid://12187607287",
+      "weight": "Regular",
+      "style": "Normal",
+      "cachedFaceId": null
+    },
+    "BackgroundTransparency": 0.5,
+    "Size": {
+      "UDim2": [
+        [
+          0.6186131,
+          0
+        ],
+        [
+          0.066022545,
+          0
+        ]
+      ]
+    },
+    "BackgroundColor3": [
+      0.3803921937942505,
+      0.3803921937942505,
+      0.3803921937942505
+    ],
+    "TextScaled": true,
+    "Sink": {
+      "Enum": 1
+    },
+    "TextColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "PlaceholderColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "RichText": true,
+    "Position": {
+      "UDim2": [
+        [
+          0.0,
+          0
+        ],
+        [
+          0.003220612,
+          0
+        ]
+      ]
+    }
+  },
+  "className": "TextBox"
+}

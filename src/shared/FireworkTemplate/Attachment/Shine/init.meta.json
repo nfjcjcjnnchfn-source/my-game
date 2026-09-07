@@ -1,0 +1,56 @@
+{
+  "properties": {
+    "Speed": {
+      "NumberRange": [
+        10.0,
+        10.0
+      ]
+    },
+    "Rate": 99.0,
+    "RotSpeed": {
+      "NumberRange": [
+        260.0,
+        260.0
+      ]
+    },
+    "Lifetime": {
+      "NumberRange": [
+        1.0,
+        2.0
+      ]
+    },
+    "TextureContent": "http://www.roblox.com/asset/?id=241685484",
+    "Acceleration": [
+      0.0,
+      -10.0,
+      0.0
+    ],
+    "LightInfluence": 1.0,
+    "Enabled": false,
+    "LightEmission": 1.0,
+    "SpreadAngle": [
+      360.0,
+      360.0
+    ],
+    "Size": {
+      "NumberSequence": {
+        "keypoints": [
+          {
+            "time": 0.0,
+            "value": 0.1,
+            "envelope": 0.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.1,
+            "envelope": 0.0
+          }
+        ]
+      }
+    }
+  },
+  "attributes": {
+    "EmitCount": 500.0
+  },
+  "className": "ParticleEmitter"
+}

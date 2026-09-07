@@ -1,0 +1,22 @@
+{
+  "properties": {
+    "CFrame": [
+      0.25,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  },
+  "attributes": {
+    "Rojo_Id": "0dadb61e99a9d0aa0a5a44c000048ebf"
+  },
+  "className": "Attachment"
+}

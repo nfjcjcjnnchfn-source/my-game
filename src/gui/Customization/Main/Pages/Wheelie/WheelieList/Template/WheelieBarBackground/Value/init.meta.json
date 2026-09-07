@@ -1,0 +1,62 @@
+{
+  "properties": {
+    "Text": "Higher",
+    "TextSize": 14.0,
+    "BorderSizePixel": 0.0,
+    "FontFace": {
+      "family": "rbxassetid://12187607287",
+      "weight": "Bold",
+      "style": "Normal",
+      "cachedFaceId": null
+    },
+    "TextWrapped": true,
+    "BackgroundTransparency": 1.0,
+    "Size": {
+      "UDim2": [
+        [
+          0.2283105,
+          0
+        ],
+        [
+          2.3072267,
+          0
+        ]
+      ]
+    },
+    "TextTransparency": 0.25,
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "TextXAlignment": "Right",
+    "TextScaled": true,
+    "Sink": {
+      "Enum": 0
+    },
+    "TextColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "RichText": true,
+    "Position": {
+      "UDim2": [
+        [
+          0.7537875,
+          0
+        ],
+        [
+          -2.5,
+          0
+        ]
+      ]
+    }
+  },
+  "className": "TextLabel"
+}

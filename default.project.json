@@ -20,7 +20,8 @@
     "StarterGui": {
       "$className": "StarterGui",
       "$properties": {
-        "ScreenOrientation": "Sensor"
+        "ScreenOrientation": "Sensor",
+        "VirtualCursorMode": "Enabled"
       },
       "$path": "src/gui"
     },

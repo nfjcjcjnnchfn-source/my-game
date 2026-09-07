@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "BorderSizePixel": 0.0,
+    "Sink": {
+      "Enum": 0
+    },
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "BackgroundTransparency": 1.0,
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Size": {
+      "UDim2": [
+        [
+          1.0,
+          0
+        ],
+        [
+          0.17691098,
+          0
+        ]
+      ]
+    }
+  },
+  "className": "Frame"
+}

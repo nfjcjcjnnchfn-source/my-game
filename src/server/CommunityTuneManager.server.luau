@@ -32,7 +32,8 @@ saveRemote.OnServerInvoke = function(player, tuneName, bikeModel, locked, settin
 		hasInfinitePass = true
 	end
 
-	local userBikeKey = "User_" .. player.UserId .. "_" .. bikeModel
+	local safeBikeName = string.sub(bikeModel, 1, 30)
+	local userBikeKey = "User_" .. player.UserId .. "_" .. safeBikeName
 	local existingPresets = {}
 
 	if not hasInfinitePass then
@@ -176,15 +177,17 @@ local savePersonalRemote = remotes:WaitForChild("SavePersonal")
 local loadPersonalRemote = remotes:WaitForChild("LoadPersonal")
 
 savePersonalRemote.OnServerEvent:Connect(function(player, bikeModel, tuneData, controlsData)
-	local key = player.UserId .. "_" .. bikeModel
+	local safeBikeName = string.sub(bikeModel, 1, 30)
+	local key = player.UserId .. "_" .. safeBikeName
 	pcall(function()
 		PersonalStore:SetAsync(key, {Tune = tuneData, Controls = controlsData})
 	end)
 end)
 
 loadPersonalRemote.OnServerInvoke = function(player, bikeModel)
+	local safeBikeName = string.sub(bikeModel, 1, 30)
 	local success, data = pcall(function()
-		return PersonalStore:GetAsync(player.UserId .. "_" .. bikeModel)
+		return PersonalStore:GetAsync(player.UserId .. "_" .. safeBikeName)
 	end)
 
 	if success and data then

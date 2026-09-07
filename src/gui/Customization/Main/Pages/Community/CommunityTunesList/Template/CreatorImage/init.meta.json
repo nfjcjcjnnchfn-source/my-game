@@ -1,0 +1,46 @@
+{
+  "properties": {
+    "Position": {
+      "UDim2": [
+        [
+          0.052730326,
+          0
+        ],
+        [
+          0.06142928,
+          0
+        ]
+      ]
+    },
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "ImageContent": "rbxasset://textures/ui/GuiImagePlaceholder.png",
+    "BorderSizePixel": 0.0,
+    "Sink": {
+      "Enum": 0
+    },
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BackgroundTransparency": 1.0,
+    "ScaleType": "Fit",
+    "Size": {
+      "UDim2": [
+        [
+          0.19875412,
+          0
+        ],
+        [
+          0.39145562,
+          0
+        ]
+      ]
+    }
+  },
+  "className": "ImageLabel"
+}

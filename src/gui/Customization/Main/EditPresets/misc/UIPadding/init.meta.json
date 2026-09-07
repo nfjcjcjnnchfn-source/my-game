@@ -1,0 +1,23 @@
+{
+  "properties": {
+    "PaddingRight": {
+      "UDim": [
+        0.2,
+        0
+      ]
+    },
+    "PaddingBottom": {
+      "UDim": [
+        0.15,
+        0
+      ]
+    },
+    "PaddingTop": {
+      "UDim": [
+        0.15,
+        0
+      ]
+    }
+  },
+  "className": "UIPadding"
+}

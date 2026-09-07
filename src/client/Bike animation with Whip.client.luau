@@ -3,18 +3,23 @@ local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
+local CollectionService = game:GetService("CollectionService")
 
 local player = Players.LocalPlayer
 
 
 local L3_LOWER_THRESHOLD = -0.5 
+local STICK_DEADZONE = 0.15
+local STICK_VERTICAL_BIAS = 1.5
 local fadeTime = 0.3
 local airFadeTime = 0.15
 local startMoveFadeTime = 0.3
-local HIGH_SPEED_THRESHOLD = 200 / 3.6
 local AIR_HOLD_TIME = 0.2
 local AIR_FORCE_TIME = 2
 local LAND_HOLD_TIME = 0.2 -- how long the land anim plays before resuming ground anims
+local BIKE_TAG = "SpawnerBike"
+local REQUIRE_SPAWNER_BIKE = false
 
 local ANIMS = {
 	Mount         = "rbxassetid://92586616092350",
@@ -23,8 +28,7 @@ local ANIMS = {
 	Backward      = "rbxassetid://111158082490557",
 	Left          = "rbxassetid://92392057408751",
 	Right         = "rbxassetid://140013865927122",
-	Air           = "rbxassetid://135149819618633",
-	HighSpeed     = "rbxassetid://135149819618633",
+	Air           = "rbxassetid://106459178507766",
 	LeftControl   = "rbxassetid://107997714416089",
 	TurnLeftIdle  = "rbxassetid://114686734308308",
 	TurnRightIdle = "rbxassetid://136440701592996",
@@ -32,19 +36,17 @@ local ANIMS = {
 	AirRight      = "rbxassetid://91930325084194",
 	AirLeft       = "rbxassetid://76769743258447",
 	Land          = "rbxassetid://103139664888800", -- replace with your landing anim ID
-	Sit           = "rbxassetid://121479475204843",  -- same as StartMoving
-	StandUp       = "rbxassetid://135149819618633", -- same as HighSpeed
 }
 
-local IGNORED_COLORS = {
-	Color3.fromRGB(0,255,0),
-	Color3.fromRGB(152,0,0)
+local POSE_CLIPS = {
+	Sit   = "Forward",
+	Stand = "Air",
 }
 
 local humanoid, animator, activeTrack, currentState
 local loadedTracks = {}
 local onBike, mounting, leftControlActive, startMovingPlaying, inAir = false, false, false, false, false
-local isSitting, standingUp = false, false
+local isSitting = true
 local airRightTimer, airLeftTimer = 0, 0
 local airRightActive, airLeftActive = false, false
 local airRightForceTimer, airLeftForceTimer = 0, 0
@@ -52,18 +54,27 @@ local isLanding = false
 
 local mobileSteer = 0
 local mobileThrottle = 0
+local padSteer, padThrottle, padWheelie = 0, 0, false
 
 
 local function playAnim(state, looped, fade, absolute)
-	local track = loadedTracks[state]
+	local track = loadedTracks[POSE_CLIPS[state] or state]
 	if not track then return end
-	if currentState == state and track.IsPlaying then return end
+
+	local priority = absolute and Enum.AnimationPriority.Action or Enum.AnimationPriority.Movement
+
+	if activeTrack == track and track.IsPlaying then
+		track.Priority = priority
+		track.Looped = looped or false
+		currentState = state
+		return
+	end
 
 	if activeTrack and activeTrack.IsPlaying then 
 		activeTrack:Stop(fade or fadeTime) 
 	end
 
-	track.Priority = absolute and Enum.AnimationPriority.Action or Enum.AnimationPriority.Movement
+	track.Priority = priority
 	track.Looped = looped or false
 	track:Play(fade or fadeTime)
 	activeTrack, currentState = track, state
@@ -89,27 +100,38 @@ local function resetAll()
 	end
 	activeTrack, currentState = nil, nil
 	onBike, mounting, leftControlActive, startMovingPlaying, inAir = false, false, false, false, false
-	isSitting, standingUp = false, false
+	isSitting = true
 	airRightActive, airLeftActive = false, false
 	airRightTimer, airLeftTimer = 0, 0
 	isLanding = false
 	mobileSteer, mobileThrottle = 0, 0
+	padSteer, padThrottle, padWheelie = 0, 0, false
 end
 
 local function toggleSit()
-	if not onBike or mounting or inAir or isLanding then return end
-	if isSitting then
-		isSitting = false
-		standingUp = true
-		playAnim("StandUp", false, fadeTime, true)
-		local track = loadedTracks["StandUp"]
-		task.delay(math.max(track.Length, 0.5), function()
-			standingUp = false
-		end)
-	else
-		isSitting = true
-		playAnim("Sit", true, fadeTime, true)
-	end
+	if not onBike or mounting then return end
+	isSitting = not isSitting
+	startMovingPlaying = false
+end
+
+local function isSpawnerBike(seat)
+	local bike = seat.Parent
+	if not bike or not bike:IsA("Model") then return not REQUIRE_SPAWNER_BIKE end
+	if CollectionService:HasTag(bike, BIKE_TAG) then return true end
+	if bike:GetAttribute("CarCategory") ~= nil or bike:GetAttribute("VehicleId") ~= nil then return true end
+	return not REQUIRE_SPAWNER_BIKE
+end
+
+local function resolveSteer(seat)
+	if mobileSteer ~= 0 then return mobileSteer end
+	if math.abs(seat.Steer) > 0.05 then return seat.Steer end
+	return padSteer
+end
+
+local function resolveThrottle(seat)
+	if mobileThrottle ~= 0 then return mobileThrottle end
+	if math.abs(seat.Throttle) > 0.05 then return seat.Throttle end
+	return padThrottle
 end
 
 local AIRBORNE_RAY = Vector3.new(0, -7, 0)
@@ -145,7 +167,7 @@ local function connectMobileSupport()
 			elseif obj.Name == "Wheelie" then
 				obj.InputBegan:Connect(function(io) if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then leftControlActive = true end end)
 				obj.InputEnded:Connect(function(io) if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then leftControlActive = false end end)
-			elseif obj.Name == "Sit" then
+			elseif obj.Name == "Sit" or obj.Name == "SitStand" or obj.Name == "Stand" then
 				obj.InputBegan:Connect(function(io) if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then toggleSit() end end)
 			end
 		end
@@ -161,9 +183,14 @@ local function handleGroundAnimations(seat)
 	end
 
 	local speed = seat.AssemblyLinearVelocity.Magnitude
-	local steer = (mobileSteer ~= 0) and mobileSteer or seat.Steer
-	local throttle = (mobileThrottle ~= 0) and mobileThrottle or seat.Throttle
+	local steer = resolveSteer(seat)
+	local throttle = resolveThrottle(seat)
 	local dot = seat.CFrame.LookVector:Dot(seat.AssemblyLinearVelocity)
+
+	if not isSitting then
+		playAnim("Stand", true, fadeTime)
+		return
+	end
 
 	if throttle > 0 and speed < 1 then
 		if not startMovingPlaying then
@@ -191,16 +218,10 @@ local function handleGroundAnimations(seat)
 			playAnim("Right", true, fadeTime)
 		elseif steer < -0.05 then
 			playAnim("Left", true, fadeTime)
+		elseif dot > 0 then
+			playAnim("Forward", true, fadeTime)
 		else
-			if dot > 0 then
-				if speed > HIGH_SPEED_THRESHOLD then
-					playAnim("HighSpeed", true, fadeTime)
-				else
-					playAnim("Forward", true, fadeTime)
-				end
-			else
-				playAnim("Backward", true, fadeTime)
-			end
+			playAnim("Backward", true, fadeTime)
 		end
 	end
 end
@@ -210,7 +231,7 @@ RunService.RenderStepped:Connect(function(dt)
 	if not humanoid then return end
 
 	local seat = humanoid.SeatPart
-	if not seat or not seat:IsA("VehicleSeat") then
+	if not seat or not seat:IsA("VehicleSeat") or not isSpawnerBike(seat) then
 		if onBike then resetAll() end
 		return
 	end
@@ -218,6 +239,7 @@ RunService.RenderStepped:Connect(function(dt)
 	if not onBike then
 		onBike = true
 		mounting = true
+		isSitting = true
 		local bike = seat.Parent
 		local NoKickstart = bike and bike:GetAttribute("NoKickstart") or false
 		if not NoKickstart then
@@ -230,23 +252,7 @@ RunService.RenderStepped:Connect(function(dt)
 		return
 	end
 
-
-	local isL3Down = false
-	if UserInputService.GamepadEnabled then
-		local gamepads = UserInputService:GetConnectedGamepads()
-		if #gamepads > 0 then
-			local state = UserInputService:GetGamepadState(gamepads[1])
-			for _, input in ipairs(state) do
-				if input.KeyCode == Enum.KeyCode.Thumbstick1 then 
-					if input.Position.Y <= L3_LOWER_THRESHOLD then
-						isL3Down = true
-					end
-				end
-			end
-		end
-	end
-
-	if (leftControlActive or isL3Down) and not mounting then
+	if (leftControlActive or padWheelie) and not mounting and isSitting then
 		if seat.AssemblyLinearVelocity.Magnitude > 2 then
 			playAnim("LeftControl", true, fadeTime)
 			return
@@ -263,7 +269,7 @@ RunService.RenderStepped:Connect(function(dt)
 			playAnim("Air", true, airFadeTime)
 		end
 
-		local steer = (mobileSteer ~= 0) and mobileSteer or seat.Steer
+		local steer = resolveSteer(seat)
 		if not airRightActive and not airLeftActive then
 			if steer > 0.05 then
 				airRightTimer += dt
@@ -295,36 +301,41 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 
 		if isLanding then return end
-		if standingUp then return end
-		if isSitting then
-			local steer = (mobileSteer ~= 0) and mobileSteer or seat.Steer
-			if steer > 0.05 then
-				playAnim("Right", true, fadeTime)
-			elseif steer < -0.05 then
-				playAnim("Left", true, fadeTime)
-			else
-				playAnim("Sit", true, fadeTime)
-			end
-			return
-		end
 
 		handleGroundAnimations(seat)
 	end
 end)
 
 
-UserInputService.InputBegan:Connect(function(input, GPE)
-	if GPE then return end
-	if input.KeyCode == Enum.KeyCode.LeftControl then
-		leftControlActive = true
-	elseif input.KeyCode == Enum.KeyCode.T then
-		toggleSit()
-	elseif input.KeyCode == Enum.KeyCode.ButtonB then
+ContextActionService:BindAction("bikeSitToggle", function(_, inputState)
+	if inputState == Enum.UserInputState.Begin then
 		toggleSit()
 	end
+	return Enum.ContextActionResult.Pass
+end, false, Enum.KeyCode.T, Enum.KeyCode.ButtonB)
+
+ContextActionService:BindAction("bikeWheelie", function(_, inputState)
+	if inputState == Enum.UserInputState.Begin then
+		leftControlActive = true
+	elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
+		leftControlActive = false
+	end
+	return Enum.ContextActionResult.Pass
+end, false, Enum.KeyCode.LeftControl)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input.KeyCode ~= Enum.KeyCode.Thumbstick1 then return end
+
+	local x, y = input.Position.X, input.Position.Y
+	padSteer = (math.abs(x) > STICK_DEADZONE) and x or 0
+	padThrottle = (math.abs(y) > STICK_DEADZONE and math.abs(y) >= math.abs(x)) and y or 0
+	padWheelie = y <= L3_LOWER_THRESHOLD and math.abs(y) > math.abs(x) * STICK_VERTICAL_BIAS
 end)
+
 UserInputService.InputEnded:Connect(function(input)
-	if input.KeyCode == Enum.KeyCode.LeftControl then leftControlActive = false end
+	if input.KeyCode == Enum.KeyCode.Thumbstick1 then
+		padSteer, padThrottle, padWheelie = 0, 0, false
+	end
 end)
 
 connectMobileSupport()

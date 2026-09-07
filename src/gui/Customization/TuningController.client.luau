@@ -2,6 +2,9 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MarketplaceService = game:GetService("MarketplaceService")
+local RunService = game:GetService("RunService")
+
+local Icon = require(ReplicatedStorage:WaitForChild("Icon"))
 
 local player = Players.LocalPlayer
 local gui = script.Parent
@@ -10,6 +13,8 @@ local optionsList = main:WaitForChild("Options")
 local pages = main:WaitForChild("Pages")
 
 local uiToggle = gui:WaitForChild("UIToggle")
+uiToggle.Visible = false
+
 local closeBtn = main:WaitForChild("Close")
 local createPresetBtn = main:WaitForChild("CreateCommunityPreset")
 local presetNameBox = main:WaitForChild("CommunityPresetName")
@@ -36,12 +41,25 @@ local Premium_Categories = {
 	--Wheelie = 12345678,
 	--Weight = 12345678,
 	--Brakes = 12345678,
+	Gearing = 1235456789,
 }
 
 local ownedPasses = {}
 
 local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled and not UserInputService.GamepadEnabled
 if isMobile and optionsList:FindFirstChild("Controls") then optionsList.Controls.Visible = false end
+
+local tuningIcon = Icon.new()
+	:setName("Tune Bike")
+	:setImage("rbxassetid://91799697312037")
+	:bindToggleItem(main)
+	:setEnabled(false)
+
+tuningIcon.selected:Connect(function()
+	optionsList.Visible = true
+	closeBtn.Text = "X"
+	for _, page in pairs(pages:GetChildren()) do if page:IsA("Frame") then page.Visible = false end end
+end)
 
 local function FormatNumber(n)
 	n = tonumber(n) or 0
@@ -101,7 +119,8 @@ local function GetActiveTunePackage()
 			RSusLength = activeTune.RSusLength, RSusStiffness = activeTune.RSusStiffness, RSusDamping = activeTune.RSusDamping, RCompLimit = activeTune.RCompLimit, RExtLimit = activeTune.RExtLimit,
 			MaxLean = activeTune.MaxLean, LeanSpeed = activeTune.LeanSpeed, LeanD = activeTune.LeanD, LeanP = activeTune.LeanP, SteerAngle = activeTune.SteerAngle,
 			Ratios = activeTune.Ratios, Horsepower = activeTune.Horsepower, CurveMult = activeTune.CurveMult, PeakSharpness = activeTune.PeakSharpness,
-			FBrakeForce = activeTune.FBrakeForce, RBrakeForce = activeTune.RBrakeForce, BrakesRatio = activeTune.BrakesRatio
+			FBrakeForce = activeTune.FBrakeForce, RBrakeForce = activeTune.RBrakeForce, BrakesRatio = activeTune.BrakesRatio,
+			TirePreset = activeTune.TirePreset, HeatWearPreset = activeTune.HeatWearPreset, GripMultiplier = activeTune.GripMultiplier
 		},
 		Peripherals = activeTune.Peripherals
 	}
@@ -130,7 +149,16 @@ local function CreateSlider(sliderFrame, minValue, maxValue, defaultValue, targe
 	local bar = sliderFrame
 	local barBg = bar.Parent
 	local mainNode = barBg.Parent
+
+	barBg.Selectable = true
+	barBg.Active = true
+
 	local valueLabel = barBg:FindFirstChild("Value") or mainNode:FindFirstChild("Value")
+	local hasPercent = false
+
+	if valueLabel and valueLabel:IsA("TextLabel") then
+		if valueLabel.Text:match("%%") then hasPercent = true end
+	end
 
 	local range = maxValue - minValue
 	local percentage = math.clamp((defaultValue - minValue) / range, 0, 1)
@@ -138,9 +166,10 @@ local function CreateSlider(sliderFrame, minValue, maxValue, defaultValue, targe
 	bar.Position = UDim2.new(percentage, 0, bar.Position.Y.Scale, bar.Position.Y.Offset)
 
 	local function UpdateText(val)
-		if valueLabel and valueLabel:IsA("TextLabel") then
+		if valueLabel then
 			local formatted = string.format("%.2f", val):gsub("%.?0+$", "")
 			if formatted == "" or formatted == "-" then formatted = "0" end
+			if hasPercent then formatted = formatted .. "%" end
 			valueLabel.Text = formatted
 		end
 	end
@@ -158,35 +187,38 @@ local function CreateSlider(sliderFrame, minValue, maxValue, defaultValue, targe
 	}
 
 	barBg.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.ButtonA then
 			draggingSlider = true
 			currentSlider = activeSliders[uniqueId]
 			currentSlider.callback = callback
 
-			local mousePos = input.Position.X
-			local bgPos = barBg.AbsolutePosition.X
-			local bgSize = barBg.AbsoluteSize.X
-			local p = math.clamp((mousePos - bgPos) / bgSize, 0, 1)
+			if input.KeyCode ~= Enum.KeyCode.ButtonA then
+				local mousePos = input.Position.X
+				local bgPos = barBg.AbsolutePosition.X
+				local bgSize = barBg.AbsoluteSize.X
+				local p = math.clamp((mousePos - bgPos) / bgSize, 0, 1)
 
-			bar.Position = UDim2.new(p, 0, bar.Position.Y.Scale, bar.Position.Y.Offset)
-			local newValue = minValue + (range * p)
+				bar.Position = UDim2.new(p, 0, bar.Position.Y.Scale, bar.Position.Y.Offset)
+				local newValue = minValue + (range * p)
 
-			UpdateText(newValue)
-
-			if currentSlider.tableRef then currentSlider.tableRef[tuneKey] = newValue end
-			if callback then callback(newValue) end
+				UpdateText(newValue)
+				if currentSlider.tableRef then currentSlider.tableRef[tuneKey] = newValue end
+				if callback then callback(newValue) end
+			end
 		end
 	end)
 end
 
 UserInputService.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.ButtonA then
 		if draggingSlider then
 			draggingSlider = false
 			currentSlider = nil
 			QueueAutoSave()
 		end
-		draggingMain = false
+		if input.KeyCode ~= Enum.KeyCode.ButtonA then
+			draggingMain = false
+		end
 	end
 end)
 
@@ -209,14 +241,34 @@ UserInputService.InputChanged:Connect(function(input)
 
 		elseif draggingMain and dragStartPos and frameStartPos and not draggingSlider then
 			local delta = input.Position - dragStartPos
-			main.Position = UDim2.new(
-				frameStartPos.X.Scale, 
-				frameStartPos.X.Offset + delta.X, 
-				frameStartPos.Y.Scale, 
-				frameStartPos.Y.Offset + delta.Y
-			)
+			main.Position = UDim2.new(frameStartPos.X.Scale, frameStartPos.X.Offset + delta.X, frameStartPos.Y.Scale, frameStartPos.Y.Offset + delta.Y)
 		end
+	end
+end)
 
+RunService.RenderStepped:Connect(function(dt)
+	if draggingSlider and currentSlider then
+		for _, gamepad in ipairs(UserInputService:GetConnectedGamepads()) do
+			for _, input in ipairs(UserInputService:GetGamepadState(gamepad)) do
+				if input.KeyCode == Enum.KeyCode.Thumbstick1 and math.abs(input.Position.X) > 0.1 then
+
+					local moveSpeed = 0.8 * dt 
+					local range = currentSlider.max - currentSlider.min
+					local currentVal = currentSlider.tableRef[currentSlider.key]
+
+					local p = math.clamp(((currentVal - currentSlider.min) / range) + (input.Position.X * moveSpeed), 0, 1)
+
+					currentSlider.bar.Position = UDim2.new(p, 0, currentSlider.bar.Position.Y.Scale, currentSlider.bar.Position.Y.Offset)
+					local newValue = currentSlider.min + (range * p)
+
+					if currentSlider.UpdateText then currentSlider.UpdateText(newValue) end
+					if currentSlider.tableRef then currentSlider.tableRef[currentSlider.key] = newValue end
+					if currentSlider.callback then currentSlider.callback(newValue) end
+
+					return
+				end
+			end
+		end
 	end
 end)
 
@@ -387,8 +439,10 @@ local function PopulateWheelieSettings()
 	if not currentBike or not activeStuntTune or not activeStuntTune.Wheelie then return end
 
 	local wheelieConfigs = {
-		{Name = "Max Angle", Key = "MaxAngle", Min = 50, Max = 120}, {Name = "Lift Power", Key = "Power", Min = 10, Max = 100},
-		{Name = "Dampening", Key = "Dampening", Min = 5, Max = 40}, {Name = "Swerve Angle", Key = "SwerveAngle", Min = 0, Max = 45},
+		{Name = "Max Angle", Key = "MaxAngle", Min = 50, Max = 120}, 
+		{Name = "Lift Power", Key = "Power", Min = 10, Max = 500},
+		{Name = "Dampening", Key = "Dampening", Min = 5, Max = 40}, 
+		{Name = "Swerve Angle", Key = "SwerveAngle", Min = 0, Max = 45},
 		{Name = "Swerve Grip", Key = "SwerveGrip", Min = 1, Max = 50}
 	}
 
@@ -400,8 +454,13 @@ local function PopulateWheelieSettings()
 		newSetting.Parent = wheelieList
 
 		local currentValue = activeStuntTune.Wheelie[conf.Key] or conf.Min
-		local sliderBar = newSetting:WaitForChild("WheelieBarBackground"):FindFirstChildWhichIsA("Frame")
-		if sliderBar then CreateSlider(sliderBar, conf.Min, conf.Max, currentValue, activeStuntTune.Wheelie, conf.Key, "Wheelie_"..conf.Key, function(val) end) end
+		local bg = newSetting:WaitForChild("WheelieBarBackground")
+
+		local sliderBar = bg:FindFirstChild("WheelieSlider") or bg:FindFirstChild("Slider") or bg:FindFirstChildWhichIsA("TextButton")
+
+		if sliderBar then 
+			CreateSlider(sliderBar, conf.Min, conf.Max, currentValue, activeStuntTune.Wheelie, conf.Key, "Wheelie_"..conf.Key, function(val) end) 
+		end
 	end
 end
 
@@ -502,15 +561,95 @@ local function PopulateControls()
 	end
 end
 
+local tirePage = pages:FindFirstChild("Tires")
+local tireList = tirePage and tirePage:FindFirstChild("TireList")
+local tireSliderTemplate = tireList and tireList:FindFirstChild("Template")
+local presetTemplate = tireList and tireList:FindFirstChild("PresetTemplate")
+if tireSliderTemplate then tireSliderTemplate.Visible = false end
+if presetTemplate then 
+	presetTemplate.Visible = false 
+	if presetTemplate:FindFirstChild("PresetList") and presetTemplate.PresetList:FindFirstChild("Template") then
+		presetTemplate.PresetList.Template.Visible = false
+	end
+end
+
+local function PopulateTires()
+	if not tireList then return end
+	for _, child in pairs(tireList:GetChildren()) do
+		if child:IsA("Frame") and child.Name ~= "Template" and child.Name ~= "PresetTemplate" then child:Destroy() end
+	end
+	if not currentBike or not activeTune then return end
+
+	activeTune.TirePreset = activeTune.TirePreset or "AllSeason"
+	activeTune.HeatWearPreset = activeTune.HeatWearPreset or "Normal"
+	activeTune.GripMultiplier = activeTune.GripMultiplier or 1.0
+
+	if factoryTune.TirePreset == nil then factoryTune.TirePreset = "AllSeason" end
+	if factoryTune.HeatWearPreset == nil then factoryTune.HeatWearPreset = "Normal" end
+	if factoryTune.GripMultiplier == nil then factoryTune.GripMultiplier = 1.0 end
+
+	local gripNode = tireSliderTemplate:Clone()
+	gripNode.Name = "GripMultiplier"
+	if gripNode:FindFirstChild("TireStat") then gripNode.TireStat.Text = "Grip Multiplier" end
+	gripNode.Visible = true
+	gripNode.Parent = tireList
+
+	local sliderBar = gripNode:WaitForChild("TireBarBackground"):FindFirstChild("TireSlider")
+	if sliderBar then
+		CreateSlider(sliderBar, 0.5, 2.5, activeTune.GripMultiplier, activeTune, "GripMultiplier", "Tire_Grip", function() end)
+	end
+
+	local function BuildPresetCategory(categoryName, currentActive, tuneKey, options)
+		local node = presetTemplate:Clone()
+		node.Name = categoryName
+		node.Visible = true
+		node.Parent = tireList
+
+		local pList = node:FindFirstChild("PresetList")
+		local btnTemp = pList and pList:FindFirstChild("Template")
+
+		if pList and btnTemp then
+			for _, opt in ipairs(options) do
+				local btn = btnTemp:Clone()
+				btn.Name = opt
+
+				local txt = btn:FindFirstChildWhichIsA("TextLabel") or btn
+				if txt then txt.Text = opt end
+				btn.Visible = true
+				btn.Parent = pList
+
+				if opt == currentActive then
+					btn.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+				else
+					btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+				end
+
+				btn.MouseButton1Click:Connect(function()
+					activeTune[tuneKey] = opt
+					for _, c in pairs(pList:GetChildren()) do
+						if c:IsA("GuiButton") and c.Name ~= "Template" then
+							c.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+						end
+					end
+					btn.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+					QueueAutoSave()
+				end)
+			end
+		end
+	end
+
+	BuildPresetCategory("Tire Compounds", activeTune.TirePreset, "TirePreset", {"AllSeason", "Street", "Slicks", "Rally", "Drift"})
+	BuildPresetCategory("Heat & Wear Profiles", activeTune.HeatWearPreset, "HeatWearPreset", {"Normal", "Strong", "Weak"})
+end
+
 for _, page in pairs(pages:GetChildren()) do if page:IsA("Frame") then page.Visible = false end end
-uiToggle.Visible = false
 main.Visible = false
 
 local function CheckForBike()
 	local interface = player.PlayerGui:FindFirstChild("Interface")
 	if interface and interface:FindFirstChild("Bike") and interface.Bike.Value then
 		local newBike = interface.Bike.Value
-		uiToggle.Visible = true
+		tuningIcon:setEnabled(true)
 
 		if currentBike ~= newBike then
 			currentBike = newBike
@@ -563,10 +702,12 @@ local function CheckForBike()
 			PopulateGears()
 			PopulateWheelieSettings()
 			PopulateControls()
+			PopulateTires()
 			UpdateAllVisualSliders()
 		end
 	else
-		uiToggle.Visible = false
+		tuningIcon:setEnabled(false)
+		tuningIcon:deselect()
 		main.Visible = false
 		currentBike = nil
 		activeTune = nil
@@ -578,13 +719,6 @@ player.PlayerGui.ChildAdded:Connect(function(child) if child.Name == "Interface"
 player.PlayerGui.ChildRemoved:Connect(function(child) if child.Name == "Interface" then CheckForBike() end end)
 
 CheckForBike()
-
-uiToggle.MouseButton1Click:Connect(function()
-	main.Visible = not main.Visible
-	optionsList.Visible = true
-	closeBtn.Text = "X"
-	for _, page in pairs(pages:GetChildren()) do if page:IsA("Frame") then page.Visible = false end end
-end)
 
 for _, btn in pairs(optionsList:GetChildren()) do
 	if btn:IsA("GuiButton") then
@@ -606,7 +740,14 @@ closeBtn.MouseButton1Click:Connect(function()
 	for _, page in pairs(pages:GetChildren()) do
 		if page.Visible then pageOpen = true page.Visible = false break end
 	end
-	if pageOpen then optionsList.Visible = true closeBtn.Text = "X" else main.Visible = false closeBtn.Text = "X" end
+
+	if pageOpen then 
+		optionsList.Visible = true 
+		closeBtn.Text = "X" 
+	else 
+		tuningIcon:deselect()
+		closeBtn.Text = "X" 
+	end
 end)
 
 presetNameBox.Visible = false
@@ -627,6 +768,7 @@ for _, page in pairs(pages:GetChildren()) do
 					RefreshBikePhysics()
 					PopulateGears()
 					PopulateControls()
+					PopulateTires() 
 				end
 			end
 			UpdateAllVisualSliders()
@@ -698,6 +840,7 @@ local function RenderTuneNode(tuneData)
 			RefreshBikePhysics()
 			PopulateGears()
 			PopulateWheelieSettings()
+			PopulateTires()
 			UpdateAllVisualSliders()
 			QueueAutoSave() 
 
