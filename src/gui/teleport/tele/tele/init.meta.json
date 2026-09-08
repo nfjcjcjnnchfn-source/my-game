@@ -1,27 +1,8 @@
 {
   "properties": {
-    "BorderSizePixel": 0.0,
     "Sink": {
       "Enum": 0
     },
-    "Position": {
-      "UDim2": [
-        [
-          0.875726,
-          0
-        ],
-        [
-          0.035490386,
-          0
-        ]
-      ]
-    },
-    "BackgroundColor3": [
-      1.0,
-      0.0,
-      0.0
-    ],
-    "SelectionOrder": 2.0,
     "Size": {
       "UDim2": [
         [
@@ -31,6 +12,25 @@
         [
           0.0,
           37
+        ]
+      ]
+    },
+    "BackgroundColor3": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "BorderSizePixel": 0.0,
+    "SelectionOrder": 2.0,
+    "Position": {
+      "UDim2": [
+        [
+          0.875726,
+          0
+        ],
+        [
+          0.035490386,
+          0
         ]
       ]
     }

@@ -1,0 +1,14 @@
+{
+  "properties": {
+    "Padding": {
+      "UDim": [
+        0.02,
+        0
+      ]
+    },
+    "FillDirection": "Horizontal",
+    "Wraps": true,
+    "SortOrder": "LayoutOrder"
+  },
+  "className": "UIListLayout"
+}

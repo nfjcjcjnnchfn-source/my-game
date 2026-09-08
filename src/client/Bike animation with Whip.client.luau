@@ -15,6 +15,7 @@ local STICK_VERTICAL_BIAS = 1.5
 local fadeTime = 0.3
 local airFadeTime = 0.15
 local startMoveFadeTime = 0.3
+local zoneFadeTime = 0.2 -- fade time for whoops/rollers/roughness transitions
 local AIR_HOLD_TIME = 0.2
 local AIR_FORCE_TIME = 2
 local LAND_HOLD_TIME = 0.2 -- how long the land anim plays before resuming ground anims
@@ -28,7 +29,7 @@ local ANIMS = {
 	Backward      = "rbxassetid://111158082490557",
 	Left          = "rbxassetid://92392057408751",
 	Right         = "rbxassetid://140013865927122",
-	Air           = "rbxassetid://106459178507766",
+	Air           = "rbxassetid://135149819618633",
 	LeftControl   = "rbxassetid://107997714416089",
 	TurnLeftIdle  = "rbxassetid://114686734308308",
 	TurnRightIdle = "rbxassetid://136440701592996",
@@ -36,11 +37,24 @@ local ANIMS = {
 	AirRight      = "rbxassetid://91930325084194",
 	AirLeft       = "rbxassetid://76769743258447",
 	Land          = "rbxassetid://103139664888800", -- replace with your landing anim ID
+
+	-- NEW: terrain / zone animations. Replace these with your real animation IDs.
+	Whoops        = "rbxassetid://75113503877464", -- TODO: put your Whoops anim id here
+	Rollers       = "rbxassetid://106459178507766", -- TODO: put your Rollers anim id here
+	Roughness     = "rbxassetid://0", -- TODO: put your Roughness anim id here
 }
 
 local POSE_CLIPS = {
 	Sit   = "Forward",
 	Stand = "Air",
+}
+
+-- NEW: maps a CollectionService tag (put this tag on the ground parts in Studio)
+-- to the ANIMS key that should play while the seat is over a part with that tag.
+local ZONE_TAGS = {
+	Whoops    = "Whoops",
+	Rollers   = "Rollers",
+	Roughness = "Roughness",
 }
 
 local humanoid, animator, activeTrack, currentState
@@ -55,6 +69,10 @@ local isLanding = false
 local mobileSteer = 0
 local mobileThrottle = 0
 local padSteer, padThrottle, padWheelie = 0, 0, false
+
+-- NEW: tracks which zone (if any) we're currently playing, so we don't
+-- restart the same looped animation every frame.
+local currentZone = nil
 
 
 local function playAnim(state, looped, fade, absolute)
@@ -106,6 +124,7 @@ local function resetAll()
 	isLanding = false
 	mobileSteer, mobileThrottle = 0, 0
 	padSteer, padThrottle, padWheelie = 0, 0, false
+	currentZone = nil
 end
 
 local function toggleSit()
@@ -139,15 +158,29 @@ local airborneParams = RaycastParams.new()
 airborneParams.FilterType = Enum.RaycastFilterType.Exclude
 local airborneFilterBike, airborneFilterChar
 
-local function isFullyAirborne(seat)
+-- NEW: single raycast used both for the airborne check and for detecting
+-- which (if any) tagged terrain zone the seat is currently over.
+local function raycastGround(seat)
 	local bike = seat.Parent
 	local char = player.Character
 	if airborneFilterBike ~= bike or airborneFilterChar ~= char then
 		airborneFilterBike, airborneFilterChar = bike, char
 		airborneParams.FilterDescendantsInstances = {bike, char}
 	end
-	local result = Workspace:Raycast(seat.Position, AIRBORNE_RAY, airborneParams)
-	return result == nil
+	return Workspace:Raycast(seat.Position, AIRBORNE_RAY, airborneParams)
+end
+
+-- NEW: given a raycast result, returns the ANIMS key for the zone tag found
+-- on the hit part, or nil if the part isn't tagged (or nothing was hit).
+local function getZoneFromHit(result)
+	if not result then return nil end
+	local hit = result.Instance
+	for tag, animName in pairs(ZONE_TAGS) do
+		if CollectionService:HasTag(hit, tag) then
+			return animName
+		end
+	end
+	return nil
 end
 
 
@@ -177,20 +210,40 @@ local function connectMobileSupport()
 end
 
 
-local function handleGroundAnimations(seat)
+-- CHANGED: now takes the ground raycast result so it can check for a zone
+-- tag before falling back to the normal Idle/Forward/Turn logic.
+local function handleGroundAnimations(seat, groundHit)
 	if inAir then
 		inAir, airRightActive, airLeftActive = false, false, false
+	end
+
+	if not isSitting then
+		-- NEW: zone anims only apply while standing.
+		local zone = getZoneFromHit(groundHit)
+		if zone then
+			if currentZone ~= zone then
+				currentZone = zone
+				playAnim(zone, true, zoneFadeTime)
+			end
+			return
+		elseif currentZone then
+			-- just left a zone, clear it so Stand resumes cleanly
+			currentZone = nil
+		end
+
+		playAnim("Stand", true, fadeTime)
+		return
+	end
+
+	-- sitting: zone anims don't apply here
+	if currentZone then
+		currentZone = nil
 	end
 
 	local speed = seat.AssemblyLinearVelocity.Magnitude
 	local steer = resolveSteer(seat)
 	local throttle = resolveThrottle(seat)
 	local dot = seat.CFrame.LookVector:Dot(seat.AssemblyLinearVelocity)
-
-	if not isSitting then
-		playAnim("Stand", true, fadeTime)
-		return
-	end
 
 	if throttle > 0 and speed < 1 then
 		if not startMovingPlaying then
@@ -261,11 +314,15 @@ RunService.RenderStepped:Connect(function(dt)
 
 	if mounting then return end
 
-	if isFullyAirborne(seat) then
+	-- CHANGED: single raycast per frame, reused for both airborne and zone checks.
+	local groundHit = raycastGround(seat)
+
+	if groundHit == nil then
 		-- entered air
 		if not inAir then
 			inAir = true
 			isLanding = false
+			currentZone = nil
 			playAnim("Air", true, airFadeTime)
 		end
 
@@ -302,7 +359,7 @@ RunService.RenderStepped:Connect(function(dt)
 
 		if isLanding then return end
 
-		handleGroundAnimations(seat)
+		handleGroundAnimations(seat, groundHit)
 	end
 end)
 

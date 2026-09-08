@@ -1,0 +1,12 @@
+{
+  "properties": {
+    "Thickness": 1.5,
+    "ApplyStrokeMode": "Border",
+    "Color": [
+      0.8627451062202454,
+      0.8627451062202454,
+      0.8627451062202454
+    ]
+  },
+  "className": "UIStroke"
+}

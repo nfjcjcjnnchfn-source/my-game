@@ -1,0 +1,12 @@
+{
+  "properties": {
+    "Padding": {
+      "UDim": [
+        0.05,
+        0
+      ]
+    },
+    "SortOrder": "LayoutOrder"
+  },
+  "className": "UIListLayout"
+}
