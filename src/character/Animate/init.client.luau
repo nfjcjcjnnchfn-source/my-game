@@ -953,6 +953,112 @@ if Character.Parent ~= nil then
 	pose = "Standing"
 end
 
+local runService = game:GetService("RunService")
+
+local ikAnimator = Humanoid:WaitForChild("Animator")
+local rootPart = Character:WaitForChild("HumanoidRootPart")
+
+local footRayParams = RaycastParams.new()
+footRayParams.FilterType = Enum.RaycastFilterType.Exclude
+footRayParams.FilterDescendantsInstances = { Character }
+footRayParams.RespectCanCollide = true
+footRayParams.IgnoreWater = true
+
+local footWeightResponse = 12
+local footRayHeight = 3
+local footRayDrop = Vector3.new(0.0, -(footRayHeight + 4.5), 0.0)
+local footPlantSpeed = 0.5
+
+local function buildFootChain(upperName, footName, poleSign)
+	local upperLeg = Character:WaitForChild(upperName)
+	local foot = Character:WaitForChild(footName)
+
+	local pole = Instance.new("Attachment")
+	pole.Name = footName .. "IkPole"
+	pole.Position = Vector3.new(poleSign * 0.5, -1.0, -3.0)
+	pole.Parent = rootPart
+
+	local control = Instance.new("IKControl")
+	control.Type = Enum.IKControlType.Transform
+	control.ChainRoot = upperLeg
+	control.EndEffector = foot
+	control.Pole = pole
+	control.SmoothTime = 0.12
+	control.Weight = 0.0
+	control.Parent = ikAnimator
+
+	local restLocal = rootPart.CFrame:PointToObjectSpace(foot.Position)
+
+	return {
+		control = control,
+		foot = foot,
+		restOffset = Vector3.new(restLocal.X, 0.0, restLocal.Z),
+		soleHalf = foot.Size.Y * 0.5,
+		locked = nil,
+	}
+end
+
+local footChains = {
+	buildFootChain("LeftUpperLeg", "LeftFoot", -1),
+	buildFootChain("RightUpperLeg", "RightFoot", 1),
+}
+
+local function solveFeet(deltaTime)
+	local humanoidState = Humanoid:GetState()
+	local grounded = (pose == "Running" or pose == "Standing")
+		and humanoidState ~= Enum.HumanoidStateType.Physics
+		and humanoidState ~= Enum.HumanoidStateType.Dead
+
+	local alpha = math.clamp(deltaTime * footWeightResponse, 0.0, 1.0)
+
+	if not grounded then
+		for _, chain in footChains do
+			chain.locked = nil
+			chain.control.Weight += (0.0 - chain.control.Weight) * alpha
+		end
+		return
+	end
+
+	local rootCFrame = rootPart.CFrame
+	local moving = humanoidSpeed > footPlantSpeed
+
+	for _, chain in footChains do
+		local anchorWorld = rootCFrame * chain.restOffset
+		local planarX, planarZ
+
+		if moving then
+			chain.locked = nil
+			planarX, planarZ = anchorWorld.X, anchorWorld.Z
+		else
+			if not chain.locked then
+				chain.locked = Vector2.new(anchorWorld.X, anchorWorld.Z)
+			end
+			planarX, planarZ = chain.locked.X, chain.locked.Y
+		end
+
+		local origin = Vector3.new(planarX, rootCFrame.Position.Y + footRayHeight, planarZ)
+		local result = workspace:Raycast(origin, footRayDrop, footRayParams)
+
+		if result then
+			local up = result.Normal
+			local forward = rootCFrame.LookVector
+			local right = forward:Cross(up)
+			if right.Magnitude < 1e-4 then
+				right = rootCFrame.RightVector
+			end
+			right = right.Unit
+			local footPosition = Vector3.new(planarX, result.Position.Y + chain.soleHalf, planarZ)
+			chain.control.Target = CFrame.fromMatrix(footPosition, right, up)
+			chain.control.Weight += (1.0 - chain.control.Weight) * alpha
+		else
+			chain.locked = nil
+			chain.control.Weight += (0.0 - chain.control.Weight) * alpha
+		end
+	end
+end
+
+runService.PreSimulation:Connect(solveFeet)
+
 -- loop to handle timed state transitions and tool animations
 while Character.Parent ~= nil do
 	local _, currentGameTime = wait(0.1)
