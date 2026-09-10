@@ -1,18 +1,15 @@
 {
   "properties": {
-    "BackgroundTransparency": 1.0,
-    "Size": {
-      "UDim2": [
-        [
-          1.0,
-          0
-        ],
-        [
-          0.91023535,
-          0
-        ]
-      ]
+    "Sink": {
+      "Enum": 0
     },
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "BackgroundTransparency": 1.0,
+    "Selectable": true,
     "Position": {
       "UDim2": [
         [
@@ -27,21 +24,24 @@
     },
     "Active": true,
     "SelectionGroup": true,
+    "ClipsDescendants": true,
     "BorderColor3": [
       0.0,
       0.0,
       0.0
     ],
-    "ClipsDescendants": true,
-    "Sink": {
-      "Enum": 0
+    "Size": {
+      "UDim2": [
+        [
+          1.0,
+          0
+        ],
+        [
+          0.91023535,
+          0
+        ]
+      ]
     },
-    "BackgroundColor3": [
-      1.0,
-      1.0,
-      1.0
-    ],
-    "Selectable": true,
     "BorderSizePixel": 0.0
   },
   "className": "Frame"

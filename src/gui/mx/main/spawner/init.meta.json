@@ -1,10 +1,15 @@
 {
   "properties": {
-    "Tags": [
-      "blob-ui-object"
-    ],
-    "BackgroundTransparency": 1.0,
+    "Sink": {
+      "Enum": 0
+    },
     "ImageContent": "rbxassetid://86789686277030",
+    "Visible": false,
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
     "Position": {
       "UDim2": [
         [
@@ -17,6 +22,16 @@
         ]
       ]
     },
+    "Tags": [
+      "blob-ui-object"
+    ],
+    "BackgroundTransparency": 1.0,
+    "Active": true,
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
     "Size": {
       "UDim2": [
         [
@@ -29,21 +44,6 @@
         ]
       ]
     },
-    "Active": true,
-    "BorderColor3": [
-      0.0,
-      0.0,
-      0.0
-    ],
-    "Sink": {
-      "Enum": 0
-    },
-    "BackgroundColor3": [
-      1.0,
-      1.0,
-      1.0
-    ],
-    "Visible": false,
     "BorderSizePixel": 0.0
   },
   "className": "ImageLabel"
