@@ -38,10 +38,10 @@ local ANIMS = {
 	AirLeft       = "rbxassetid://76769743258447",
 	Land          = "rbxassetid://103139664888800", -- replace with your landing anim ID
 
-	-- NEW: terrain / zone animations. Replace these with your real animation IDs.
-	Whoops        = "rbxassetid://75113503877464", -- TODO: put your Whoops anim id here
-	Rollers       = "rbxassetid://106459178507766", -- TODO: put your Rollers anim id here
-	Roughness     = "rbxassetid://0", -- TODO: put your Roughness anim id here
+	-- new: terrain / zone animations. Replace these with your real animation IDs.
+	Whoops        = "rbxassetid://75113503877464", -- put your Whoops anim id here
+	Rollers       = "rbxassetid://106459178507766", -- put your Rollers anim id here
+	Roughness     = "rbxassetid://0", -- put your Roughness anim id here
 }
 
 local POSE_CLIPS = {
@@ -49,7 +49,7 @@ local POSE_CLIPS = {
 	Stand = "Air",
 }
 
--- NEW: maps a CollectionService tag (put this tag on the ground parts in Studio)
+-- new: maps a CollectionService tag (put this tag on the ground parts in Studio)
 -- to the ANIMS key that should play while the seat is over a part with that tag.
 local ZONE_TAGS = {
 	Whoops    = "Whoops",
@@ -73,6 +73,16 @@ local padSteer, padThrottle, padWheelie = 0, 0, false
 -- NEW: tracks which zone (if any) we're currently playing, so we don't
 -- restart the same looped animation every frame.
 local currentZone = nil
+
+local function publishBikeState(sitting, airborne)
+	if not humanoid then return end
+	if sitting ~= nil then
+		humanoid:SetAttribute("bikeSitting", sitting)
+	end
+	if airborne ~= nil then
+		humanoid:SetAttribute("bikeInAir", airborne)
+	end
+end
 
 
 local function playAnim(state, looped, fade, absolute)
@@ -109,6 +119,7 @@ local function setupCharacter(char)
 		loadedTracks[name] = animator:LoadAnimation(anim)
 	end
 	activeTrack, currentState = nil, nil
+	publishBikeState(true, false)
 end
 
 
@@ -125,12 +136,14 @@ local function resetAll()
 	mobileSteer, mobileThrottle = 0, 0
 	padSteer, padThrottle, padWheelie = 0, 0, false
 	currentZone = nil
+	publishBikeState(true, false)
 end
 
 local function toggleSit()
 	if not onBike or mounting then return end
 	isSitting = not isSitting
 	startMovingPlaying = false
+	publishBikeState(isSitting, nil)
 end
 
 local function isSpawnerBike(seat)
@@ -215,6 +228,7 @@ end
 local function handleGroundAnimations(seat, groundHit)
 	if inAir then
 		inAir, airRightActive, airLeftActive = false, false, false
+		publishBikeState(nil, false)
 	end
 
 	if not isSitting then
@@ -293,6 +307,7 @@ RunService.RenderStepped:Connect(function(dt)
 		onBike = true
 		mounting = true
 		isSitting = true
+		publishBikeState(true, false)
 		local bike = seat.Parent
 		local NoKickstart = bike and bike:GetAttribute("NoKickstart") or false
 		if not NoKickstart then
@@ -324,6 +339,7 @@ RunService.RenderStepped:Connect(function(dt)
 			isLanding = false
 			currentZone = nil
 			playAnim("Air", true, airFadeTime)
+			publishBikeState(nil, true)
 		end
 
 		local steer = resolveSteer(seat)
@@ -350,6 +366,7 @@ RunService.RenderStepped:Connect(function(dt)
 			airRightActive, airLeftActive = false, false
 			airRightTimer, airLeftTimer = 0, 0
 			isLanding = true
+			publishBikeState(nil, false)
 			playAnim("Land", false, airFadeTime, true)
 			task.delay(LAND_HOLD_TIME, function()
 				isLanding = false

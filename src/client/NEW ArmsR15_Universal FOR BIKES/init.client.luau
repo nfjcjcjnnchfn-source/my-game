@@ -10,6 +10,35 @@ local R_UPPER_LEN, R_LOWER_LEN, L_UPPER_LEN, L_LOWER_LEN
 
 local throttleLerp, offsetLerp = 0, 0
 
+local lowerTorso, rightLowerLeg, leftLowerLeg
+local rightHip, rightKnee, rightAnkle
+local leftHip, leftKnee, leftAnkle
+local rightHipCache, rightKneeCache, rightAnkleCache
+local leftHipCache, leftKneeCache, leftAnkleCache
+local rightLegUpperLen, rightLegLowerLen
+local leftLegUpperLen, leftLegLowerLen
+
+local pegNameRight, pegNameLeft = "Peg_R", "Peg_L"
+local kneePoleRight, kneePoleLeft = 0.18, -0.18
+local seatedWeight, standingWeight = 1, 0.6
+local weightResponse = 9
+local legOutSteer, legOutSpeed = 0.35, 8
+local landingCompression, landingRecovery, landingImpactScale = 0.9, 6, 1 / 55
+
+local rightLegWeight, leftLegWeight = 0, 0
+local compression, fallSpeed = 0, 0
+local wasInAir = false
+
+local function resetLegs()
+	if rightHip and rightHipCache then
+		rightHip.C0, rightKnee.C0, rightAnkle.C0 = rightHipCache, rightKneeCache, rightAnkleCache
+		leftHip.C0, leftKnee.C0, leftAnkle.C0 = leftHipCache, leftKneeCache, leftAnkleCache
+	end
+	rightLegWeight, leftLegWeight = 0, 0
+	compression, fallSpeed = 0, 0
+	wasInAir = false
+end
+
 -- Funzione per pulire i giunti e riportarli allo stato normale
 local function resetJoints()
 	if rs and RS_C0_CACHE then
@@ -17,6 +46,7 @@ local function resetJoints()
 		ls.C0, le.C0, lw.C0 = LS_C0_CACHE, LE_C0_CACHE, LW_C0_CACHE
 		throttleLerp, offsetLerp = 0, 0
 	end
+	resetLegs()
 end
 
 local function setupCharacter(newChar)
@@ -55,22 +85,156 @@ local function setupCharacter(newChar)
 		L_UPPER_LEN = math.abs(ls.C1.Y) + math.abs(le.C0.Y)
 		L_LOWER_LEN = math.abs(le.C1.Y) + math.abs(lw.C0.Y) + math.abs(lw.C1.Y)
 	end
+
+	lowerTorso = char:WaitForChild("LowerTorso", 10)
+	rightLowerLeg = char:WaitForChild("RightLowerLeg", 10)
+	leftLowerLeg = char:WaitForChild("LeftLowerLeg", 10)
+
+	rightHip = getMotor("RightHip")
+	rightKnee = getMotor("RightKnee")
+	rightAnkle = getMotor("RightAnkle")
+	leftHip = getMotor("LeftHip")
+	leftKnee = getMotor("LeftKnee")
+	leftAnkle = getMotor("LeftAnkle")
+
+	rightLegWeight, leftLegWeight = 0, 0
+	compression, fallSpeed = 0, 0
+	wasInAir = false
+
+	if lowerTorso and rightLowerLeg and leftLowerLeg and rightHip and rightKnee and rightAnkle and leftHip and leftKnee and leftAnkle then
+		rightHipCache, rightKneeCache, rightAnkleCache = rightHip.C0, rightKnee.C0, rightAnkle.C0
+		leftHipCache, leftKneeCache, leftAnkleCache = leftHip.C0, leftKnee.C0, leftAnkle.C0
+
+		rightLegUpperLen = math.abs(rightHip.C1.Y) + math.abs(rightKnee.C0.Y)
+		rightLegLowerLen = math.abs(rightKnee.C1.Y) + math.abs(rightAnkle.C0.Y) + math.abs(rightAnkle.C1.Y)
+		leftLegUpperLen = math.abs(leftHip.C1.Y) + math.abs(leftKnee.C0.Y)
+		leftLegLowerLen = math.abs(leftKnee.C1.Y) + math.abs(leftAnkle.C0.Y) + math.abs(leftAnkle.C1.Y)
+	else
+		rightHipCache, leftHipCache = nil, nil
+	end
+end
+
+local function resolvePeg(seat, pegName)
+	local peg = seat.Parent:FindFirstChild(pegName, true)
+	if peg and peg:IsA("BasePart") then
+		return peg.CFrame
+	end
+
+	local override = seat:GetAttribute(pegName)
+	if typeof(override) ~= "Vector3" then
+		override = seat.Parent:GetAttribute(pegName)
+	end
+
+	if typeof(override) == "Vector3" then
+		return seat.CFrame * CFrame.new(override)
+	end
+
+	return nil
+end
+
+local function solveLeg(hip, knee, ankle, hipCache, kneeCache, ankleCache, lowerLeg, upperLen, lowerLen, pegCF, pole, weight, hardLock)
+	local originCF = lowerTorso.CFrame * hipCache
+	local targetPos = pegCF.Position
+
+	if compression > 0.001 then
+		local toHip = originCF.Position - targetPos
+		local distance = toHip.Magnitude
+		if distance > 0.01 then
+			targetPos += toHip / distance * compression
+		end
+	end
+
+	local plane, hipAngle, kneeAngle = solveIK(originCF, targetPos, upperLen, lowerLen, pole)
+	if not plane then return end
+
+	hip.C0 = hipCache:Lerp(lowerTorso.CFrame:ToObjectSpace(plane) * CFrame.Angles(hipAngle, 0, 0), weight)
+	knee.C0 = kneeCache:Lerp(kneeCache * CFrame.Angles(kneeAngle, 0, 0), weight)
+
+	if hardLock then
+		ankle.C0 = ankleCache:Lerp(lowerLeg.CFrame:ToObjectSpace(pegCF), weight)
+	else
+		ankle.C0 = ankleCache
+	end
+end
+
+local function updateLegs(seat, deltaTime)
+	if not lowerTorso or not rightHipCache then return end
+
+	if hum:GetState() == Enum.HumanoidStateType.Physics then
+		resetLegs()
+		return
+	end
+
+	local sitting = hum:GetAttribute("bikeSitting")
+	if sitting == nil then
+		sitting = true
+	end
+	local inAir = hum:GetAttribute("bikeInAir") == true
+
+	if inAir then
+		fallSpeed = math.abs(seat.AssemblyLinearVelocity.Y)
+	elseif wasInAir then
+		compression = math.clamp(fallSpeed * landingImpactScale, 0, 1) * landingCompression
+		fallSpeed = 0
+	end
+	wasInAir = inAir
+	compression += (0 - compression) * math.clamp(deltaTime * landingRecovery, 0, 1)
+
+	local rightPeg, leftPeg = resolvePeg(seat, pegNameRight), resolvePeg(seat, pegNameLeft)
+	if not rightPeg and not leftPeg then
+		if rightLegWeight > 0 or leftLegWeight > 0 then
+			resetLegs()
+		end
+		return
+	end
+
+	local base = if inAir then 0 elseif sitting then seatedWeight else standingWeight
+	local rightTarget, leftTarget = if rightPeg then base else 0, if leftPeg then base else 0
+	local steer = seat.Steer
+
+	if seat.AssemblyLinearVelocity.Magnitude > legOutSpeed then
+		if steer > legOutSteer then
+			rightTarget = 0
+		elseif steer < -legOutSteer then
+			leftTarget = 0
+		end
+	end
+
+	local alpha = math.clamp(deltaTime * weightResponse, 0, 1)
+	rightLegWeight += (rightTarget - rightLegWeight) * alpha
+	leftLegWeight += (leftTarget - leftLegWeight) * alpha
+
+	if rightPeg and rightLegWeight > 0.001 then
+		solveLeg(rightHip, rightKnee, rightAnkle, rightHipCache, rightKneeCache, rightAnkleCache, rightLowerLeg, rightLegUpperLen, rightLegLowerLen, rightPeg, kneePoleRight, rightLegWeight, sitting)
+	elseif rightHip.C0 ~= rightHipCache then
+		rightHip.C0, rightKnee.C0, rightAnkle.C0 = rightHipCache, rightKneeCache, rightAnkleCache
+	end
+
+	if leftPeg and leftLegWeight > 0.001 then
+		solveLeg(leftHip, leftKnee, leftAnkle, leftHipCache, leftKneeCache, leftAnkleCache, leftLowerLeg, leftLegUpperLen, leftLegLowerLen, leftPeg, kneePoleLeft, leftLegWeight, sitting)
+	elseif leftHip.C0 ~= leftHipCache then
+		leftHip.C0, leftKnee.C0, leftAnkle.C0 = leftHipCache, leftKneeCache, leftAnkleCache
+	end
 end
 
 
 if player.Character then setupCharacter(player.Character) end
 player.CharacterAdded:Connect(setupCharacter)
 
-runService.Heartbeat:Connect(function()
+runService.Heartbeat:Connect(function(deltaTime)
 	if not hum or not torso or not rs or not R_UPPER_LEN or hum.Health <= 0 then return end 
 
 	local seat = hum.SeatPart
 	if not seat or not seat:IsA("VehicleSeat") then
 		if rs.C0 ~= RS_C0_CACHE then
 			resetJoints()
+		elseif rightLegWeight > 0 or leftLegWeight > 0 then
+			resetLegs()
 		end
 		return 
 	end
+
+	updateLegs(seat, deltaTime)
 
 	-- Only get goals if they exist
 	local gR = seat.Parent:FindFirstChild("Goal_R", true)
@@ -118,6 +282,28 @@ end)
 runService.Stepped:Connect(function()
 	if hum and hum.SeatPart and hum.Health > 0 and rs then
 		local seat = hum.SeatPart
+
+		if rightHipCache and (rightLegWeight > 0.001 or leftLegWeight > 0.001) then
+			local sitting = hum:GetAttribute("bikeSitting")
+			if sitting == nil then
+				sitting = true
+			end
+
+			if rightLegWeight > 0.001 then
+				rightHip.Transform, rightKnee.Transform = CFrame.identity, CFrame.identity
+				if sitting then
+					rightAnkle.Transform = CFrame.identity
+				end
+			end
+
+			if leftLegWeight > 0.001 then
+				leftHip.Transform, leftKnee.Transform = CFrame.identity, CFrame.identity
+				if sitting then
+					leftAnkle.Transform = CFrame.identity
+				end
+			end
+		end
+
 		local gR = seat.Parent:FindFirstChild("Goal_R", true)
 		local gL = seat.Parent:FindFirstChild("Goal_L", true)
 		if not gR and not gL then return end
