@@ -1,11 +1,11 @@
 {
   "properties": {
-    "BorderSizePixel": 0.0,
-    "BorderColor3": [
-      0.0,
-      0.0,
-      0.0
+    "Tags": [
+      "blob-ui-object"
     ],
+    "Sink": {
+      "Enum": 0
+    },
     "Size": {
       "UDim2": [
         [
@@ -18,6 +18,12 @@
         ]
       ]
     },
+    "BorderSizePixel": 0.0,
+    "AnchorPoint": [
+      0.5,
+      0.5
+    ],
+    "BackgroundTransparency": 1.0,
     "Position": {
       "UDim2": [
         [
@@ -35,16 +41,10 @@
       1.0,
       1.0
     ],
-    "BackgroundTransparency": 1.0,
-    "Sink": {
-      "Enum": 0
-    },
-    "Tags": [
-      "blob-ui-object"
-    ],
-    "AnchorPoint": [
-      0.5,
-      0.5
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
     ]
   },
   "className": "Frame"

@@ -8,9 +8,6 @@
     },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
-      "$attributes": {
-        "Emitter2D_Version": 1.26
-      },
       "$path": "src/shared"
     },
     "ServerScriptService": {
@@ -20,8 +17,7 @@
     "StarterGui": {
       "$className": "StarterGui",
       "$properties": {
-        "ScreenOrientation": "Sensor",
-        "VirtualCursorMode": "Enabled"
+        "ScreenOrientation": "Sensor"
       },
       "$path": "src/gui"
     },

@@ -1,9 +1,0 @@
-{
-  "properties": {
-    "PlaybackRegionsEnabled": true,
-    "RollOffMaxDistance": 2500.0,
-    "Volume": 0.4000000059604645,
-    "AudioContent": "rbxassetid://111010321780988"
-  },
-  "className": "Sound"
-}
