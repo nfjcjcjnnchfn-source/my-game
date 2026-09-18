@@ -1,0 +1,18 @@
+{
+  "properties": {
+    "IconTint": {
+      "Color3": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "attributes": {
+    "DisplayName": "Husqvarna FC-450 Rockstar Edition",
+    "SearchText": "husqvarna fc-450 rockstar edition husqvarna fc-450 rockstar edition husqvarna",
+    "VehicleCategory": "HUSQVARNA",
+    "VehicleId": "Husqvarna FC-450 Rockstar Edition",
+    "VehicleImage": "rbxassetid://75350109522693"
+  }
+}

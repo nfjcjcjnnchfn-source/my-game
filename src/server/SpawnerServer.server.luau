@@ -1,56 +1,112 @@
---[[
-		 __________
-		/	______/	Car Parts & Tuning
-	   /   /_____ _______ _______ _______ ___ __ ___  __ _____
-	  /	  ______//		// 		//__  __//  /  //   \/ // ___/
-	 /	 /		/	/  //	/  /   / /	/  /  // /\   // ___/
-	/___/	   /______//___\__\	  /_/  /_____//_/  \_//____/
-	
-	https://www.roblox.com/groups/6769995
-	
-	Vehicle Spawner
-	
-	@SW_TK
-]]
+local replicatedstorage = game:GetService("ReplicatedStorage")
+local serverstorage = game:GetService("ServerStorage")
+local marketplaceservice = game:GetService("MarketplaceService")
+local physicsservice = game:GetService("PhysicsService")
+local players = game:GetService("Players")
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
-local MarketplaceService = game:GetService("MarketplaceService")
-local PhysicsService = game:GetService("PhysicsService")
+local config = require(replicatedstorage:WaitForChild("CarSpawnerConfig")).Server
 
-local Config = require(ReplicatedStorage:WaitForChild("CarSpawnerConfig")).Server
-
-local vehiclesFolder = ServerStorage:WaitForChild("Vehicles")
-local vehicleIds = {}
-local playerCars = {}
+local vehicles = serverstorage:WaitForChild("Vehicles")
+local ids = {}
+local cars = {}
 local categories = {}
 
--- How hard to launch the player upward before a car is spawned/deleted,
--- and how long to wait for them to clear the ground before continuing.
-local JUMP_POWER = Config.PreActionJumpPower or 50
-local JUMP_WAIT = Config.PreActionJumpWait or 0.15
+local placeholder = "rbxassetid://75350109522693"
+local jump_power = config.PreActionJumpPower or 50
+local jump_wait = config.PreActionJumpWait or 0.15
 
--- Collision group setup (replaces dead AntiCollideBike scripts inside bike models)
-local function SetupCollisionGroups()
-	pcall(function() PhysicsService:RegisterCollisionGroup("RaceCars") end)
-	pcall(function() PhysicsService:RegisterCollisionGroup("Bike Grips") end)
-
-	pcall(function() PhysicsService:CollisionGroupSetCollidable("RaceCars", "RaceCars", false) end)
-	pcall(function() PhysicsService:CollisionGroupSetCollidable("Bike Grips", "RaceCars", false) end)
-	pcall(function() PhysicsService:CollisionGroupSetCollidable("Bike Grips", "Bike Grips", false) end)
+local function clean(text)
+	text = tostring(text or "")
+	text = string.lower(text)
+	text = string.gsub(text, ":", "")
+	text = string.gsub(text, "_", " ")
+	text = string.gsub(text, "%s+", " ")
+	text = string.gsub(text, "^%s+", "")
+	text = string.gsub(text, "%s+$", "")
+	return text
 end
 
-local function SetCollisionGroupRecursive(object)
+local function asset(text)
+	text = tostring(text or "")
+	text = string.gsub(text, "%s+", "")
+
+	if text == "" or text == "0" or text == "rbxassetid://0" then
+		return placeholder
+	end
+
+	if string.find(text, "rbxassetid://", 1, true) then
+		return text
+	end
+
+	if tonumber(text) then
+		return "rbxassetid://" .. text
+	end
+
+	return text
+end
+
+local function ensure(classname, name)
+	local item = replicatedstorage:FindFirstChild(name)
+
+	if item and item.ClassName ~= classname then
+		item:Destroy()
+		item = nil
+	end
+
+	if not item then
+		item = Instance.new(classname)
+		item.Name = name
+		item.Parent = replicatedstorage
+	end
+
+	return item
+end
+
+local function clearfolder(name)
+	local item = ensure("Folder", name)
+
+	for _, child in ipairs(item:GetChildren()) do
+		child:Destroy()
+	end
+
+	return item
+end
+
+local function collisions()
+	pcall(function()
+		physicsservice:RegisterCollisionGroup("RaceCars")
+	end)
+
+	pcall(function()
+		physicsservice:RegisterCollisionGroup("Bike Grips")
+	end)
+
+	pcall(function()
+		physicsservice:CollisionGroupSetCollidable("RaceCars", "RaceCars", false)
+	end)
+
+	pcall(function()
+		physicsservice:CollisionGroupSetCollidable("Bike Grips", "RaceCars", false)
+	end)
+
+	pcall(function()
+		physicsservice:CollisionGroupSetCollidable("Bike Grips", "Bike Grips", false)
+	end)
+end
+
+local function setcollision(object)
 	if object:IsA("BasePart") then
 		object.CollisionGroup = "RaceCars"
 	end
+
 	for _, child in ipairs(object:GetChildren()) do
-		SetCollisionGroupRecursive(child)
+		setcollision(child)
 	end
 end
 
-local function ApplyCollisionGroups(model)
-	SetCollisionGroupRecursive(model)
+local function applycollision(model)
+	setcollision(model)
+
 	model.DescendantAdded:Connect(function(object)
 		if object:IsA("BasePart") then
 			object.CollisionGroup = "RaceCars"
@@ -58,235 +114,473 @@ local function ApplyCollisionGroups(model)
 	end)
 end
 
-local AutoDeleteClasses = {
-	["Attachment"]		= true;		-- Attachments error if not parented to basepart
-	["PackageLink"]		= true;		-- Cannot change parent of PackageLink
-	["WeldConstraint"]	= true;		-- Constraints often cause issues when reparenting
-	["Motor6D"]			= true;		-- Motor6D joints should be recreated rather than reparented
-	["Bone"]			= true;		-- Bones cannot be reparented between models
-	["UIComponents"]	= true;		-- UI elements often have specific parent requirements
+local blocked = {
+	Script = true,
+	LocalScript = true,
+	ModuleScript = true,
+	Sound = true,
+	ParticleEmitter = true,
+	Trail = true,
+	Beam = true,
+	Fire = true,
+	Smoke = true,
+	Sparkles = true,
+	ProximityPrompt = true,
+	ClickDetector = true,
+	TouchTransmitter = true,
+	BillboardGui = true,
+	SurfaceGui = true,
+	ScreenGui = true,
+	Frame = true,
+	TextLabel = true,
+	TextButton = true,
+	TextBox = true,
+	ImageLabel = true,
+	ImageButton = true,
+	VideoFrame = true,
+	ViewportFrame = true,
+	Attachment = true,
+	WeldConstraint = true,
+	Motor6D = true,
+	HingeConstraint = true,
+	BallSocketConstraint = true,
+	PrismaticConstraint = true,
+	CylindricalConstraint = true,
+	SpringConstraint = true,
+	RodConstraint = true,
+	RopeConstraint = true,
+	AlignPosition = true,
+	AlignOrientation = true,
+	LinearVelocity = true,
+	AngularVelocity = true,
+	VectorForce = true,
+	BodyVelocity = true,
+	BodyGyro = true,
+	BodyPosition = true,
+	BodyAngularVelocity = true,
+	BodyForce = true,
+	PackageLink = true,
+	Bone = true,
 }
 
-local function PrepViewportModel(car)
-	local displayCar = car:Clone()
-	local driveSeat = displayCar:FindFirstChild("DriveSeat")
-	local driveSeatCframe = driveSeat and driveSeat.CFrame
+local keep = {
+	Model = true,
+	Folder = true,
+	WorldModel = true,
+	Part = true,
+	MeshPart = true,
+	UnionOperation = true,
+	CornerWedgePart = true,
+	WedgePart = true,
+	Seat = true,
+	VehicleSeat = true,
+	TrussPart = true,
+	SpecialMesh = true,
+	BlockMesh = true,
+	CylinderMesh = true,
+	FileMesh = true,
+	Decal = true,
+	Texture = true,
+	SurfaceAppearance = true,
+	WrapLayer = true,
+	WrapTarget = true,
+	Humanoid = true,
+	Animator = true,
+}
 
-	for _, object in ipairs(displayCar:GetDescendants()) do
-		local className = object.ClassName
+local function listed(list, value)
+	if typeof(list) ~= "table" then
+		return false
+	end
 
-		-- Skip object exceptions
-		if table.find(Config.ObjectExceptions, className) then
-			continue
-		end
+	return table.find(list, value) ~= nil
+end
 
-		-- Delete unwanted named objects first
-		if table.find(Config.AutoDeleteObjects, object.Name) then
-			object:Destroy()
-			continue
-		end
+local function emptyfolders(model)
+	local changed = true
 
-		-- Delete classes that cause viewport issues
-		if AutoDeleteClasses[className] then
-			object:Destroy()
-			continue
-		end
+	while changed do
+		changed = false
 
-		-- Only keep BaseParts that are visible enough
-		if object:IsA("BasePart") then
-			if object.Transparency > Config.TransparencyLimit then
-				object:Destroy()
-			else
-				object.Anchored = true
+		for _, item in ipairs(model:GetDescendants()) do
+			if item:IsA("Folder") or item:IsA("Model") then
+				if item ~= model and #item:GetChildren() == 0 then
+					item:Destroy()
+					changed = true
+				end
 			end
-		else
-			-- Non-BasePart and non-exception → destroy
-			object:Destroy()
+		end
+	end
+end
+
+local function cleanpreview(model)
+	local descendants = model:GetDescendants()
+
+	for i = #descendants, 1, -1 do
+		local item = descendants[i]
+
+		if not item.Parent then
+			continue
+		end
+
+		if listed(config.ObjectExceptions, item.ClassName) then
+			continue
+		end
+
+		if listed(config.AutoDeleteObjects, item.Name) then
+			item:Destroy()
+			continue
+		end
+
+		if blocked[item.ClassName] then
+			item:Destroy()
+			continue
+		end
+
+		if item:IsA("BasePart") then
+			item.Anchored = true
+			item.CanCollide = false
+			item.CanTouch = false
+			item.CanQuery = false
+			item.CastShadow = false
+			item.AssemblyLinearVelocity = Vector3.zero
+			item.AssemblyAngularVelocity = Vector3.zero
+		elseif not keep[item.ClassName] then
+			item:Destroy()
 		end
 	end
 
-	-- Recenter model to origin
-	local modelCframe = displayCar:GetBoundingBox()
-	local pivotCframe = driveSeatCframe or modelCframe
-	displayCar:PivotTo(CFrame.new(Vector3.zero) * CFrame.new(-pivotCframe.Position))
-
-	return displayCar
+	emptyfolders(model)
 end
 
--- Forces the player's character to hop upward and briefly waits, so that
--- destroying/spawning a vehicle underneath or around them doesn't launch,
--- clip, or otherwise break their character (especially if they're seated).
-local function ForceJumpClear(plr)
-	local character = plr.Character
-	if character == nil then
+local function recenter(model, source)
+	local seat = source:FindFirstChild("DriveSeat", true) or source:FindFirstChild("Driveseat", true)
+	local pivot
+
+	if seat and seat:IsA("BasePart") then
+		pivot = seat.CFrame
+	else
+		local cf = source:GetBoundingBox()
+		pivot = cf
+	end
+
+	local ok = pcall(function()
+		model:PivotTo(CFrame.new(Vector3.zero) * CFrame.new(-pivot.Position))
+	end)
+
+	if not ok then
+		pcall(function()
+			model:PivotTo(CFrame.new(Vector3.zero))
+		end)
+	end
+end
+
+local function preview(car)
+	local model = car:Clone()
+	cleanpreview(model)
+	recenter(model, car)
+	return model
+end
+
+local function jumpclear(player)
+	local character = player.Character
+	if not character then
 		return
 	end
 
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if humanoid == nil then
+	if not humanoid then
 		return
 	end
 
-	-- If they're sitting in a seat (e.g. the vehicle being deleted), eject them first
 	if humanoid.Sit then
 		humanoid.Sit = false
 	end
 
-	local rootPart = character.PrimaryPart or character:FindFirstChild("HumanoidRootPart")
-	if rootPart then
-		local velocity = rootPart.AssemblyLinearVelocity
-		rootPart.AssemblyLinearVelocity = Vector3.new(velocity.X, JUMP_POWER, velocity.Z)
+	local root = character.PrimaryPart or character:FindFirstChild("HumanoidRootPart")
+	if root then
+		local velocity = root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity = Vector3.new(velocity.X, jump_power, velocity.Z)
 	end
 
 	pcall(function()
 		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
 	end)
 
-	task.wait(JUMP_WAIT)
+	task.wait(jump_wait)
 end
 
-local function SpawnCar(plr, carId)
-	if playerCars[plr.UserId] == nil then
-		playerCars[plr.UserId] = {}
+local function findcar(id)
+	if ids[id] then
+		return ids[id]
 	end
 
-	local cars = playerCars[plr.UserId]
-	if #cars > 0 and os.time() - cars[1].timestamp < Config.SpawnerCooldown then
-		return false, "Spawner on cooldown"
-	end
+	if typeof(id) == "string" then
+		local number = tonumber(id)
 
-	if plr.Character == nil then
-		return
-	end
+		if number and ids[number] then
+			return ids[number]
+		end
 
-	if plr.Character.PrimaryPart == nil then
-		return
-	end
-
-	local categoryName = vehicleIds[carId]:GetAttribute("CarCategory")
-	if categoryName ~= "Default" and categories[categoryName] ~= nil then
-		local info = categories[categoryName]
-
-		if info.CanPlayerSpawn(plr) == false then
-			if info.ACCESS == "GAMEPASS" and info.PROMPT_GAMEPASS == true then
-				MarketplaceService:PromptGamePassPurchase(plr, info.GAMEPASS_ID)
+		for _, car in pairs(ids) do
+			if car.Name == id then
+				return car
 			end
-			return false, "Player cannot access vehicle"
+
+			local vehicleid = car:GetAttribute("VehicleId")
+
+			if vehicleid == id or tostring(vehicleid) == id then
+				return car
+			end
 		end
 	end
 
-	-- Make the player hop clear before anything is destroyed or spawned,
-	-- so they can't be crushed/clipped/left stuck mid-seat.
-	ForceJumpClear(plr)
+	if typeof(id) == "number" then
+		for _, car in pairs(ids) do
+			local vehicleid = car:GetAttribute("VehicleId")
 
-	-- Character may have changed (died, reset, etc.) while we waited - re-check.
-	if plr.Character == nil or plr.Character.PrimaryPart == nil then
-		return
+			if vehicleid == id or tonumber(vehicleid) == id then
+				return car
+			end
+		end
 	end
 
-	if #cars >= Config.MaxCarsPerPlayer then
-		cars[#cars].car:Destroy()
-		cars[#cars] = nil
-	end
-
-	local newCar = vehicleIds[carId]:Clone() :: Model
-	newCar.PrimaryPart = newCar.DriveSeat		-- im incredibly stupid for not realizing this sooner
-	newCar.Parent = workspace
-
-	-- Apply collision groups so bikes don't collide with each other or players
-	ApplyCollisionGroups(newCar)
-
-	-- Thanks to @arrivabus415 for the suggestion
-	-- TODO: Fix issue where cars spawn sideways when
-	-- model orientation isn't set to 0,0,0 while model is flat
-	local carCframe = plr.Character.PrimaryPart.CFrame:ToWorldSpace(CFrame.new(0,0,-Config.SpawnerDistance))
-	local _, rotY, _ = carCframe:ToOrientation()
-	newCar:PivotTo(CFrame.new(carCframe.Position) * CFrame.Angles(0, rotY + math.rad(180), 0))
-
-	local data = {
-		car = newCar;
-		timestamp = os.time();
-	}
-	table.insert(cars, 1, data)
-
-	return true, Config.SpawnerCooldown
+	return nil
 end
 
-local function DeleteCars(plr)
-	if playerCars[plr.UserId] == nil then
-		return
+local function canspawn(player, car)
+	local category = car:GetAttribute("CarCategory") or car:GetAttribute("VehicleCategory") or "Default"
+
+	if category ~= "Default" and categories[category] ~= nil then
+		local info = categories[category]
+
+		if info.CanPlayerSpawn and info.CanPlayerSpawn(player) == false then
+			if info.ACCESS == "GAMEPASS" and info.PROMPT_GAMEPASS == true then
+				marketplaceservice:PromptGamePassPurchase(player, info.GAMEPASS_ID)
+			end
+
+			return false
+		end
 	end
 
-	-- Make the player hop clear before their vehicles are destroyed, in case
-	-- they're currently seated in one (prevents them being dropped/clipped).
-	ForceJumpClear(plr)
-
-	local cars = playerCars[plr.UserId]
-	if cars == nil then
-		return
-	end
-
-	for _, info in pairs(cars) do
-		info.car:Destroy()
-	end
-
-	playerCars[plr.UserId] = {}
+	return true
 end
 
-local function Init()
-	SetupCollisionGroups()
+local function spawncar(player, id)
+	if cars[player.UserId] == nil then
+		cars[player.UserId] = {}
+	end
 
-	local displayCarsFolder = Instance.new("Folder")
-	displayCarsFolder.Name = "SpawnerViewportModels"
+	local list = cars[player.UserId]
 
-	local spawnRemote = Instance.new("RemoteFunction")
-	spawnRemote.Name = "SpawnCar"
-	spawnRemote.Parent = ReplicatedStorage
+	if #list > 0 and os.time() - list[1].timestamp < config.SpawnerCooldown then
+		return false, config.SpawnerCooldown
+	end
 
-	local deleteRemote = Instance.new("RemoteEvent")
-	deleteRemote.Name = "DeleteCars"
-	deleteRemote.Parent = ReplicatedStorage
+	local car = findcar(id)
+	if not car then
+		return false, 0
+	end
 
-	for _, categoryModule in pairs(ReplicatedStorage:WaitForChild("CarSpawnerCategories"):GetChildren()) do
-		if string.sub(categoryModule.Name, 1, 1) == "." then
+	if not canspawn(player, car) then
+		return false, 0
+	end
+
+	local character = player.Character
+	if not character or not character.PrimaryPart then
+		return false, 0
+	end
+
+	jumpclear(player)
+
+	character = player.Character
+	if not character or not character.PrimaryPart then
+		return false, 0
+	end
+
+	if #list >= config.MaxCarsPerPlayer then
+		if list[#list] and list[#list].car then
+			list[#list].car:Destroy()
+		end
+
+		list[#list] = nil
+	end
+
+	local newcar = car:Clone()
+	local seat = newcar:FindFirstChild("DriveSeat", true) or newcar:FindFirstChild("Driveseat", true)
+
+	if seat and seat:IsA("BasePart") then
+		newcar.PrimaryPart = seat
+	end
+
+	newcar.Parent = workspace
+	applycollision(newcar)
+
+	local distance = config.SpawnerDistance or 20
+	local base = character.PrimaryPart.CFrame:ToWorldSpace(CFrame.new(0, 0, -distance))
+	local _, y, _ = base:ToOrientation()
+
+	newcar:PivotTo(CFrame.new(base.Position) * CFrame.Angles(0, y + math.rad(180), 0))
+
+	table.insert(list, 1, {
+		car = newcar,
+		timestamp = os.time(),
+	})
+
+	return true, config.SpawnerCooldown
+end
+
+local function deletecars(player)
+	local list = cars[player.UserId]
+	if not list then
+		return
+	end
+
+	jumpclear(player)
+
+	for _, info in ipairs(list) do
+		if info.car then
+			info.car:Destroy()
+		end
+	end
+
+	cars[player.UserId] = {}
+end
+
+local function loadcategories()
+	table.clear(categories)
+
+	local folder = replicatedstorage:FindFirstChild("CarSpawnerCategories")
+	if not folder then
+		return
+	end
+
+	for _, module in ipairs(folder:GetChildren()) do
+		if string.sub(module.Name, 1, 1) == "." then
 			continue
 		end
 
-		local info = require(categoryModule)
-		categories[info.ATTRIBUTE] = info
-	end
+		local ok, info = pcall(require, module)
 
-	for index, car in pairs(vehiclesFolder:GetChildren()) do
-		local displayCar = PrepViewportModel(car) :: Model
-		displayCar.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-		displayCar.Parent = displayCarsFolder
-
-		displayCar:SetAttribute("VehicleId", index)
-		vehicleIds[index] = car
-
-		local categoryName = car:GetAttribute("CarCategory")
-		print(categoryName)
-
-		if categoryName == nil or categoryName == "" then		-- for some reason the "" condition does not trigger
-			car:SetAttribute("CarCategory", "Default")
-		else
-			if categories[categoryName] == nil then
-				warn(
-					car.Name .. " with category attribute \"" ..
-						categoryName .. "\" does not have category module"
-				)
-				categories[categoryName] = {
-					CanPlayerSpawn = function() return true end
-				}
-			end
+		if ok and type(info) == "table" and info.ATTRIBUTE then
+			categories[info.ATTRIBUTE] = info
 		end
 	end
-
-	displayCarsFolder.Parent = ReplicatedStorage
-
-	spawnRemote.OnServerInvoke = SpawnCar
-	deleteRemote.OnServerEvent:Connect(DeleteCars)
-	game:GetService("Players").PlayerRemoving:Connect(DeleteCars)
 end
 
-Init()
+local function categoryname(car)
+	local value = car:GetAttribute("VehicleCategory") or car:GetAttribute("CarCategory")
+
+	if typeof(value) ~= "string" or value == "" then
+		value = "Default"
+	end
+
+	if value ~= "Default" and categories[value] == nil then
+		categories[value] = {
+			CanPlayerSpawn = function()
+				return true
+			end,
+		}
+	end
+
+	car:SetAttribute("CarCategory", value)
+	car:SetAttribute("VehicleCategory", value)
+
+	return value
+end
+
+local function displayname(car)
+	local value = car:GetAttribute("DisplayName")
+
+	if typeof(value) ~= "string" or value == "" then
+		value = car.Name
+	end
+
+	car:SetAttribute("DisplayName", value)
+
+	return value
+end
+
+local function yawoffset(car)
+	local value = tonumber(car:GetAttribute("PreviewYawOffset")) or 0
+	car:SetAttribute("PreviewYawOffset", value)
+	return value
+end
+
+local function build()
+	table.clear(ids)
+
+	local viewports = clearfolder("SpawnerViewportModels")
+	local data = clearfolder("VehicleSpawnerData")
+
+	local list = vehicles:GetChildren()
+
+	table.sort(list, function(a, b)
+		return string.lower(a.Name) < string.lower(b.Name)
+	end)
+
+	local index = 0
+
+	for _, car in ipairs(list) do
+		if not car:IsA("Model") then
+			continue
+		end
+
+		index += 1
+
+		local name = displayname(car)
+		local category = categoryname(car)
+		local image = asset(car:GetAttribute("VehicleImage"))
+		local offset = yawoffset(car)
+
+		car:SetAttribute("VehicleId", index)
+		car:SetAttribute("VehicleImage", image)
+
+		ids[index] = car
+		ids[tostring(index)] = car
+		ids[name] = car
+		ids[car.Name] = car
+
+		local model = preview(car)
+		model.Name = name
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		model:SetAttribute("VehicleId", index)
+		model:SetAttribute("DisplayName", name)
+		model:SetAttribute("VehicleCategory", category)
+		model:SetAttribute("CarCategory", category)
+		model:SetAttribute("VehicleImage", image)
+		model:SetAttribute("PreviewYawOffset", offset)
+		model.Parent = viewports
+
+		local item = Instance.new("Folder")
+		item.Name = name
+		item.Parent = data
+
+		item:SetAttribute("DisplayName", name)
+		item:SetAttribute("VehicleId", index)
+		item:SetAttribute("VehicleCategory", category)
+		item:SetAttribute("VehicleImage", image)
+		item:SetAttribute("PreviewYawOffset", offset)
+		item:SetAttribute("SearchText", clean(name .. " " .. tostring(index) .. " " .. category))
+	end
+end
+
+collisions()
+loadcategories()
+
+local spawnremote = ensure("RemoteFunction", "SpawnCar")
+local deleteremote = ensure("RemoteEvent", "DeleteCars")
+
+build()
+
+spawnremote.OnServerInvoke = spawncar
+deleteremote.OnServerEvent:Connect(deletecars)
+players.PlayerRemoving:Connect(deletecars)
+
+vehicles.ChildAdded:Connect(function()
+	task.defer(build)
+end)
+
+vehicles.ChildRemoved:Connect(function()
+	task.defer(build)
+end)

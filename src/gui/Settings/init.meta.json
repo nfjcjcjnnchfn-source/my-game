@@ -1,8 +1,15 @@
 {
   "properties": {
+    "ZIndexBehavior": "Sibling",
     "ResetOnSpawn": false,
-    "ScreenInsets": "DeviceSafeInsets",
-    "ZIndexBehavior": "Sibling"
+    "ScreenInsets": "DeviceSafeInsets"
+  },
+  "attributes": {
+    "Prepared": true,
+    "PreparedItems": 22.0,
+    "SystemName": "Settings",
+    "TogglePrepared": true,
+    "Version": "new"
   },
   "className": "ScreenGui"
 }

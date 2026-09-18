@@ -1,7 +1,0 @@
-{
-  "properties": {
-    "MaxTextSize": 40.0,
-    "MinTextSize": 10.0
-  },
-  "className": "UITextSizeConstraint"
-}

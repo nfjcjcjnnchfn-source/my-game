@@ -1,6 +1,0 @@
-{
-  "properties": {
-    "ScreenInsets": "DeviceSafeInsets"
-  },
-  "className": "ScreenGui"
-}

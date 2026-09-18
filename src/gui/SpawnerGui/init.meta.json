@@ -1,7 +1,19 @@
 {
   "properties": {
+    "ZIndexBehavior": "Sibling",
     "ResetOnSpawn": false,
-    "ZIndexBehavior": "Sibling"
+    "ScreenInsets": "DeviceSafeInsets"
+  },
+  "attributes": {
+    "ImagePlaceholder": "rbxassetid://75350109522693",
+    "LazyViewportLoading": true,
+    "Prepared": true,
+    "RenderMode": "Viewport",
+    "RotateOnHover": true,
+    "SystemName": "VehicleSpawner",
+    "VehicleCards": 9.0,
+    "VehicleRows": 3.0,
+    "ViewportPrepared": true
   },
   "className": "ScreenGui"
 }

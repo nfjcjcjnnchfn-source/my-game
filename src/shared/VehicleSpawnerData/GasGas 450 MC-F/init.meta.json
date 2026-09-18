@@ -1,0 +1,18 @@
+{
+  "properties": {
+    "IconTint": {
+      "Color3": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "attributes": {
+    "DisplayName": "GasGas 450 MC-F",
+    "SearchText": "gasgas 450 mc-f gasgas 450 mc-f gas gas",
+    "VehicleCategory": "GAS GAS",
+    "VehicleId": "GasGas 450 MC-F",
+    "VehicleImage": "rbxassetid://75350109522693"
+  }
+}
