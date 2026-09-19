@@ -1,0 +1,8 @@
+{
+  "properties": {
+    "Thickness": 0.07000000029802322,
+    "StrokeSizingMode": "ScaledSize",
+    "LineJoinMode": "Miter"
+  },
+  "className": "UIStroke"
+}

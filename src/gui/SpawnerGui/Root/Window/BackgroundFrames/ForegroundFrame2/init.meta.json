@@ -1,0 +1,45 @@
+{
+  "properties": {
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Sink": {
+      "Enum": 0
+    },
+    "Size": {
+      "UDim2": [
+        [
+          0.020122895,
+          0
+        ],
+        [
+          1.0,
+          0
+        ]
+      ]
+    },
+    "BackgroundColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Rotation": 50.0,
+    "Position": {
+      "UDim2": [
+        [
+          0.89304525,
+          0
+        ],
+        [
+          0.38456994,
+          0
+        ]
+      ]
+    },
+    "BorderSizePixel": 0.0,
+    "ZIndex": 2000.0
+  },
+  "className": "Frame"
+}

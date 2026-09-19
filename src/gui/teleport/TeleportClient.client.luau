@@ -1,11 +1,9 @@
 local players = game:GetService("Players")
+local replicatedstorage = game:GetService("ReplicatedStorage")
 local tweenservice = game:GetService("TweenService")
-local soundservice = game:GetService("SoundService")
-local runservice = game:GetService("RunService")
 
 local player = players.LocalPlayer
 local gui = script.Parent
-
 local root = gui:WaitForChild("Root")
 local window = root:WaitForChild("Window")
 local mainframe = window:WaitForChild("MainFrame")
@@ -13,6 +11,7 @@ local maplist = mainframe:WaitForChild("MapList")
 local closebutton = window:WaitForChild("CloseButton")
 local searchbar = window:WaitForChild("SearchBar")
 local searchbox = searchbar:WaitForChild("SearchBox")
+local teleportrequest = replicatedstorage:WaitForChild("TeleportRequest")
 
 local closeevent = gui:FindFirstChild("CloseFromTeleport")
 if not closeevent then
@@ -21,20 +20,17 @@ if not closeevent then
 	closeevent.Parent = gui
 end
 
-local teleportfolder = workspace:WaitForChild("Teleport")
-
-local busy = false
 local buttons = {}
 local rows = {}
-local tokens = {}
-local buttonstate = setmetatable({}, {__mode = "k"})
+local linked = setmetatable({}, {__mode = "k"})
+local states = setmetatable({}, {__mode = "k"})
+local busy = false
 
 local fadeinfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local moveinfo = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 local function clean(text)
-	text = tostring(text or "")
-	text = string.lower(text)
+	text = string.lower(tostring(text or ""))
 	text = string.gsub(text, ":", "")
 	text = string.gsub(text, "_", " ")
 	text = string.gsub(text, "%s+", " ")
@@ -43,39 +39,36 @@ local function clean(text)
 	return text
 end
 
-local function maketoken(text)
-	text = tostring(text or "")
-	text = string.gsub(text, "%s+", "")
-	text = string.gsub(text, "'", "")
-	text = string.gsub(text, "’", "")
-	text = string.gsub(text, "[^%w_]", "")
-	return text
+local function getsearchtext(button)
+	local searchtext = button:GetAttribute("SearchText")
+	if typeof(searchtext) == "string" and searchtext ~= "" then
+		return clean(searchtext)
+	end
+
+	local mapname = button:GetAttribute("MapName")
+	local description = button:GetAttribute("MapDescription")
+	local partname = button:GetAttribute("TeleportPartName")
+
+	if typeof(mapname) ~= "string" or mapname == "" then
+		local title = button:FindFirstChild("MapTitle")
+		mapname = title and title:IsA("TextLabel") and title.Text or button.Name
+	end
+
+	if typeof(description) ~= "string" then
+		local label = button:FindFirstChild("MapDescription")
+		description = label and label:IsA("TextLabel") and label.Text or ""
+	end
+
+	if typeof(partname) ~= "string" then
+		partname = ""
+	end
+
+	searchtext = clean(mapname .. " " .. description .. " " .. button.Name .. " " .. partname)
+	button:SetAttribute("SearchText", searchtext)
+	return searchtext
 end
 
-local function gettext(button)
-	local search = button:GetAttribute("SearchText")
-	if typeof(search) == "string" and search ~= "" then
-		return search
-	end
-
-	local name = button:GetAttribute("MapName")
-	local desc = button:GetAttribute("MapDescription")
-
-	if typeof(name) ~= "string" then
-		name = button.Name
-	end
-
-	if typeof(desc) ~= "string" then
-		desc = ""
-	end
-
-	search = clean(name .. " " .. desc .. " " .. button.Name)
-	button:SetAttribute("SearchText", search)
-
-	return search
-end
-
-local function getpart(button)
+local function getdestination(button)
 	if button:GetAttribute("MapButtonReady") ~= true then
 		return nil
 	end
@@ -85,28 +78,48 @@ local function getpart(button)
 		return nil
 	end
 
-	local part = teleportfolder:FindFirstChild(partname, true)
-	if part and part:IsA("BasePart") then
-		return part
+	return partname
+end
+
+local function getsound(button)
+	local sound = button:FindFirstChild("TeleportClickSound")
+	if sound and sound:IsA("Sound") then
+		return sound
 	end
 
-	return nil
+	sound = Instance.new("Sound")
+	sound.Name = "TeleportClickSound"
+	sound.SoundId = "rbxassetid://542332175"
+	sound.Volume = 0.45
+	sound.Parent = button
+	return sound
 end
 
-local function rootpart()
-	local character = player.Character or player.CharacterAdded:Wait()
-	return character:FindFirstChild("HumanoidRootPart") or character:WaitForChild("HumanoidRootPart", 3)
+local function setresolved(button)
+	local resolved = getdestination(button) ~= nil
+	button.Active = true
+	button.Selectable = resolved
+	button.AutoButtonColor = false
+	button:SetAttribute("Resolved", resolved)
+
+	local outline = button:FindFirstChild("HoverOutline")
+	if outline and outline:IsA("ImageLabel") then
+		outline.ImageTransparency = 1
+	end
+
+	getsearchtext(button)
+	return resolved
 end
 
-local function humanoid()
-	local character = player.Character or player.CharacterAdded:Wait()
-	return character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 3)
-end
-
-local function offsetpart(part)
-	local size = part.Size
-	local up = math.max(size.Y * 0.5 + 4, 6)
-	return part.CFrame + Vector3.new(0, up, 0)
+local function disablelegacy(button)
+	for _, child in ipairs(button:GetChildren()) do
+		if child:IsA("LocalScript") then
+			local role = child:GetAttribute("Role")
+			if role == "old_teleport" or child.Name == "OldTeleportScript" or child.Name == "Teleport Script" then
+				child.Enabled = false
+			end
+		end
+	end
 end
 
 local function teleport(button)
@@ -114,159 +127,95 @@ local function teleport(button)
 		return
 	end
 
-	local part = getpart(button)
-	if not part then
-		return
-	end
-
-	local rp = rootpart()
-	if not rp then
+	local partname = getdestination(button)
+	if not partname then
 		return
 	end
 
 	busy = true
+	getsound(button):Play()
 
-	local hum = humanoid()
-	local cf = offsetpart(part)
-
-	if hum then
-		hum:ChangeState(Enum.HumanoidStateType.Physics)
-	end
-
-	rp.AssemblyLinearVelocity = Vector3.zero
-	rp.AssemblyAngularVelocity = Vector3.zero
-	rp.CFrame = cf
-
-	if hum then
-		task.defer(function()
-			hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+	task.spawn(function()
+		local ok, success = pcall(function()
+			return teleportrequest:InvokeServer(partname)
 		end)
-	end
 
-	task.delay(0.75, function()
-		busy = false
+		if ok and success == true then
+			root.Visible = false
+			closeevent:Fire()
+		end
+
+		task.delay(0.35, function()
+			busy = false
+		end)
 	end)
 end
 
-local function buttonparts(button)
-	local outline = button:FindFirstChild("HoverOutline")
-	local title = button:FindFirstChild("MapTitle")
-	local desc = button:FindFirstChild("MapDescription")
-	local badge = button:FindFirstChild("MapBadge")
-	local image = button:FindFirstChild("MapImage")
-
-	return outline, title, desc, badge, image
-end
-
-local function click(button)
-	local sound = button:FindFirstChild("TeleportClickSound")
-
-	if not sound then
-		sound = Instance.new("Sound")
-		sound.Name = "TeleportClickSound"
-		sound.SoundId = "rbxassetid://542332175"
-		sound.Volume = 0.45
-		sound.Parent = button
-	end
-
-	sound:Play()
-end
-
-local function refresh(button)
-	local ready = getpart(button) ~= nil
-	local outline, title, desc, badge, image = buttonparts(button)
-
-	button.Active = true
-	button.Selectable = true
-	button.AutoButtonColor = false
-	button:SetAttribute("Resolved", ready)
-
-	if title then
-		title.Name = "MapTitle"
-	end
-
-	if desc then
-		desc.Name = "MapDescription"
-	end
-
-	if badge then
-		badge.Name = "MapBadge"
-	end
-
-	if outline then
-		outline.ImageTransparency = 1
-	end
-
-	gettext(button)
-end
-
 local function hook(button)
-	if tokens[button] then
+	if linked[button] then
+		setresolved(button)
 		return
 	end
 
-	tokens[button] = true
-	refresh(button)
+	linked[button] = true
+	disablelegacy(button)
+	setresolved(button)
 
 	local size = button.Size
-	buttonstate[button] = {
+	states[button] = {
 		size = size,
-		hover = UDim2.new(size.X.Scale * 1.04, size.X.Offset, size.Y.Scale * 1.04, size.Y.Offset),
+		hoversize = UDim2.new(size.X.Scale * 1.04, size.X.Offset, size.Y.Scale * 1.04, size.Y.Offset),
 	}
 
 	button.MouseEnter:Connect(function()
-		local state = buttonstate[button]
+		local state = states[button]
 		local outline = button:FindFirstChild("HoverOutline")
 
 		if state then
-			tweenservice:Create(button, moveinfo, {Size = state.hover}):Play()
+			tweenservice:Create(button, moveinfo, {Size = state.hoversize}):Play()
 		end
 
-		if outline then
+		if outline and outline:IsA("ImageLabel") then
 			tweenservice:Create(outline, fadeinfo, {ImageTransparency = 0}):Play()
 		end
 	end)
 
 	button.MouseLeave:Connect(function()
-		local state = buttonstate[button]
+		local state = states[button]
 		local outline = button:FindFirstChild("HoverOutline")
 
 		if state then
 			tweenservice:Create(button, moveinfo, {Size = state.size}):Play()
 		end
 
-		if outline then
+		if outline and outline:IsA("ImageLabel") then
 			tweenservice:Create(outline, fadeinfo, {ImageTransparency = 1}):Play()
 		end
 	end)
 
-	button.MouseButton1Click:Connect(function()
-		click(button)
-		teleport(button)
-	end)
-
 	button.Activated:Connect(function()
-		click(button)
 		teleport(button)
 	end)
+end
+
+local function ismapbutton(object)
+	return object:IsA("TextButton") and object:FindFirstChild("MapTitle") ~= nil
 end
 
 local function collect()
 	table.clear(buttons)
 	table.clear(rows)
 
-	for _, row in ipairs(maplist:GetChildren()) do
-		if row:IsA("Frame") then
-			if row.Name == "MapRow" then
-				table.insert(rows, row)
-			end
+	for _, child in ipairs(maplist:GetChildren()) do
+		if child:IsA("Frame") and child.Name == "MapRow" then
+			table.insert(rows, child)
+		end
+	end
 
-			for _, object in ipairs(row:GetDescendants()) do
-				if object:IsA("TextButton") and object:FindFirstChild("MapTitle") then
-					table.insert(buttons, object)
-					hook(object)
-				end
-			end
+	for _, object in ipairs(maplist:GetDescendants()) do
+		if ismapbutton(object) then
+			table.insert(buttons, object)
+			hook(object)
 		end
 	end
 end
@@ -275,19 +224,16 @@ local function filter()
 	local query = clean(searchbox.Text)
 
 	for _, button in ipairs(buttons) do
-		local text = gettext(button)
-		button.Visible = query == "" or string.find(text, query, 1, true) ~= nil
+		button.Visible = query == "" or string.find(getsearchtext(button), query, 1, true) ~= nil
 	end
 
 	for _, row in ipairs(rows) do
-		local visible = query == ""
+		local visible = false
 
-		if not visible then
-			for _, object in ipairs(row:GetDescendants()) do
-				if object:IsA("TextButton") and object.Visible then
-					visible = true
-					break
-				end
+		for _, object in ipairs(row:GetDescendants()) do
+			if ismapbutton(object) and object.Visible then
+				visible = true
+				break
 			end
 		end
 
@@ -295,38 +241,35 @@ local function filter()
 	end
 end
 
+local reloadqueued = false
+
+local function reload()
+	if reloadqueued then
+		return
+	end
+
+	reloadqueued = true
+	task.defer(function()
+		reloadqueued = false
+		collect()
+		filter()
+	end)
+end
+
 local function close()
 	root.Visible = false
 	closeevent:Fire()
 end
 
-local function reload()
-	collect()
-	filter()
-end
-
 searchbox:GetPropertyChangedSignal("Text"):Connect(filter)
-
-closebutton.MouseButton1Click:Connect(close)
 closebutton.Activated:Connect(close)
+maplist.DescendantAdded:Connect(reload)
+maplist.DescendantRemoving:Connect(reload)
 
-maplist.ChildAdded:Connect(function()
-	task.defer(reload)
-end)
-
-maplist.ChildRemoved:Connect(function()
-	task.defer(reload)
-end)
-
-teleportfolder.ChildAdded:Connect(function()
-	task.defer(reload)
-end)
-
-teleportfolder.ChildRemoved:Connect(function()
-	task.defer(reload)
+player.CharacterAdded:Connect(function()
+	busy = false
 end)
 
 gui.Enabled = true
 root.Visible = false
-
 reload()

@@ -1,0 +1,37 @@
+{
+  "properties": {
+    "Inset": {
+      "Bool": false
+    },
+    "BlurRadius": {
+      "UDim": [
+        0.5,
+        0
+      ]
+    },
+    "Mode": {
+      "Enum": 0
+    },
+    "Spread": {
+      "UDim2": [
+        [
+          -0.5,
+          0
+        ],
+        [
+          -0.5,
+          0
+        ]
+      ]
+    },
+    "ShowBehindParent": {
+      "Bool": true
+    },
+    "Color": [
+      1.0,
+      0.0,
+      0.0
+    ]
+  },
+  "className": "UIShadow"
+}

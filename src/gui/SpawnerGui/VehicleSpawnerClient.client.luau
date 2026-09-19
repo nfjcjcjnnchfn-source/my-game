@@ -1,10 +1,8 @@
-local players = game:GetService("Players")
 local replicatedstorage = game:GetService("ReplicatedStorage")
 local tweenservice = game:GetService("TweenService")
 local runservice = game:GetService("RunService")
 local contentprovider = game:GetService("ContentProvider")
 
-local player = players.LocalPlayer
 local gui = script.Parent
 
 local root = gui:WaitForChild("Root")
@@ -22,8 +20,6 @@ local viewmodels = replicatedstorage:WaitForChild("SpawnerViewportModels")
 local spawndata = replicatedstorage:FindFirstChild("VehicleSpawnerData")
 
 local placeholder = "rbxassetid://75350109522693"
-local blank = "rbxassetid://0"
-
 local startangle = 0
 local pitchangle = 0
 local rollangle = 0
@@ -188,6 +184,37 @@ local function getoutline(button)
 	return nil
 end
 
+local function sethoverstate(button, active, instant)
+	local image = getimage(button)
+	local outline = getoutline(button)
+	local imagetransparency = active and 1 or 0
+	local outlinetransparency = active and 0 or 1
+
+	if image then
+		image.Visible = true
+
+		if instant then
+			image.ImageTransparency = imagetransparency
+		else
+			tweenservice:Create(image, fadeinfo, {
+				ImageTransparency = imagetransparency,
+			}):Play()
+		end
+	end
+
+	if outline then
+		outline.Visible = true
+
+		if instant then
+			outline.ImageTransparency = outlinetransparency
+		else
+			tweenservice:Create(outline, fadeinfo, {
+				ImageTransparency = outlinetransparency,
+			}):Play()
+		end
+	end
+end
+
 local function getsound(button, name, id, volume)
 	local item = button:FindFirstChild(name)
 
@@ -244,15 +271,15 @@ local function getviewport(button)
 end
 
 local function setvisibleimage(button, enabled)
-	local img = getimage(button)
-	if not img then
+	local image = getimage(button)
+	if not image then
 		return
 	end
 
-	img.Visible = enabled
-	img.ImageTransparency = 0
-	img.BackgroundTransparency = 1
-	img.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	image.Visible = true
+	image.ImageTransparency = enabled and 0 or 1
+	image.BackgroundTransparency = 1
+	image.ImageColor3 = Color3.fromRGB(255, 255, 255)
 end
 
 local function preparelayers(button)
@@ -268,7 +295,7 @@ local function preparelayers(button)
 		img.BackgroundTransparency = 1
 		img.ImageColor3 = Color3.fromRGB(255, 255, 255)
 		img.ScaleType = Enum.ScaleType.Crop
-		img.ZIndex = math.max(button.ZIndex + 1, img.ZIndex)
+		img.ZIndex = button.ZIndex + 1
 	end
 
 	if viewport then
@@ -420,7 +447,7 @@ local function loadviewport(button)
 	pivot(button, target)
 
 	viewport.Visible = true
-	setvisibleimage(button, false)
+	setvisibleimage(button, not item.hovering)
 
 	pcall(function()
 		contentprovider:PreloadAsync({model})
@@ -449,6 +476,7 @@ local function release(button)
 	end
 
 	loaded[button] = nil
+	sethoverstate(button, false, true)
 	setvisibleimage(button, true)
 end
 
@@ -472,19 +500,11 @@ local function fallback(button, source)
 
 	local id = asset(source)
 
-	img.Image = blank
+	img.Image = id
 	img.Visible = true
 	img.ImageTransparency = 0
 	img.BackgroundTransparency = 1
 	img.ImageColor3 = Color3.fromRGB(255, 255, 255)
-
-	task.defer(function()
-		if img.Parent then
-			img.Image = id
-			img.Visible = true
-			img.ImageTransparency = 0
-		end
-	end)
 end
 
 local function frameorder()
@@ -741,28 +761,19 @@ local function bind(button)
 
 	linked[button] = true
 
-	local line = getoutline(button)
 	local hover = getsound(button, "HoverSound", "rbxassetid://138744734909383", 0.35)
 	local click = getsound(button, "ClickSound", "rbxassetid://542332175", 0.45)
 
-	if line then
-		line.ImageTransparency = 1
-	end
+	sethoverstate(button, false, true)
 
 	button.MouseEnter:Connect(function()
-		if line then
-			tweenservice:Create(line, fadeinfo, {ImageTransparency = 0}):Play()
-		end
-
-		hover:Play()
 		beginhover(button)
+		sethoverstate(button, true, false)
+		hover:Play()
 	end)
 
 	button.MouseLeave:Connect(function()
-		if line then
-			tweenservice:Create(line, fadeinfo, {ImageTransparency = 1}):Play()
-		end
-
+		sethoverstate(button, false, false)
 		endhover(button)
 	end)
 
@@ -807,10 +818,7 @@ local function apply(button, item, index)
 		viewport.Visible = false
 	end
 
-	local line = getoutline(button)
-	if line then
-		line.ImageTransparency = 1
-	end
+	sethoverstate(button, false, true)
 
 	local itemstate = state(button)
 	local target = (startangle + (item.offset or 0)) % 360
@@ -871,6 +879,7 @@ local function filter()
 		if item and not visible then
 			item.hovering = false
 			item.returning = false
+			sethoverstate(button, false, true)
 		end
 	end
 
@@ -1015,9 +1024,10 @@ root:GetPropertyChangedSignal("Visible"):Connect(function()
 	if root.Visible then
 		task.defer(warm)
 	else
-		for _, item in pairs(states) do
+		for button, item in pairs(states) do
 			item.hovering = false
 			item.returning = false
+			sethoverstate(button, false, true)
 		end
 
 		dirty = true
