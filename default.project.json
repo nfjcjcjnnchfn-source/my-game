@@ -16,9 +16,6 @@
     },
     "StarterGui": {
       "$className": "StarterGui",
-      "$properties": {
-        "ScreenOrientation": "Sensor"
-      },
       "$path": "src/gui"
     },
     "StarterPlayer": {
@@ -32,10 +29,10 @@
         "$path": "src/client"
       },
       "$properties": {
-        "AvatarJointUpgrade": "Enabled",
-        "CameraMaxZoomDistance": 128.0,
-        "CharacterBreakJointsOnDeath": false,
-        "CharacterUseJumpPower": false
+        "AllowCustomAnimations": false,
+        "CharacterUseJumpPower": false,
+        "GameSettingsAvatar": "R6",
+        "GameSettingsR15Collision": "InnerBox"
       }
     }
   }
