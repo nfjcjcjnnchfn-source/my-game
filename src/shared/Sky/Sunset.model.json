@@ -1,0 +1,16 @@
+{
+  "className": "Sky",
+  "properties": {
+    "SkyboxDownContent": "rbxassetid://15502522797",
+    "SkyboxBackContent": "rbxassetid://15502525195",
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "CelestialBodiesShown": false,
+    "SkyboxFrontContent": "rbxassetid://15502524520",
+    "SkyboxUpContent": "rbxassetid://15502526102",
+    "SourceAssetId": 15502592084.0,
+    "SkyboxLeftContent": "rbxassetid://15502522129",
+    "SkyboxRightContent": "rbxassetid://15502523711"
+  }
+}
