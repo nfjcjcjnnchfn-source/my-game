@@ -32,6 +32,9 @@
     "StarterGui": {
       "$className": "StarterGui",
       "$properties": {
+        "InteractionMode": {
+          "Enum": 0
+        },
         "ScreenOrientation": "Sensor",
         "SerializedOverrides": {
           "BinaryString": ""
@@ -64,7 +67,6 @@
         "CameraMaxZoomDistance": 128.0,
         "CharacterBreakJointsOnDeath": false,
         "CharacterUseJumpPower": false,
-        "GameSettingsAvatar": "PlayerChoice",
         "SerializedOverrides": {
           "BinaryString": ""
         },
