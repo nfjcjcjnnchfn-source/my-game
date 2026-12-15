@@ -2,3 +2,7 @@
 *.rbxlx
 rojo.exe
 /Packages
+*.rbxm
+*.rbxmx
+dumps/
+src/client/Game/Modules.rbxm
