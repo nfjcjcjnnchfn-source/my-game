@@ -1,5 +1,3 @@
---!strict
-
 local players = game:GetService("Players")
 local replicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,11 +8,13 @@ local shared = replicatedStorage:WaitForChild("Shared")
 local modules = shared:WaitForChild("Modules")
 local vehicleConfigs = shared:WaitForChild("Configs"):WaitForChild("Vehicles")
 
-local VehicleRig = require(modules:WaitForChild("VehicleRig"))
-local InputController = require(controllers:WaitForChild("InputController"))
-local CameraController = require(controllers:WaitForChild("CameraController"))
-local TurretController = require(controllers:WaitForChild("TurretController"))
-local DriveController = require(controllers:WaitForChild("DriveController"))
+local vehicleRig = require(modules:WaitForChild("VehicleRig"))
+local inputController = require(controllers:WaitForChild("InputController"))
+local cameraController = require(controllers:WaitForChild("CameraController"))
+local turretController = require(controllers:WaitForChild("TurretController"))
+local driveController = require(controllers:WaitForChild("DriveController"))
+
+local shotController = require(controllers:WaitForChild("ShotController"))
 
 local currentModel: Model? = nil
 
@@ -29,9 +29,10 @@ end
 
 local function detach()
 	currentModel = nil
-	DriveController.detach()
-	TurretController.detach()
-	CameraController.detach()
+	shotController.detach()
+	driveController.detach()
+	turretController.detach()
+	cameraController.detach()
 end
 
 local function attach(model: Model)
@@ -40,7 +41,7 @@ local function attach(model: Model)
 	end
 	currentModel = model
 
-	local rig = VehicleRig.await(model, 15)
+	local rig = vehicleRig.await(model, 15)
 	if not rig or currentModel ~= model then
 		return
 	end
@@ -52,17 +53,20 @@ local function attach(model: Model)
 	end
 
 	local config = require(configModule) :: any
-	CameraController.attach(rig)
-	TurretController.attach(rig, config)
-	DriveController.attach(rig, config)
+	if currentModel ~= model or not model:IsDescendantOf(workspace) then return end
+	cameraController.attach(rig)
+	turretController.attach(rig, config)
+	driveController.attach(rig, config)
+	shotController.attach(rig, config)
 end
 
 local vehicles = workspace:WaitForChild("Vehicles")
 
-InputController.start()
-CameraController.start(InputController)
-TurretController.start(vehicles)
-DriveController.start(InputController)
+inputController.start()
+cameraController.start(inputController)
+turretController.start(vehicles)
+driveController.start(inputController)
+shotController.start(vehicles, inputController)
 
 vehicles.ChildAdded:Connect(function(child)
 	if child:IsA("Model") then

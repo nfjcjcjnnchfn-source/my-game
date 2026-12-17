@@ -1,0 +1,13 @@
+{
+  "className": "Sound",
+  "properties": {
+    "RollOffMode": "InverseTapered",
+    "RollOffMinDistance": 40.0,
+    "Volume": 0.5299999713897705,
+    "Looped": true,
+    "RollOffMaxDistance": 540.0,
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  }
+}

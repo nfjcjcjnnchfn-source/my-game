@@ -1,5 +1,3 @@
---!strict
-
 export type Rig = {
 	model: Model,
 	vehicleId: string,
@@ -21,6 +19,9 @@ export type Rig = {
 export type TurretState = {
 	yaw: number,
 	pitch: number,
+	locked: boolean?,
+	yawSpeed: number,
+	pitchSpeed: number,
 	minPitch: number,
 	maxPitch: number,
 	traverseSpeed: number,

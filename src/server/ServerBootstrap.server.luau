@@ -1,8 +1,6 @@
---!strict
-
 local services = script.Parent:WaitForChild("Services")
 
-local startOrder = { "VoiceService", "VehicleService", "TurretService", "SpawnService" }
+local startOrder = { "VoiceService", "VehicleService", "TurretService", "BallisticsService", "SpawnService" }
 
 for _, name in startOrder do
 	local service = require(services:WaitForChild(name)) :: any

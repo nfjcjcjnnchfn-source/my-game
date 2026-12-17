@@ -1,8 +1,6 @@
---!strict
-
 local userInputService = game:GetService("UserInputService")
 
-local InputController = {}
+local inputController = {}
 
 local forwardKeys = { Enum.KeyCode.W, Enum.KeyCode.Up }
 local backwardKeys = { Enum.KeyCode.S, Enum.KeyCode.Down }
@@ -22,43 +20,53 @@ local function isAnyDown(keys: { Enum.KeyCode }): boolean
 end
 
 local function isTyping(): boolean
-	return userInputService:GetFocusedTextBox() ~= nil
+	return userInputService:GetFocusedTextBox() ~= nil or game:GetService("GuiService").MenuIsOpen
 end
 
-function InputController.getThrottle(): number
+inputController.blocked = isTyping
+
+function inputController.onFire(callback: () -> ())
+	userInputService.InputBegan:Connect(function(event, processed)
+		if not processed and not isTyping() and event.UserInputType == Enum.UserInputType.MouseButton1 then
+			callback()
+		end
+	end)
+end
+
+function inputController.getThrottle(): number
 	if isTyping() then
 		return 0
 	end
 	return (if isAnyDown(forwardKeys) then 1 else 0) - (if isAnyDown(backwardKeys) then 1 else 0)
 end
 
-function InputController.getSteer(): number
+function inputController.getSteer(): number
 	if isTyping() then
 		return 0
 	end
 	return (if isAnyDown(rightKeys) then 1 else 0) - (if isAnyDown(leftKeys) then 1 else 0)
 end
 
-function InputController.isBraking(): boolean
+function inputController.isBraking(): boolean
 	return not isTyping() and isAnyDown(brakeKeys)
 end
 
-function InputController.getLookDelta(): Vector2
+function inputController.getLookDelta(): Vector2
 	return userInputService:GetMouseDelta()
 end
 
-function InputController.consumeZoom(): number
+function inputController.consumeZoom(): number
 	local delta = zoomDelta
 	zoomDelta = 0
 	return delta
 end
 
-function InputController.start()
+function inputController.start()
 	userInputService.InputChanged:Connect(function(input, processed)
-		if not processed and input.UserInputType == Enum.UserInputType.MouseWheel then
+		if not processed and not isTyping() and input.UserInputType == Enum.UserInputType.MouseWheel then
 			zoomDelta += input.Position.Z
 		end
 	end)
 end
 
-return InputController
+return inputController

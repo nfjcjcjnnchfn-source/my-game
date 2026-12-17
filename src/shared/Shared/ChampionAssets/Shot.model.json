@@ -1,0 +1,13 @@
+{
+  "className": "Sound",
+  "properties": {
+    "RollOffMode": "InverseTapered",
+    "AudioContent": "rbxassetid://82705910356067",
+    "RollOffMinDistance": 55.0,
+    "Volume": 1.0,
+    "RollOffMaxDistance": 1800.0,
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  }
+}

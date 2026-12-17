@@ -1,14 +1,14 @@
---!strict
-
 local runService = game:GetService("RunService")
 
-local Net = {}
+local net = {}
 
 local isServer = runService:IsServer()
 local container: Instance? = nil
 
-Net.names = table.freeze({
+net.names = table.freeze({
 	aimUpdate = "AimUpdate",
+	fire = "Fire",
+	shotEffect = "ShotEffect",
 })
 
 local function getContainer(): Instance
@@ -50,12 +50,12 @@ local function getRemote(className: string, name: string): Instance
 	return parent:WaitForChild(name)
 end
 
-function Net.remoteEvent(name: string): RemoteEvent
+function net.remoteEvent(name: string): RemoteEvent
 	return getRemote("RemoteEvent", name) :: RemoteEvent
 end
 
-function Net.unreliableEvent(name: string): UnreliableRemoteEvent
+function net.unreliableEvent(name: string): UnreliableRemoteEvent
 	return getRemote("UnreliableRemoteEvent", name) :: UnreliableRemoteEvent
 end
 
-return table.freeze(Net)
+return table.freeze(net)

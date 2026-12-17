@@ -1,230 +1,151 @@
---!strict
-
-local runService = game:GetService("RunService")
-local replicatedStorage = game:GetService("ReplicatedStorage")
-
-local modules = replicatedStorage:WaitForChild("Shared"):WaitForChild("Modules")
-local Types = require(modules:WaitForChild("Types"))
-local Units = require(modules:WaitForChild("Units"))
-
-type Rig = Types.Rig
-type Side = {
-	points: { Vector3 },
-	offsetX: number,
-	count: number,
+local run = game:GetService("RunService")
+local units = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Modules"):WaitForChild("Units"))
+local drive = {}
+local input, rig, chassis, mobility
+local points, normals = {}, {}
+local params = RaycastParams.new()
+params.IgnoreWater = true
+params.RespectCanCollide = true
+local throttle, steering, span, halfWidth, power, forwardLimit, reverseLimit, turnLimit
+local zero = Vector3.zero
+local grip = {
+	[Enum.Material.Mud] = 0.61,
+	[Enum.Material.Sand] = 0.74,
+	[Enum.Material.Snow] = 0.66,
+	[Enum.Material.Ice] = 0.24,
+	[Enum.Material.Glacier] = 0.32,
+	[Enum.Material.Grass] = 0.89,
+	[Enum.Material.Ground] = 0.9
 }
 
-local DriveController = {}
-
-local metersPerStud = Units.metersPerStud
-local wattsPerHorsepower = 735.5
-local tractionCoefficient = 0.8
-local lateralGripCoefficient = 0.9
-local coastFactor = 0.35
-local brakeFactor = 1
-local responseTime = 0.2
-local lateralResponseTime = 0.08
-local minimumPowerSpeed = 1
-local minimumUpright = 0.3
-
-local rig: Rig? = nil
-local input: any = nil
-local sides: { Side } = {}
-local wheelCount = 0
-local rayHeight = 0
-local rayLength = 0
-local sag = 0.5
-local dampingRatio = 0.5
-local maxForwardSpeed = 0
-local maxReverseSpeed = 0
-local yawRate = 0
-local powerPerKilogram = 0
-local raycastParams = RaycastParams.new()
-raycastParams.FilterType = Enum.RaycastFilterType.Exclude
-raycastParams.IgnoreWater = true
-
-local function buildSide(rootCFrame: CFrame, track: BasePart, chassis: any): Side
-	local relative = rootCFrame:ToObjectSpace(track.CFrame)
-	local center = relative.Position
-	local size = track.Size
-	local bottom = center.Y - size.Y * 0.5
-	local halfSpan = size.Z * 0.5 * chassis.wheelSpan
-	local count = math.max(1, chassis.wheelsPerSide)
-	local points = table.create(count)
-
-	for index = 1, count do
-		local alpha = if count == 1 then 0.5 else (index - 1) / (count - 1)
-		points[index] = Vector3.new(center.X, bottom + chassis.rayHeight, center.Z - halfSpan + alpha * halfSpan * 2)
-	end
-
-	return {
-		points = points,
-		offsetX = center.X,
-		count = count,
-	}
+local function clear()
+	if rig.driveForce then rig.driveForce.Force = zero end
+	if rig.driveTorque then rig.driveTorque.Torque = zero end
 end
 
-local function clearForces(currentRig: Rig)
-	local force = currentRig.driveForce
-	local torque = currentRig.driveTorque
-	if force then
-		force.Force = Vector3.zero
-	end
-	if torque then
-		torque.Torque = Vector3.zero
-	end
-end
-
-local function step(_time: number, deltaTime: number)
-	local currentRig = rig
-	if not currentRig or deltaTime <= 0 then
+local function step(dt)
+	if not rig or dt <= 0 then return end
+	local root = rig.root
+	local cf = root.CFrame
+	local up = cf.UpVector
+	if root.Anchored or up.Y < 0.32 or not rig.driveForce or not rig.driveTorque then
+		clear()
 		return
 	end
-
-	local root = currentRig.root
-	local driveForce = currentRig.driveForce
-	local driveTorque = currentRig.driveTorque
-	if not driveForce or not driveTorque or root.Anchored then
-		return
-	end
-
-	local rootCFrame = root.CFrame
-	local up = rootCFrame.UpVector
-	if up.Y < minimumUpright then
-		driveForce.Force = Vector3.zero
-		driveTorque.Torque = Vector3.zero
-		return
-	end
-
-	local forward = rootCFrame.LookVector
-	local right = rootCFrame.RightVector
 	local mass = root.AssemblyMass
-	local centerOfMass = root.AssemblyCenterOfMass
-	local linearVelocity = root.AssemblyLinearVelocity
-	local angularVelocity = root.AssemblyAngularVelocity
+	local center = root.AssemblyCenterOfMass
+	local velocity = root.AssemblyLinearVelocity
+	local omega = root.AssemblyAngularVelocity
 	local gravity = workspace.Gravity
-
-	local wheelMass = mass / wheelCount
-	local stiffness = wheelMass * gravity / sag
-	local damping = 2 * dampingRatio * math.sqrt(stiffness * wheelMass)
-	local restLength = rayHeight + sag
-	local rayVector = -up * rayLength
-	local tractionAcceleration = tractionCoefficient * gravity
-	local lateralAcceleration = lateralGripCoefficient * gravity
-
-	local throttle: number = input.getThrottle()
-	local steer: number = input.getSteer()
-	local braking: boolean = input.isBraking()
-	local baseSpeed = if throttle > 0 then throttle * maxForwardSpeed else throttle * maxReverseSpeed
-
-	local totalForce = Vector3.zero
-	local totalTorque = Vector3.zero
-	local contactSum = Vector3.zero
-	local groundedTotal = 0
-
-	for _, side in sides do
-		local grounded = 0
-		local sideContact = Vector3.zero
-
-		for _, point in side.points do
-			local hit = workspace:Raycast(rootCFrame:PointToWorldSpace(point), rayVector, raycastParams)
-			if hit then
-				local compression = restLength - hit.Distance
-				if compression > 0 then
-					local contact = hit.Position
-					local arm = contact - centerOfMass
-					local pointVelocity = linearVelocity + angularVelocity:Cross(arm)
-					local spring = up * math.max(stiffness * compression - damping * pointVelocity:Dot(up), 0)
-					totalForce += spring
-					totalTorque += arm:Cross(spring)
-					grounded += 1
-					sideContact += contact
+	local weight = mass * gravity
+	local share = mass / #points
+	local frequency = math.sqrt(gravity / chassis.sag)
+	local damping = 2 * chassis.dampingRatio * frequency
+	local stability = 1 / (1 + damping * math.max(0, dt - 1/60))
+	local ray = -up * (chassis.rayHeight + chassis.droop + 1.25)
+	local rest = chassis.rayHeight + chassis.sag + 1.25
+	local sum, moment, surface, arms = zero, zero, zero, zero
+	local load, adhesion, left, right = 0, 0, 0, 0
+	for i, point in ipairs(points) do
+		local hit = workspace:Raycast(cf:PointToWorldSpace(point), ray, params)
+		if not hit then normals[i] = nil end
+		if hit then
+			local compression = rest - hit.Distance
+			local alignment = hit.Normal:Dot(up)
+			if compression > 0 and alignment > 0.42 and hit.Normal.Y > 0.36 then
+				local arm = hit.Position - center
+				local normal = hit.Normal
+				if hit.Instance == workspace.Terrain and normals[i] then
+					normal = normals[i]:Lerp(normal, 1 - math.exp(-dt * 32)).Unit
 				end
+				normals[i] = normal
+				local speed = (velocity + omega:Cross(arm)):Dot(normal)
+				local spring = gravity * compression / chassis.sag
+				local support = share * math.clamp(spring - damping * speed * stability, 0, 3.8 * gravity)
+				normal = normal:Lerp(up, 0.24).Unit
+				local force = normal * support
+				sum = sum + force
+				moment = moment + arm:Cross(force)
+				surface = surface + normal * support
+				arms = arms + arm * support
+				load = load + support
+				adhesion = adhesion + support * (grip[hit.Material] or 1)
+				if point.X < 0 then left = left + support else right = right + support end
 			end
 		end
-
-		if grounded > 0 then
-			local contact = sideContact / grounded
-			local arm = contact - centerOfMass
-			local speed = (linearVelocity + angularVelocity:Cross(arm)):Dot(forward)
-			local target = if braking then 0 else math.clamp(baseSpeed - steer * yawRate * side.offsetX, -maxReverseSpeed, maxForwardSpeed)
-
-			local limit
-			if braking then
-				limit = tractionAcceleration * brakeFactor
-			elseif math.abs(target) > math.abs(speed) and target * speed >= 0 then
-				local powerAcceleration = powerPerKilogram / math.max(math.abs(speed) * metersPerStud, minimumPowerSpeed) / metersPerStud
-				limit = math.min(tractionAcceleration, powerAcceleration)
-			elseif throttle == 0 and steer == 0 then
-				limit = tractionAcceleration * coastFactor
-			else
-				limit = tractionAcceleration
-			end
-
-			local acceleration = math.clamp((target - speed) / responseTime, -limit, limit)
-			local drive = forward * (acceleration * mass * 0.5 * grounded / side.count)
-			totalForce += drive
-			totalTorque += arm:Cross(drive)
-
-			groundedTotal += grounded
-			contactSum += sideContact
+	end
+	local brake = input.isBraking()
+	local gas = brake and 0 or input.getThrottle()
+	local steer = brake and 0 or input.getSteer()
+	throttle = throttle + (gas - throttle) * (1 - math.exp(-dt * (gas == 0 and 10 or 4)))
+	steering = steering + (steer - steering) * (1 - math.exp(-dt * (steer == 0 and 8 or 5)))
+	if load > 0.001 then
+		local normal = surface.Unit
+		local side = cf.LookVector:Cross(normal).Unit
+		local front = normal:Cross(side)
+		local speed = velocity:Dot(front)
+		local friction = adhesion / load
+		local capacity = math.min(1, load / weight) * friction * gravity
+		local target = throttle * (throttle >= 0 and forwardLimit or reverseLimit)
+		local limit = capacity * 0.8
+		if brake or gas == 0 then
+			target = 0
+			limit = capacity * (brake and 0.94 or 0.19 + 0.15 * (1 - friction))
+		elseif speed * gas >= 0 and math.abs(target) > math.abs(speed) then
+			limit = math.min(limit * (0.32 + 0.68 * math.abs(throttle)), power / math.max(math.abs(speed), 3))
 		end
+		local hold = math.clamp(1 - math.abs(speed) / 3, 0, 1)
+		if gas == 0 then limit = math.max(limit, capacity * hold * 0.8) end
+		local accel = math.clamp((target - speed) / math.max(0.21, 2 * dt) + gravity * front.Y * (gas == 0 and hold or 0.55), -limit, limit)
+		local lateral = math.clamp(-velocity:Dot(side) / math.max(0.13, 2 * dt) + gravity * side.Y, -capacity * 0.9, capacity * 0.9)
+		local yaw = omega:Dot(normal)
+		local desired = -steering * math.min(turnLimit, 0.68 * capacity / math.max(1, math.abs(speed)))
+		local balance = 2 * math.min(left, right) / load
+		local inertia = (span * span + halfWidth * halfWidth) / 3
+		local differential = math.clamp((desired - yaw) * inertia / (halfWidth * math.max(0.23, dt * 2)), -capacity * 0.8, capacity * 0.8) * balance
+		local demand = math.sqrt((math.abs(accel) + math.abs(differential))^2 + lateral^2)
+		local scale = math.min(1, capacity / math.max(0.001, demand))
+		local traction = (front * accel + side * lateral) * (mass * scale)
+		local lever = arms / load
+		local depth = math.clamp(-lever:Dot(normal), 0, 4)
+		sum = sum + traction
+		moment = moment + (-normal * depth):Cross(traction) + normal * (mass * halfWidth * differential * scale)
 	end
-
-	if groundedTotal > 0 then
-		local contact = contactSum / groundedTotal
-		local arm = contact - centerOfMass
-		local lateralSpeed = (linearVelocity + angularVelocity:Cross(arm)):Dot(right)
-		local lateralLimit = lateralAcceleration * mass * groundedTotal / wheelCount
-		local lateral = right * math.clamp(-lateralSpeed * mass / lateralResponseTime, -lateralLimit, lateralLimit)
-		totalForce += lateral
-		totalTorque += arm:Cross(lateral)
-	end
-
-	driveForce.Force = totalForce
-	driveTorque.Torque = totalTorque
+	rig.driveForce.Force = sum
+	rig.driveTorque.Torque = moment
 end
 
-function DriveController.attach(newRig: Rig, config: any)
-	DriveController.detach()
-
-	local chassis = config.chassis
-	local mobility = config.mobility
-	local rootCFrame = newRig.root.CFrame
-
-	sides = {
-		buildSide(rootCFrame, newRig.trackL, chassis),
-		buildSide(rootCFrame, newRig.trackR, chassis),
-	}
-	wheelCount = 0
-	for _, side in sides do
-		wheelCount += side.count
-	end
-
-	rayHeight = chassis.rayHeight
-	rayLength = chassis.rayHeight + chassis.droop
-	sag = chassis.sag
-	dampingRatio = chassis.dampingRatio
-	maxForwardSpeed = Units.kmhToStuds(mobility.maxForwardSpeed)
-	maxReverseSpeed = Units.kmhToStuds(mobility.maxReverseSpeed)
-	yawRate = math.rad(mobility.hullTraverseSpeed)
-	powerPerKilogram = mobility.specificPower * wattsPerHorsepower / 1000
-
-	raycastParams.FilterDescendantsInstances = { newRig.model }
-	rig = newRig
-end
-
-function DriveController.detach()
-	local currentRig = rig
+function drive.detach()
+	if rig then clear() end
 	rig = nil
-	if currentRig then
-		clearForces(currentRig)
+	table.clear(points)
+	table.clear(normals)
+	params.FilterDescendantsInstances = {}
+end
+
+function drive.attach(newRig, config)
+	drive.detach()
+	rig, chassis, mobility = newRig, config.chassis, config.mobility
+	throttle, steering = 0, 0
+	for _, track in ipairs({rig.trackL, rig.trackR}) do
+		local offset = rig.root.CFrame:PointToObjectSpace(track.Position)
+		halfWidth = math.max(1, math.abs(offset.X))
+		span = track.Size.Z * 0.5 * chassis.wheelSpan
+		for i = 0, chassis.wheelsPerSide - 1 do
+			local z = span * (2 * i / (chassis.wheelsPerSide - 1) - 1)
+			table.insert(points, offset + Vector3.new(0, chassis.rayHeight + 1.25 - track.Size.Y * 0.5, z))
+		end
 	end
+	forwardLimit = units.kmhToStuds(mobility.maxForwardSpeed)
+	reverseLimit = units.kmhToStuds(mobility.maxReverseSpeed)
+	turnLimit = math.rad(mobility.hullTraverseSpeed)
+	power = mobility.specificPower * 0.7355 / units.metersPerStud^2
+	params.FilterDescendantsInstances = {rig.model}
 end
 
-function DriveController.start(inputController: any)
-	input = inputController
-	runService.Stepped:Connect(step)
+function drive.start(controller)
+	input = controller
+	run.PreSimulation:Connect(step)
 end
 
-return DriveController
+return drive

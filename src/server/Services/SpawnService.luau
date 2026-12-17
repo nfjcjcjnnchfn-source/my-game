@@ -1,10 +1,8 @@
---!strict
-
 local players = game:GetService("Players")
 
-local VehicleService = require(script.Parent:WaitForChild("VehicleService"))
+local vehicleService = require(script.Parent:WaitForChild("VehicleService"))
 
-local SpawnService = {}
+local spawnService = {}
 
 local respawnDelay = 3
 local clearanceRadius = 25
@@ -27,7 +25,7 @@ local function collectSpawnPoints(folder: Instance)
 end
 
 local function isClear(position: Vector3): boolean
-	for _, rig in VehicleService.getActive() do
+	for _, rig in vehicleService.getActive() do
 		if (rig.root.Position - position).Magnitude < clearanceRadius then
 			return false
 		end
@@ -57,21 +55,43 @@ end
 
 local function getVehicleId(player: Player): string
 	local selected = player:GetAttribute("SelectedVehicleId")
-	if type(selected) == "string" and VehicleService.hasVehicle(selected) then
+	if type(selected) == "string" and vehicleService.hasVehicle(selected) then
 		return selected
 	end
-	return VehicleService.defaultVehicleId
+	return vehicleService.defaultVehicleId
 end
 
-function SpawnService.spawnPlayer(player: Player)
+function spawnService.spawnPlayer(player: Player)
 	if player.Parent ~= players then
 		return
 	end
-	VehicleService.spawn(player, getVehicleId(player), pickSpawn() * CFrame.new(0, spawnLift, 0))
+	local spawnFrame = pickSpawn() * CFrame.new(0, spawnLift, 0)
+	local id = getVehicleId(player)
+	if id == "GB140_Champion" then
+		local params = RaycastParams.new()
+		params.RespectCanCollide = true
+		params.IgnoreWater = true
+		params.FilterDescendantsInstances = {workspace.Vehicles}
+		local lift = 0
+		for _, x in ipairs({-5.5, 0, 5.5}) do
+			for _, z in ipairs({-11, 0, 11}) do
+				local probe = spawnFrame:PointToWorldSpace(Vector3.new(x, -3, z))
+				local hit = workspace:Raycast(probe + Vector3.yAxis * 6, -Vector3.yAxis * 10, params)
+				if hit then lift = math.max(lift, hit.Position.Y - probe.Y + 0.25) end
+			end
+		end
+		spawnFrame = spawnFrame + Vector3.yAxis * lift
+	end
+	vehicleService.spawn(player, id, spawnFrame)
 end
 
-function SpawnService.start()
-	local folder = workspace:WaitForChild("SpawnPoints")
+function spawnService.start()
+	local folder = workspace:FindFirstChild("SpawnPoints")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "SpawnPoints"
+		folder.Parent = workspace
+	end
 	collectSpawnPoints(folder)
 	folder.ChildAdded:Connect(function()
 		collectSpawnPoints(folder)
@@ -80,18 +100,18 @@ function SpawnService.start()
 		collectSpawnPoints(folder)
 	end)
 
-	VehicleService.onRemoved(function(player: Player)
+	vehicleService.onRemoved(function(player: Player)
 		task.delay(respawnDelay, function()
-			if player.Parent == players and not VehicleService.getRig(player) then
-				SpawnService.spawnPlayer(player)
+			if player.Parent == players and not vehicleService.getRig(player) then
+				spawnService.spawnPlayer(player)
 			end
 		end)
 	end)
 
-	players.PlayerAdded:Connect(SpawnService.spawnPlayer)
+	players.PlayerAdded:Connect(spawnService.spawnPlayer)
 	for _, player in players:GetPlayers() do
-		task.spawn(SpawnService.spawnPlayer, player)
+		task.spawn(spawnService.spawnPlayer, player)
 	end
 end
 
-return SpawnService
+return spawnService
