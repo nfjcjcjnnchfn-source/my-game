@@ -16,41 +16,80 @@ local metal = {
 	[Enum.Material.CorrodedMetal] = true, [Enum.Material.Foil] = true
 }
 
-local circle, diameter, targetBloom, currentBloom
+local turret = require(script.Parent:WaitForChild("TurretController"))
+local center = Vector2.new(0.5,0.5)
+local middle = UDim2.fromScale(0.5,0.5)
+local circle, line, dot, diameter, targetBloom, currentBloom, nextReady, busy
+local green = Color3.fromRGB(141,222,70)
+local red = Color3.fromRGB(245,72,52)
+
+local function round(frame)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0,1500)
+	corner.Parent = frame
+end
+
+local function stroke(frame, color, transparency)
+	local edge = Instance.new("UIStroke")
+	edge.Color = color
+	edge.Transparency = transparency
+	edge.Parent = frame
+	return edge
+end
+
 local function createCircle(marker)
 	local ring = Instance.new("Frame")
 	ring.Name = "DispersionCircle"
 	ring.BackgroundTransparency = 1
 	ring.BorderSizePixel = 0
-	ring.AnchorPoint = Vector2.new(0.5, 0.5)
-	ring.Position = marker.Position
-	ring.Size = UDim2.fromOffset(84,84)
+	ring.AnchorPoint = center
+	ring.Position = middle
+	ring.Size = UDim2.fromOffset(60,60)
 	ring.ZIndex = 1
-	marker.ZIndex = math.max(3,marker.ZIndex)
-	for i = 0, 95 do
-		local angle = i * 3.75
-		local radians = math.rad(angle)
-		local major = i % 12 == 0
-		local length = major and 0.053 or 0.026
-		local radius = 0.5 - length * 0.5
-		local tickMark = Instance.new("Frame")
-		tickMark.Name = "Tick"
-		tickMark.BorderSizePixel = 0
-		tickMark.AnchorPoint = ring.AnchorPoint
-		tickMark.Position = UDim2.fromScale(0.5 + math.cos(radians) * radius, 0.5 + math.sin(radians) * radius)
-		tickMark.Size = UDim2.new(length,1,0,major and 2 or 1)
-		tickMark.Rotation = angle
-		tickMark.BackgroundColor3 = major and Color3.fromRGB(211,240,143) or Color3.fromRGB(208,219,179)
-		tickMark.BackgroundTransparency = major and 0.04 or 0.17
-		local edge = Instance.new("UIStroke")
-		edge.Thickness = 0.75
-		edge.Transparency = 0.32
-		edge.Color = Color3.fromRGB(19,23,14)
-		edge.Parent = tickMark
-		tickMark.Parent = ring
-	end
+	round(ring)
+	line = stroke(ring,green,0.07)
+	marker.Size = UDim2.fromOffset(56,64)
+	marker.ScaleType = Enum.ScaleType.Fit
+	marker.AnchorPoint = Vector2.new(0.5,marker.Image == "" and 0.5 or 1/3)
+	marker.Position = middle
+	marker.ZIndex = 3
+	marker.Parent = ring
 	ring.Parent = gui
-	circle, diameter, targetBloom, currentBloom = ring, 84, 0, 0
+	local template = assets:FindFirstChild("CenterDot")
+	dot = Instance.new("ImageLabel")
+	dot.Name = "CenterDot"
+	dot.Position = middle
+	dot.AnchorPoint = center
+	dot.BackgroundTransparency = 1
+	dot.BorderSizePixel = 0
+	dot.ZIndex = 5
+	dot.ScaleType = Enum.ScaleType.Fit
+	dot.Size = UDim2.fromOffset(14,14)
+	dot.Parent = gui
+	local image = dot
+	task.spawn(function()
+		local source = template or assets:WaitForChild("CenterDot",8)
+		if dot ~= image then return end
+		if not source or not source:IsA("ImageLabel") or source.Image == "" then
+			warn("Champion V6: set ReplicatedStorage.Shared.ChampionAssets.CenterDot.Image before Play")
+			return
+		end
+		image.Image = source.Image
+		image.ImageColor3 = source.ImageColor3
+		image.ImageTransparency = source.ImageTransparency
+		image.ImageRectOffset = source.ImageRectOffset
+		image.ImageRectSize = source.ImageRectSize
+		if source.Size.X.Scale == 0 and source.Size.X.Offset > 0 and source.Size.Y.Offset > 0 then
+			image.Size = source.Size
+		end
+		local ok, err = pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync({image})
+		end)
+		if dot == image and (not ok or not image.IsLoaded) then
+			warn("Champion V6: CenterDot failed to load",source.Image,err or "Check image ID and permissions")
+		end
+	end)
+	circle, diameter, targetBloom, currentBloom, nextReady, busy = ring, 60, 0, 0, 0, nil
 end
 
 local function aim(dt)
@@ -58,16 +97,62 @@ local function aim(dt)
 	local enabled = not input.blocked()
 	if gui.Enabled ~= enabled then gui.Enabled = enabled end
 	local camera = workspace.CurrentCamera
-	if not enabled or not camera then return end
-	currentBloom = currentBloom + (targetBloom - currentBloom) * (1 - math.exp(-dt * 19))
+	local state = turret.getState()
+	if not enabled or not camera or not state then return end
+	local now = workspace:GetServerTimeNow()
+	local blocked = (own.model:GetAttribute("Ammo") or 1) <= 0 or math.max(nextReady,own.model:GetAttribute("ReloadEnd") or 0) > now
+	if blocked ~= busy then
+		busy = blocked
+		line.Color = blocked and red or green
+	end
+	currentBloom = currentBloom + (targetBloom - currentBloom) * (1 - math.exp(-dt * 15))
+	local rig = own.rig
+	local joint = rig.hull.CFrame * rig.turretMotor.C0 * CFrame.Angles(0,state.yaw,0)
+		* state.turretToGunJoint * CFrame.Angles(state.pitch,0,0)
+	local muzzle = joint * state.muzzleOffset
+	local range = math.clamp((turret.getAimPoint() - joint.Position).Magnitude - state.barrelLength, 0, state.maxRange)
+	local time = range / state.speed
+	local point = muzzle.Position + muzzle.LookVector * range - Vector3.yAxis * (0.5 * workspace.Gravity * time * time)
+	local projected, visible = camera:WorldToViewportPoint(point)
+	if circle.Visible ~= visible then circle.Visible = visible end
+	if not visible then
+		own.screen = nil
+		return
+	end
+	local point2 = Vector2.new(projected.X,projected.Y)
+	local middle2 = camera.ViewportSize * 0.5
+	if (point2 - middle2).Magnitude < 0.75 then point2 = middle2 end
+	local previous = own.screen
+	if previous and dt < 0.12 then
+		local delta = point2 - previous
+		local errorSize = delta.Magnitude
+		if errorSize < 0.32 then
+			point2 = previous
+		elseif errorSize < camera.ViewportSize.Y * 0.28 then
+			local rate = 15 + math.min(100,errorSize * 2.7)
+			local residual = math.min(math.exp(-dt * rate), 3.5 / errorSize)
+			point2 = point2 - delta * residual
+		end
+	end
+	own.screen = point2
+	local pos = UDim2.fromOffset(point2.X,point2.Y)
+	if circle.Position ~= pos then circle.Position = pos end
 	local height = camera.ViewportSize.Y
-	local base = math.clamp(height * 0.082, 68, 128)
-	local zoom = math.tan(math.rad(30)) / math.tan(math.rad(camera.FieldOfView * 0.5))
-	local goal = base * (1 + 0.72 * currentBloom) * math.sqrt(math.max(1, zoom))
-	local pixels = 2 * math.floor(math.min(goal, math.max(68,height * 0.77)) * 0.5 + 0.5)
-	if pixels ~= diameter then
-		diameter = pixels
-		circle.Size = UDim2.fromOffset(pixels,pixels)
+	if height ~= own.height then
+		own.height = height
+		local thickness = math.clamp(height / 760,1.2,2)
+		line.Thickness = thickness
+	end
+	local projectedSize = height * own.dispersion * range / (100 * math.max(1,projected.Z) * math.tan(math.rad(camera.FieldOfView * 0.5)))
+	local minimum = math.clamp(height * 0.052,46,90)
+	local base = math.max(minimum,projectedSize)
+	local goal = math.min(base * (1 + currentBloom),height * 0.8,2900)
+	local rate = goal > diameter and 24 or 16
+	local size = diameter + (goal - diameter) * (1 - math.exp(-rate * dt))
+	if math.abs(size - goal) < 0.15 then size = goal end
+	if math.abs(size - diameter) > 0.04 then
+		diameter = size
+		circle.Size = UDim2.fromOffset(size,size)
 	end
 end
 
@@ -290,6 +375,7 @@ local function shot(id, model, origin, velocity, gravity, stamp, recoil, life, r
 			root:ApplyImpulseAtPosition(-direction * root.AssemblyMass * recoil, own.turret.Position)
 		end
 		cameraController.kick()
+		nextReady = ready
 		if stamp >= (own.stamp or 0) then
 			own.stamp = stamp
 			targetBloom = (model:GetAttribute("CoolantEnd") or 0) > stamp and 1.5 or 3
@@ -376,12 +462,13 @@ function controller.detach()
 	if gui then gui:Destroy() end
 	gui = nil
 	circle = nil
+	line, dot = nil, nil
 end
 
 function controller.attach(rig, config)
 	controller.detach()
 	if not config.firepower.apfsds then return end
-	own = {root = rig.root, turret = rig.turret, model = rig.model, reload = config.firepower.reloadTime}
+	own = {rig = rig, dispersion = config.firepower.dispersion, root = rig.root, turret = rig.turret, model = rig.model, reload = config.firepower.reloadTime}
 	gui = Instance.new("ScreenGui")
 	gui.Name = "ChampionSight"
 	gui.ResetOnSpawn = false
@@ -390,17 +477,6 @@ function controller.attach(rig, config)
 	gui.DisplayOrder = 8
 	local marker = crosshair:Clone()
 	createCircle(marker)
-	marker.Parent = gui
-	if marker.Image == "" then
-		local dot = Instance.new("Frame")
-		dot.AnchorPoint = Vector2.new(0.5, 0.5)
-		dot.Position = UDim2.fromScale(0.5, 0.5)
-		dot.Size = UDim2.fromOffset(5, 5)
-		dot.BackgroundColor3 = Color3.fromRGB(255, 92, 75)
-		dot.BorderSizePixel = 0
-		Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
-		dot.Parent = marker
-	end
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
 

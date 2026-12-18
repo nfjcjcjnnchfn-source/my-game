@@ -30,6 +30,10 @@ export type TurretState = {
 	arcRight: number,
 	isLimited: boolean,
 	turretToGunJoint: CFrame,
+	muzzleOffset: CFrame,
+	barrelLength: number,
+	speed: number,
+	maxRange: number,
 }
 
 return {}

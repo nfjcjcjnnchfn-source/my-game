@@ -177,6 +177,7 @@ local function fire(player, model)
 	entry.ready = now + reload
 	entry.ammo = entry.ammo - 1
 	entry.bloom = boosted and 1.5 or 3
+	entry.settleAt = now + 0.18
 	entry.nextSync = 0
 	entry.sent = -1
 	model:SetAttribute("ReloadEnd", entry.ready)
@@ -204,7 +205,8 @@ local function update(dt)
 			local motion = root.AssemblyLinearVelocity.Magnitude * 0.043 + root.AssemblyAngularVelocity.Magnitude * 1.4
 				+ math.abs(state.yawSpeed) * 1.6 + math.abs(state.pitchSpeed) * 1.1
 			local goal = math.min(motion, 3)
-			local rate = goal > entry.bloom and 8 or 3 / entry.gun.aimTime
+			if now < (entry.settleAt or 0) then goal = math.max(goal,entry.bloom) end
+			local rate = goal > entry.bloom and 8 or 3 / math.max(0.1,entry.gun.aimTime)
 			entry.bloom = entry.bloom + (goal - entry.bloom) * (1 - math.exp(-dt * rate))
 			if now >= entry.nextSync then
 				local value = math.floor(entry.bloom * 80 + 0.5)

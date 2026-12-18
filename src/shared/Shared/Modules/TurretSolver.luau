@@ -4,6 +4,7 @@ type Rig = types.Rig
 type TurretState = types.TurretState
 
 local turretSolver = {}
+local units = require(script.Parent:WaitForChild("Units"))
 
 local tau = math.pi * 2
 
@@ -15,10 +16,16 @@ turretSolver.wrapAngle = wrapAngle
 
 function turretSolver.new(rig: Rig, config: any): TurretState
 	local handling = config.gunHandling
+	local shell = config.firepower and config.firepower.apfsds
+	local offset = rig.muzzle and rig.gunMotor.C1:Inverse() * rig.muzzle.CFrame or CFrame.new()
 	local arcLeft = math.rad(handling.turretArcLeft)
 	local arcRight = math.rad(handling.turretArcRight)
 
 	return {
+		muzzleOffset = offset,
+		barrelLength = math.max(0,-offset.Position.Z),
+		speed = shell and units.metersToStuds(shell.speed) or math.huge,
+		maxRange = shell and units.metersToStuds(shell.range) or 5000,
 		yaw = 0,
 		pitch = 0,
 		yawSpeed = 0,
@@ -43,21 +50,37 @@ function turretSolver.solve(state: TurretState, rig: Rig, aimPoint: Vector3): (n
 	end
 
 	local gunJoint = turretJoint * CFrame.Angles(0, yaw, 0) * state.turretToGunJoint
-	local target = gunJoint:PointToObjectSpace(aimPoint)
+	local distance = (aimPoint - gunJoint.Position).Magnitude
+	local travel = math.clamp(distance - state.barrelLength,0,state.maxRange)
+	local time = travel / state.speed
+	local corrected = aimPoint + Vector3.yAxis * (workspace.Gravity * time * time * 0.5)
+	if not state.isLimited then
+		local direction = turretJoint:PointToObjectSpace(corrected)
+		yaw = math.atan2(-direction.X,-direction.Z)
+		gunJoint = turretJoint * CFrame.Angles(0,yaw,0) * state.turretToGunJoint
+	end
+	local target = gunJoint:PointToObjectSpace(corrected)
 	local pitch = math.atan2(target.Y, math.sqrt(target.X * target.X + target.Z * target.Z))
+	if distance > state.barrelLength then
+		pitch = pitch - math.asin(math.clamp(state.muzzleOffset.Position.Y / math.max(1,target.Magnitude),-1,1))
+	end
 
 	return yaw, math.clamp(pitch, state.minPitch, state.maxPitch)
 end
 
 local function advance(errorAngle: number, speed: number, limit: number, dt: number): (number, number)
+	if dt <= 0 then return 0,speed end
 	local acceleration = limit * 5
-	local target = math.sign(errorAngle) * math.min(limit, math.sqrt(2 * acceleration * math.abs(errorAngle)))
-	local nextSpeed = speed + math.clamp(target - speed, -acceleration * dt, acceleration * dt)
-	local delta = (nextSpeed + speed) * 0.5 * dt
-	if delta * errorAngle >= 0 and math.abs(delta) >= math.abs(errorAngle) then
-		return errorAngle, 0
+	local errorSize = math.abs(errorAngle)
+	local stopping = math.sqrt(2 * acceleration * errorSize + (acceleration * dt)^2) - acceleration * dt
+	local desired = math.sign(errorAngle) * math.min(limit,stopping,errorSize * 16)
+	local nextSpeed = speed + math.clamp(desired - speed,-acceleration * dt,acceleration * dt)
+	local delta = nextSpeed * dt
+	if delta * errorAngle > 0 and math.abs(delta) >= errorSize then
+		return errorAngle,errorAngle / dt
 	end
-	return delta, nextSpeed
+	if errorSize < 0.00005 and math.abs(nextSpeed) < 0.001 then return errorAngle,0 end
+	return delta,nextSpeed
 end
 
 function turretSolver.step(state: TurretState, desiredYaw: number, desiredPitch: number, deltaTime: number)

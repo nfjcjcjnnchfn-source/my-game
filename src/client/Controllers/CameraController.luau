@@ -9,6 +9,23 @@ local params = RaycastParams.new()
 params.IgnoreWater = true
 params.RespectCanCollide = true
 local saved = {}
+local stable, sightOrigin, axis, previousRoot
+local function follow(previous, target, rate, dt)
+	if not previous or (target - previous).Magnitude > 9 then return target end
+	return previous:Lerp(target,1 - math.exp(-rate * dt))
+end
+local minimum, maximum = math.rad(-10), math.rad(12)
+local configs = game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Configs"):WaitForChild("Vehicles")
+
+local function limitScope(up)
+	local horizontal = -up.X * math.sin(yaw) - up.Z * math.cos(yaw)
+	local magnitude = math.sqrt(horizontal * horizontal + up.Y * up.Y)
+	if up.Y < 0.32 then return end
+	local offset = math.atan2(horizontal,up.Y)
+	local lower = math.asin(math.clamp(math.sin(minimum) / magnitude,-1,1)) - offset
+	local upper = math.asin(math.clamp(math.sin(maximum) / magnitude,-1,1)) - offset
+	pitch = math.clamp(pitch,lower,upper)
+end
 
 local function visibility(value)
 	if hidden == value then return end
@@ -51,23 +68,40 @@ local function update(dt)
 		pitch = math.clamp(pitch - delta.Y * speed, math.rad(-60), math.rad(28))
 	end
 	local root = rig.root
+	local base = rig.hull.CFrame * rig.turretMotor.C0
 	local pos = root.Position
-	height = height + (pos.Y - height) * (1 - math.exp(-12 * dt))
+	local move = previousRoot and pos - previousRoot or Vector3.zero
+	previousRoot = pos
+	if move.Magnitude > 9 or dt > 0.13 then
+		stable, axis, sightOrigin = nil, nil, nil
+		height = pos.Y
+	end
+	axis = follow(axis,base.UpVector,14,dt).Unit
+	if scope and not mouse:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+		limitScope(axis)
+	end
+	local velocity = root.AssemblyLinearVelocity
+	local advance = Vector3.new(velocity.X,0,velocity.Z) * math.min(dt,0.05)
+	stable = follow(stable and stable + advance,pos,20,dt)
+	height = height + (pos.Y - height) * (1 - math.exp(-9 * dt))
 	local rotation = CFrame.fromEulerAnglesYXZ(pitch, yaw, 0)
-	local focus = Vector3.new(pos.X, height + 9.5, pos.Z)
+	local focus = Vector3.new(stable.X, height + 9.5, stable.Z)
 	local origin
 	if scope then
-		origin = (rig.turret.CFrame * rig.gunMotor.C0).Position
+		local joint = base * rig.turretMotor.Transform * rig.turretMotor.C1:Inverse() * rig.gunMotor.C0
+		sightOrigin = follow(sightOrigin and sightOrigin + advance,joint.Position,18,dt)
+		origin = sightOrigin
 		focus = origin + rotation.LookVector * 100
 		distance, boom = 24, 24
 	else
+		sightOrigin = nil
 		distance = distance + (levels[index] - distance) * (1 - math.exp(-15 * dt))
 		local hit = workspace:Spherecast(focus, 0.65, -rotation.LookVector * distance, params)
 		local limit = hit and math.max(0.1, hit.Distance - 0.18) or distance
 		boom = math.min(limit, boom + (limit - boom) * (1 - math.exp(-12 * dt)))
 		origin = focus - rotation.LookVector * boom
 	end
-	visibility(scope or boom < 12)
+	visibility(scope or boom < (hidden and 14 or 11))
 	camera.CFrame = CFrame.new(origin) * rotation * CFrame.Angles(kick * 0.014 / zoom, 0, kick * 0.002 / zoom)
 	camera.Focus = CFrame.new(focus)
 	kick = kick * math.exp(-11 * dt)
@@ -80,6 +114,11 @@ end
 function controller.attach(newRig)
 	controller.detach()
 	rig = newRig
+	local module = configs:FindFirstChild(rig.vehicleId)
+	if module then
+		local settings = require(module).gunHandling
+		minimum, maximum = math.rad(settings.minElevation), math.rad(settings.maxElevation)
+	end
 	local camera = workspace.CurrentCamera
 	previous = {mouse.MouseIconEnabled, mouse.MouseBehavior, camera.CameraType, camera.FieldOfView}
 	params.FilterDescendantsInstances = {rig.model}
@@ -91,6 +130,7 @@ end
 function controller.detach()
 	visibility(false)
 	rig = nil
+	stable, sightOrigin, axis, previousRoot = nil, nil, nil, nil
 	params.FilterDescendantsInstances = {}
 	if previous then
 		mouse.MouseIconEnabled = previous[1]

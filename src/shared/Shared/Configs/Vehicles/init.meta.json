@@ -7,11 +7,11 @@
         0.0
       ]
     },
-    "ExplorerIconContent": {
-      "Content": "None"
-    },
     "SerializedOverrides": {
       "BinaryString": ""
+    },
+    "ExplorerIconContent": {
+      "Content": "None"
     }
   }
 }
