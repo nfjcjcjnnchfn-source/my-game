@@ -65,7 +65,7 @@ return deepFreeze({
 		hullTraverseSpeed = 44,
 	},
 	chassis = {
-		wheelsPerSide = 7,
+		wheelsPerSide = 8,
 		wheelSpan = 0.85,
 		rayHeight = 1.5,
 		droop = 1,

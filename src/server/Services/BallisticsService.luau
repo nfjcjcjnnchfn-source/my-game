@@ -14,29 +14,64 @@ local marks = {}
 local active = 0
 local terrain = workspace.Terrain
 local basalt = Enum.Material.Basalt
-local nextMark = 0
 local spreadEvent
 
-local function restore(mark)
-	local materials, density = terrain:ReadVoxels(mark.region, 4)
-	local changed = false
-	for _, cell in ipairs(mark.cells) do
-		local x,y,z = cell[1],cell[2],cell[3]
-		if materials[x][y][z] == basalt and math.abs(density[x][y][z] - cell[5]) < 0.001 then
-			materials[x][y][z] = cell[4]
-			changed = true
+local soils = {
+	[Enum.Material.Grass] = true, [Enum.Material.Sandstone] = true,
+	[Enum.Material.Limestone] = true, [Enum.Material.Rock] = true,
+	[Enum.Material.Slate] = true, [Enum.Material.CrackedLava] = true,
+	[Enum.Material.Pavement] = true, [Enum.Material.Asphalt] = true,
+	[Enum.Material.Concrete] = true, [Enum.Material.Cobblestone] = true,
+	[Enum.Material.Sand] = true, [Enum.Material.Ground] = true,
+	[Enum.Material.Mud] = true, [Enum.Material.Snow] = true,
+	[Enum.Material.LeafyGrass] = true, [Enum.Material.Salt] = true
+}
+local channels = {"SolidMaterial","SolidOccupancy","LiquidOccupancy"}
+local canReadIndex
+local function readGround(region)
+	local data = terrain:ReadVoxelChannels(region,4,channels)
+	if canReadIndex ~= false then
+		local ok, result = pcall(terrain.ReadVoxelChannels,terrain,region,4,{"SolidMaterialIndex"})
+		if ok and result.SolidMaterialIndex then
+			canReadIndex = true
+			return data,result.SolidMaterialIndex
 		end
+		if canReadIndex then error("Terrain material index unavailable") end
+		canReadIndex = false
 	end
-	if changed then terrain:WriteVoxels(mark.region, 4, materials, density) end
+	return data,nil
 end
 
-local function expire(mark, attempt)
+local function writeCell(cell,restore)
+	local payload
+	if restore and cell.index ~= nil then
+		payload = {SolidMaterialIndex = {{{cell.index}}}}
+	else
+		payload = {SolidMaterial = {{{restore and cell.material or basalt}}}}
+	end
+	terrain:WriteVoxelChannels(cell.region,4,payload)
+end
+
+local function restoreCells(mark)
+	local data = terrain:ReadVoxelChannels(mark.region,4,channels)
+	for _,cell in ipairs(mark.cells) do
+		local x,y,z = cell.x,cell.y,cell.z
+		if cell.written and data.SolidMaterial[x][y][z] == basalt
+			and math.abs(data.SolidOccupancy[x][y][z] - cell.fill) < 0.001
+			and data.LiquidOccupancy[x][y][z] == 0 then
+			writeCell(cell,true)
+			cell.written = false
+		end
+	end
+end
+
+local function expire(mark,attempt)
 	if marks[mark.key] ~= mark then return end
-	local ok, err = pcall(restore, mark)
+	local ok, problem = pcall(restoreCells,mark)
 	if not ok then
-		warn("Champion Terrain restore",err)
+		warn("Champion restore",problem)
 		if attempt < 4 then
-			task.delay(5, expire, mark, attempt + 1)
+			task.delay(5,expire,mark,attempt + 1)
 			return
 		end
 	end
@@ -44,57 +79,87 @@ local function expire(mark, attempt)
 	active = active - 1
 end
 
-local function paint(position, normal)
-	local now = os.clock()
-	if active >= 96 or now < nextMark then return end
-	local gx,gz = math.floor(position.X / 24), math.floor(position.Z / 24)
-	local key = Vector3.new(gx, 0, gz)
-	local nearby = 0
-	for x = gx - 3, gx + 3 do
-		for z = gz - 3, gz + 3 do
-			local old = marks[Vector3.new(x, 0, z)]
-			if old then
-				local dist = (old.position - position).Magnitude
-				if old.key == key or dist < 22 then return end
-				if dist < 64 then nearby = nearby + 1 end
-			end
-		end
-	end
-	if nearby >= 5 then return end
-	nextMark = now + 0.12
-	local extent = Vector3.new(8, 8, 8)
-	local region = Region3.new(position - extent, position + extent):ExpandToGrid(4)
-	local materials, density = terrain:ReadVoxels(region, 4)
-	local start = region.CFrame.Position - region.Size * 0.5 - Vector3.one * 2
+local soft = {
+	[Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true,
+	[Enum.Material.Mud] = true, [Enum.Material.Ground] = true,
+	[Enum.Material.Sand] = true, [Enum.Material.Snow] = true, [Enum.Material.Salt] = true
+}
+local function collectCells(position,normal,material)
+	local extent = Vector3.new(7,7,7)
+	local region = Region3.new(position - extent,position + extent):ExpandToGrid(4)
+	local data, indices = readGround(region)
+	local origin = region.CFrame.Position - region.Size * 0.5
 	local cells = {}
-	for x, plane in ipairs(materials) do
-		for y, row in ipairs(plane) do
-			for z, material in ipairs(row) do
-				if material == Enum.Material.Water then return end
-				local fill = density[x][y][z]
-				if fill > 0 and material ~= Enum.Material.Air and material ~= basalt then
-					local delta = start + Vector3.new(x,y,z) * 4 - position
+	for x,plane in ipairs(data.SolidMaterial) do
+		for z = 1,#plane[1] do
+			for y = #plane,1,-1 do
+				local fill = data.SolidOccupancy[x][y][z]
+				local soil = plane[y][z]
+				if fill > 0 and data.LiquidOccupancy[x][y][z] == 0 and soils[soil]
+					and (soil == material or (soft[material] and soft[soil])) then
+					local low = origin + Vector3.new(x-1,y-1,z-1) * 4
+					local delta = low + Vector3.new(2,2,2) - position
 					local depth = delta:Dot(normal)
 					local radius = (delta - normal * depth).Magnitude
-					if depth >= -4.1 and depth <= 2.2 and radius <= 6.4 + math.noise(gx + x * 0.7, gz + z * 0.7) then
-						table.insert(cells,{x,y,z,material,fill})
-						row[z] = basalt
+					local exposed = y == #plane or data.SolidOccupancy[x][y+1][z] < 0.5
+					if depth >= -4.1 and depth <= 2.8 and radius <= 5.85
+						and (normal.Y < 0.7 or exposed or fill < 0.99)
+						and (y == #plane or data.LiquidOccupancy[x][y+1][z] == 0) then
+						table.insert(cells,{
+							x=x,y=y,z=z,material=soil,fill=fill,
+							index=indices and indices[x][y][z],
+							region=Region3.new(low,low + Vector3.new(4,4,4))
+						})
 					end
 				end
 			end
 		end
 	end
-	if #cells == 0 then return end
-	terrain:WriteVoxels(region, 4, materials, density)
-	local mark = {key = key, position = position, region = region, cells = cells}
+	return region,cells
+end
+
+local function paint(position, normal, material)
+	if active >= 96 then return end
+	local key = position
+	local nearby = 0
+	for _,old in pairs(marks) do
+		local dist = (old.position - position).Magnitude
+		if dist < 22 then return end
+		if dist < 64 then nearby = nearby + 1 end
+	end
+	if nearby >= 5 then return end
+	local region,cells = collectCells(position,normal,material)
+	if #cells == 0 then
+		if script:GetAttribute("DebugTerrain") then warn("Champion: no matching dry surface",material,position) end
+		return
+	end
+	local mark = {key=key,position=position,region=region,cells=cells}
 	marks[key] = mark
 	active = active + 1
-	task.delay(150, expire, mark, 1)
+	for _, cell in ipairs(cells) do
+		local ok, problem = pcall(writeCell,cell,false)
+		if not ok then
+			expire(mark,1)
+			warn("Champion impact",problem)
+			return
+		end
+		cell.written = true
+	end
+	if script:GetAttribute("DebugTerrain") then
+		local check = terrain:ReadVoxelChannels(region,4,channels)
+		local count = 0
+		for _,cell in ipairs(cells) do
+			if check.SolidMaterial[cell.x][cell.y][cell.z] == basalt then count = count + 1 end
+		end
+		print("Champion Basalt",material,position,count,#cells)
+	end
+	task.delay(150,expire,mark,1)
 end
 
 local function scorch(hit)
-	if hit.Instance == terrain and hit.Normal.Y > 0.38 then
-		local ok, err = pcall(paint, hit.Position, hit.Normal)
+	if script:GetAttribute("DebugTerrain") then print("Champion hit",hit.Instance,hit.Material,hit.Position) end
+	if hit.Instance == terrain and soils[hit.Material] then
+		local ok, err = pcall(paint, hit.Position, hit.Normal, hit.Material)
 		if not ok then warn("Champion Terrain",err) end
 	end
 end
@@ -177,23 +242,36 @@ local function fire(player, model)
 	entry.ready = now + reload
 	entry.ammo = entry.ammo - 1
 	entry.bloom = boosted and 1.5 or 3
-	entry.settleAt = now + 0.18
+	entry.firedAt, entry.peak = now, entry.bloom
+	entry.settleAt = now + 0.16
 	entry.nextSync = 0
 	entry.sent = -1
 	model:SetAttribute("ReloadEnd", entry.ready)
 	model:SetAttribute("Ammo", entry.ammo)
 	serial = serial + 1
-	effect:FireAllClients("shot", serial, model, origin, velocity, gravity, now, gun.recoil, shell.range / shell.speed, entry.ready, entry.ammo)
+	effect:FireAllClients("shot", serial, model, origin, velocity, gravity, now, gun.recoil, shell.range / shell.speed, entry.ready, entry.ammo, entry.peak)
 	if obstruction then
 		damage(obstruction, velocity, shell, 0)
 		scorch(obstruction)
-		effect:FireAllClients("impact", serial, origin, obstruction.Normal, obstruction.Material)
+		effect:FireAllClients("impact", serial, origin, obstruction.Normal, obstruction.Material, model)
 		return
 	end
 	table.insert(shots, {
-		id = serial, shell = shell, start = origin, stamp = now, position = origin, velocity = velocity, gravity = gravity,
+		id = serial, model = model, shell = shell, start = origin, stamp = now, position = origin, velocity = velocity, gravity = gravity,
 		params = entry.params, remaining = shell.range / shell.speed
 	})
+end
+
+local function advance(value, goal, dt, aimTime)
+	if dt <= 0 or value == goal then return value end
+	if value < goal then return goal + (value - goal) * math.exp(-8 * dt) end
+	local tail = 0.13
+	local logRatio = math.log((1 + value) / (1 + goal))
+	local remaining = logRatio < tail and 2 * math.sqrt(tail * logRatio) or logRatio + tail
+	remaining = remaining - dt / math.max(0.1,aimTime)
+	if remaining <= 0 then return goal end
+	local exponent = remaining < 2 * tail and remaining * remaining / (4 * tail) or remaining - tail
+	return math.max(goal,(1 + goal) * math.exp(exponent) - 1)
 end
 
 local function update(dt)
@@ -204,14 +282,19 @@ local function update(dt)
 		if state then
 			local motion = root.AssemblyLinearVelocity.Magnitude * 0.043 + root.AssemblyAngularVelocity.Magnitude * 1.4
 				+ math.abs(state.yawSpeed) * 1.6 + math.abs(state.pitchSpeed) * 1.1
-			local goal = math.min(motion, 3)
-			if now < (entry.settleAt or 0) then goal = math.max(goal,entry.bloom) end
-			local rate = goal > entry.bloom and 8 or 3 / math.max(0.1,entry.gun.aimTime)
-			entry.bloom = entry.bloom + (goal - entry.bloom) * (1 - math.exp(-dt * rate))
+			if motion > 0.045 then
+				entry.moving = true
+			elseif motion < 0.023 then
+				entry.moving = false
+			end
+			local goal = entry.moving and math.clamp(motion - 0.023,0,3) or 0
+			local step = math.min(dt,math.max(0,now - (entry.settleAt or 0)))
+			entry.bloom = advance(entry.bloom,goal,step,entry.gun.aimTime)
 			if now >= entry.nextSync then
-				local value = math.floor(entry.bloom * 80 + 0.5)
-				if entry.sent ~= value or now >= (entry.refresh or 0) then
-					spreadEvent:FireClient(player, entry.rig.model, value, now)
+				local value = entry.bloom
+				if math.abs(entry.sent-value) > 0.002 or math.abs((entry.goal or -1) - goal) > 0.004 or (goal == 0 and entry.goal ~= 0) or now >= (entry.refresh or 0) then
+					spreadEvent:FireClient(player, entry.rig.model, value, now, goal, entry.firedAt, entry.peak)
+					entry.goal = goal
 					entry.sent, entry.refresh = value, now + 0.6
 				end
 				entry.nextSync = now + 0.08
@@ -229,7 +312,7 @@ local function update(dt)
 			if hit then
 				damage(hit, shot.velocity, shot.shell, units.studsToMeters((hit.Position - shot.start).Magnitude))
 				scorch(hit)
-				effect:FireAllClients("impact", shot.id, hit.Position, hit.Normal, hit.Material)
+				effect:FireAllClients("impact", shot.id, hit.Position, hit.Normal, hit.Material, shot.model)
 				shot.remaining = 0
 				break
 			end
