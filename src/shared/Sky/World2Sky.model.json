@@ -1,0 +1,16 @@
+{
+  "className": "Sky",
+  "properties": {
+    "SkyboxDownContent": "http://www.roblox.com/asset/?version=1&id=135483484",
+    "SkyboxFrontContent": "http://www.roblox.com/asset/?version=1&id=135483461",
+    "SkyboxBackContent": "http://www.roblox.com/asset/?version=1&id=135483466",
+    "StarCount": 2500.0,
+    "SkyboxLeftContent": "http://www.roblox.com/asset/?version=1&id=135483495",
+    "SkyboxUpContent": "http://www.roblox.com/asset/?version=1&id=135483475",
+    "SourceAssetId": 93465206119408.0,
+    "SkyboxRightContent": "http://www.roblox.com/asset/?version=1&id=135483499",
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  }
+}

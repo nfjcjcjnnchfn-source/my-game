@@ -67,6 +67,7 @@
         "CameraMaxZoomDistance": 128.0,
         "CharacterBreakJointsOnDeath": false,
         "CharacterUseJumpPower": false,
+        "GameSettingsAvatar": "PlayerChoice",
         "SerializedOverrides": {
           "BinaryString": ""
         },
