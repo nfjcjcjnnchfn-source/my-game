@@ -1,0 +1,49 @@
+{
+  "properties": {
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BorderSizePixel": 0.0,
+    "ImageTransparency": 1.0,
+    "Position": {
+      "UDim2": [
+        [
+          -0.4767988,
+          0
+        ],
+        [
+          -0.2694021,
+          0
+        ]
+      ]
+    },
+    "Size": {
+      "UDim2": [
+        [
+          1.8230089,
+          0
+        ],
+        [
+          1.5465117,
+          0
+        ]
+      ]
+    },
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "Sink": {
+      "Enum": 0
+    },
+    "ImageContent": "rbxassetid://13659531714",
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "BackgroundTransparency": 1.0
+  },
+  "className": "ImageLabel"
+}

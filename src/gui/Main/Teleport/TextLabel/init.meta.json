@@ -1,0 +1,62 @@
+{
+  "properties": {
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BorderSizePixel": 0.0,
+    "Text": "At the moment, there are no more worlds...",
+    "TextScaled": true,
+    "Position": {
+      "UDim2": [
+        [
+          0.18651685,
+          0
+        ],
+        [
+          0.660221,
+          0
+        ]
+      ]
+    },
+    "TextSize": 14.0,
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "FontFace": {
+      "family": "rbxassetid://12187374954",
+      "weight": "Bold",
+      "style": "Normal",
+      "cachedFaceId": null
+    },
+    "TextColor3": [
+      0.960784375667572,
+      0.960784375667572,
+      0.960784375667572
+    ],
+    "TextWrapped": true,
+    "Sink": {
+      "Enum": 0
+    },
+    "Size": {
+      "UDim2": [
+        [
+          0.64494383,
+          0
+        ],
+        [
+          0.0801105,
+          0
+        ]
+      ]
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "BackgroundTransparency": 1.0
+  },
+  "className": "TextLabel"
+}

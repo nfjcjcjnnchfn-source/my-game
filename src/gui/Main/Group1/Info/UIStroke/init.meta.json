@@ -1,0 +1,9 @@
+{
+  "properties": {
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "Thickness": 2.5
+  },
+  "className": "UIStroke"
+}

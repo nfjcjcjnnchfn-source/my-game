@@ -1,0 +1,9 @@
+{
+  "properties": {
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "DominantAxis": "Height"
+  },
+  "className": "UIAspectRatioConstraint"
+}

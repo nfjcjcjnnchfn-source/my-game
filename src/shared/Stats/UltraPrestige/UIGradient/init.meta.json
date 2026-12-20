@@ -1,0 +1,55 @@
+{
+  "properties": {
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "Color": {
+      "ColorSequence": {
+        "keypoints": [
+          {
+            "time": 0.0,
+            "color": [
+              1.0,
+              0.6666667,
+              0.972549
+            ]
+          },
+          {
+            "time": 0.18858132,
+            "color": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          {
+            "time": 0.47058824,
+            "color": [
+              1.0,
+              0.6627451,
+              0.87058824
+            ]
+          },
+          {
+            "time": 0.67647064,
+            "color": [
+              0.91764706,
+              0.6313726,
+              0.63529414
+            ]
+          },
+          {
+            "time": 1.0,
+            "color": [
+              1.0,
+              0.47058824,
+              0.5411765
+            ]
+          }
+        ]
+      }
+    },
+    "Rotation": 83.0
+  },
+  "className": "UIGradient"
+}

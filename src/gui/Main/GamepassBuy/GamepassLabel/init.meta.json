@@ -1,0 +1,64 @@
+{
+  "properties": {
+    "Rotation": -30.0,
+    "TextScaled": true,
+    "Text": "Loading...",
+    "TextWrapped": true,
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "Sink": {
+      "Enum": 0
+    },
+    "FontFace": {
+      "family": "rbxassetid://12187374954",
+      "weight": "Bold",
+      "style": "Normal",
+      "cachedFaceId": null
+    },
+    "TextColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "BackgroundTransparency": 1.0,
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BorderSizePixel": 0.0,
+    "Position": {
+      "UDim2": [
+        [
+          0.32096648,
+          0
+        ],
+        [
+          0.5205978,
+          0
+        ]
+      ]
+    },
+    "Size": {
+      "UDim2": [
+        [
+          0.4224852,
+          0
+        ],
+        [
+          0.17073171,
+          0
+        ]
+      ]
+    },
+    "TextSize": 14.0,
+    "Visible": false,
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  },
+  "className": "TextLabel"
+}

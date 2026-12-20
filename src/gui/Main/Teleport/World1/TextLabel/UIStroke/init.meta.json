@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "Color": [
+      0.08235294371843338,
+      0.08235294371843338,
+      0.08235294371843338
+    ],
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "Thickness": 2.5,
+    "Transparency": 0.15000000596046448
+  },
+  "className": "UIStroke"
+}

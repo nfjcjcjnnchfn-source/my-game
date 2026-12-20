@@ -1,0 +1,46 @@
+{
+  "properties": {
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Sink": {
+      "Enum": 0
+    },
+    "BorderSizePixel": 0.0,
+    "Size": {
+      "UDim2": [
+        [
+          100.0,
+          0
+        ],
+        [
+          100.0,
+          0
+        ]
+      ]
+    },
+    "Position": {
+      "UDim2": [
+        [
+          -0.2580582,
+          0
+        ],
+        [
+          -0.3177489,
+          0
+        ]
+      ]
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "BackgroundColor3": [
+      0.062745101749897,
+      0.062745101749897,
+      0.062745101749897
+    ]
+  },
+  "className": "Frame"
+}

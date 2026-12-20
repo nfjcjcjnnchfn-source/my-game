@@ -1,0 +1,62 @@
+{
+  "properties": {
+    "BorderColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "BorderSizePixel": 0.0,
+    "Text": "Shop",
+    "TextScaled": true,
+    "Position": {
+      "UDim2": [
+        [
+          -0.58095944,
+          0
+        ],
+        [
+          0.21875925,
+          0
+        ]
+      ]
+    },
+    "TextSize": 14.0,
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "FontFace": {
+      "family": "rbxassetid://12187374954",
+      "weight": "Bold",
+      "style": "Normal",
+      "cachedFaceId": null
+    },
+    "TextColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "TextWrapped": true,
+    "Sink": {
+      "Enum": 0
+    },
+    "Size": {
+      "UDim2": [
+        [
+          0.7715736,
+          0
+        ],
+        [
+          0.54545456,
+          0
+        ]
+      ]
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "BackgroundTransparency": 0.9900000095367432
+  },
+  "className": "TextLabel"
+}

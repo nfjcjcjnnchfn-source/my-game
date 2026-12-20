@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "BottomLeftRadius": {
+      "UDim": [
+        0.0,
+        15
+      ]
+    },
+    "TopLeftRadius": {
+      "UDim": [
+        0.0,
+        15
+      ]
+    },
+    "BottomRightRadius": {
+      "UDim": [
+        0.0,
+        15
+      ]
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "TopRightRadius": {
+      "UDim": [
+        0.0,
+        15
+      ]
+    }
+  },
+  "className": "UICorner"
+}
