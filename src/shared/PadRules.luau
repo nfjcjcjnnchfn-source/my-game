@@ -47,8 +47,7 @@ function rules.canUse(data,pad)
 	if not player or not player:GetAttribute("EconomyReady") or not balance.allowed(player,pad) then return false end
 	local source = data:FindFirstChild(pad.source)
 	local exact = source and source:GetAttribute("Exact")
-	local best = data:GetAttribute("CashPeak")
-	return exact ~= nil and balance.afford(pad,exact,best)
+	return exact ~= nil and balance.afford(pad,exact)
 end
 function rules.support(character)
 	local root = character and character:FindFirstChild("HumanoidRootPart")

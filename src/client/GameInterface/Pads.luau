@@ -5,6 +5,49 @@ return function()
 	local player = game:GetService("Players").LocalPlayer
 	local rules = require(shared:WaitForChild("PadRules"))
 	local event = shared:WaitForChild("ButtonEvent")
+	local tags = game:GetService("CollectionService")
+	local tweens = game:GetService("TweenService")
+	local tracked = {}
+	local tag = "AscensionSpawn44"
+	local function detach(part)
+		local entry=tracked[part]
+		if not entry then return end
+		tracked[part]=nil
+		for _,link in ipairs(entry.links) do link:Disconnect() end
+		if entry.tween then entry.tween:Cancel() end
+	end
+	local function bind(part)
+		if tracked[part] or not part:IsA("BasePart") then return end
+		local entry={links={},hits={}}
+		tracked[part]=entry
+		local function paint()
+			local decal=part:FindFirstChild("Decal")
+			if not decal or not decal:IsA("Decal") then return end
+			local on=next(entry.hits)~=nil
+			if entry.on==on and entry.decal==decal then return end
+			if entry.tween then entry.tween:Cancel() end
+			entry.decal,entry.on=decal,on
+			entry.tween=tweens:Create(decal,TweenInfo.new(0.3),{Color3=on and Color3.new(1,1,1) or Color3.new()})
+			entry.tween:Play()
+		end
+		entry.paint=paint
+		entry.links={
+			part.Touched:Connect(function(hit)
+				if player.Character and hit:IsDescendantOf(player.Character) then entry.hits[hit]=true paint() end
+			end),
+			part.TouchEnded:Connect(function(hit)
+				if entry.hits[hit] then entry.hits[hit]=nil paint() end
+			end),
+			part.ChildAdded:Connect(paint)
+		}
+		paint()
+	end
+	tags:GetInstanceAddedSignal(tag):Connect(bind)
+	tags:GetInstanceRemovedSignal(tag):Connect(detach)
+	for _,part in ipairs(tags:GetTagged(tag)) do bind(part) end
+	player.CharacterRemoving:Connect(function()
+		for _,entry in pairs(tracked) do table.clear(entry.hits) entry.paint() end
+	end)
 	local function sound(id, loop)
 		local item = Instance.new("Sound")
 		item.SoundId = "rbxassetid://" .. id
@@ -20,7 +63,7 @@ return function()
 	local balance = require(shared:WaitForChild("AscensionBalance"))
 	local values = {}
 	local signKeys = {"Prestige","MegaPrestige","SuperPrestige","UltraPrestige"}
-	local previousPass,revision,factors,best = 0,0
+	local previousPass,revision,factors = 0,0
 	local function updateSigns(data,position)
 		if not data then return end
 		local pass = balance.pass(player)
@@ -29,7 +72,7 @@ return function()
 			local stat = data:FindFirstChild(key)
 			local value = stat and stat:GetAttribute("Exact")
 			if not value then return end
-			if key ~= "UltraPrestige" then value = value == "0" and "0" or "1" end
+			if key == "Prestige" or key == "MegaPrestige" then value = value == "0" and "0" or "1" end
 			if values[key] ~= value then values[key] = value dirty = true end
 		end
 		if dirty then
@@ -37,7 +80,6 @@ return function()
 			previousPass = pass
 			revision = revision+1
 		end
-		best = data:GetAttribute("CashPeak")
 		for button,info in pairs(nearby) do
 			if info.gainLabel and info.revision ~= revision then
 				local amount = balance.reward(info.pad,factors)
@@ -46,13 +88,7 @@ return function()
 					info.gainLabel.Text = "+"..decimal.format(decimal.number(amount)).." "..info.title
 				end
 			end
-			if info.costLabel and best then
-				local unlocked = decimal.compare(best,info.pad.need) >= 0
-				if info.unlocked ~= unlocked then
-					info.unlocked = unlocked
-					info.costLabel.Text = unlocked and "Unlocked" or info.costText
-				end
-			end
+
 		end
 	end
 	local function register(part)
@@ -303,9 +339,15 @@ return function()
 			end
 		end
 		for button, info in pairs(nearby) do
+			local available = rules.canUse(data, info.pad) == true
+			if info.costLabel and info.unlocked ~= available then
+				info.unlocked = available
+				info.costLabel.Text = available and "Unlocked" or info.costText
+			end
 			local on = current == info or now < (info.untilTime or 0)
+			if info.pad.lane == 1 and not available then on = false end
 			setEmitters(button, info, on)
-			local material = (on or rules.canUse(data, info.pad)) and Enum.Material.Neon or info.material
+			local material = (on or available) and Enum.Material.Neon or info.material
 			if button.Material ~= material then button.Material = material end
 			local enabled = material == Enum.Material.Neon
 			if enabled ~= info.lit then
@@ -315,7 +357,7 @@ return function()
 				info.tween = game:GetService("TweenService"):Create(button,TweenInfo.new(0.38,Enum.EasingStyle.Sine),{Color=enabled and color or color:Lerp(Color3.fromRGB(55,60,78),0.38)})
 				info.tween:Play()
 			end
-			
+
 		end
 	end
 

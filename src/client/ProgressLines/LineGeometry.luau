@@ -12,12 +12,15 @@ function geometry.decode(data)
 	for i, raw in ipairs(data.segments) do
 		local a,b = vector(raw[1]),vector(raw[2])
 		local length = (b-a).Magnitude
+		assert(length>0.001 and length<math.huge,"Invalid line segment")
 		local frame = CFrame.lookAt(a,b)
 		route.parts[i] = {start=route.length, length=length, frame=frame, width=raw[3], drawn=-1}
 		route.length = route.length+length
 	end
 	for i, step in ipairs(data.steps) do
-		route.steps[i] = {price=tonumber(step[1]), at=step[2]}
+		local price = tonumber(step[1])
+		assert(price and price>=0 and price<math.huge and (i==1 or price>route.steps[i-1].price),"Invalid price")
+		route.steps[i] = {price=price, at=math.clamp(step[2],0,route.length)}
 	end
 	return route
 end
@@ -37,22 +40,17 @@ function geometry.target(route, balance)
 end
 
 function geometry.step(route, dt, options)
-	local delta = route.value-route.target
-	if math.abs(delta) < 0.003 and math.abs(route.velocity) < 0.03 then
+	local delta = route.target-route.value
+	if math.abs(delta) < 0.0001 then
 		route.value,route.velocity = route.target,0
 		return
 	end
-	local rate = delta > 0 and options.recede or options.rise
-	local impulse = route.velocity+rate*delta
+	local rate = delta > 0 and options.rise or options.recede
+	local speed = math.clamp(route.velocity/delta,0,rate)
 	local decay = math.exp(-rate*dt)
-	local nextValue = route.target+(delta+impulse*dt)*decay
-	if nextValue <= 0 or nextValue >= route.length then
-		route.value = math.clamp(nextValue,0,route.length)
-		route.velocity = 0
-	else
-		route.value = nextValue
-		route.velocity = (route.velocity-rate*impulse*dt)*decay
-	end
+	local residual = (1+(rate-speed)*dt)*decay
+	route.value = route.target-delta*math.clamp(residual,0,1)
+	route.velocity = delta*(speed+rate*(rate-speed)*dt)*decay
 end
 
 function geometry.distance(segment, position)

@@ -3,7 +3,11 @@ local geometry = require(script.Parent:WaitForChild("LineGeometry"))
 local renderer = {}
 local folder = Instance.new("Folder")
 folder.Name = "LocalProgressLines"
-folder.Parent = workspace:WaitForChild("Buttons")
+folder.Parent = workspace
+
+function renderer.close()
+	folder:Destroy()
+end
 
 local function strip(name, color)
 	local part = Instance.new("Part")
@@ -34,10 +38,12 @@ function renderer.dispose(route)
 end
 
 function renderer.scan(route, position)
-	route.visible = false
+	local nearby = route.nearby or {}
+	table.clear(nearby)
+	route.nearby = nearby
 	for _, segment in ipairs(route.parts) do
 		local near = geometry.distance(segment,position) <= options.visibility
-		if near then route.visible = true elseif segment.near then hide(segment) end
+		if near then table.insert(nearby,segment) elseif segment.near then hide(segment) end
 		segment.near = near
 	end
 end
@@ -60,7 +66,10 @@ local function draw(segment,route,position)
 	local size = math.min(fill,options.tipLength-tail)
 	local strength = math.min(1,fill/1.5,(route.length-route.value)/3)
 	if size > 0.02 and strength > 0 then
-		local tipFrame = segment.frame*CFrame.new(0,options.surface+0.022,-fill+size*0.5)
+		local tipFrame = segment.tipFrame
+		if not tipFrame or segment.tipFill~=fill or segment.tipSize~=size then
+			tipFrame = segment.frame*CFrame.new(0,options.surface+0.022,-fill+size*0.5)
+		end
 		local distance = (tipFrame.Position-position).Magnitude
 		strength = strength*math.clamp((options.tipRange-distance)/35,0,1)
 		if strength > 0 then
@@ -70,6 +79,7 @@ local function draw(segment,route,position)
 			if segment.tipFill ~= fill or segment.tipSize ~= size then
 				segment.tip.Size = Vector3.new(segment.width*0.92,0.022,size)
 				segment.tip.CFrame = tipFrame
+				segment.tipFrame = tipFrame
 				segment.tipFill, segment.tipSize = fill,size
 			end
 			local alpha = 1-strength*0.65
@@ -82,15 +92,16 @@ end
 
 function renderer.update(route, dt, position, scan)
 	if scan then renderer.scan(route,position) end
-	if not route.visible then
+	if not route.nearby or #route.nearby==0 then
 		route.value,route.velocity = route.target,0
 		return
 	end
 	local moving = route.value ~= route.target or route.velocity ~= 0
-	if not moving and not scan then return end
+	if not moving and not scan and route.lastDraw==route.value then return end
 	if moving then geometry.step(route,dt,options) end
-	for _, segment in ipairs(route.parts) do
-		if segment.near then draw(segment,route,position) end
+	route.lastDraw=route.value
+	for _,segment in ipairs(route.nearby) do
+		draw(segment,route,position)
 	end
 end
 return renderer

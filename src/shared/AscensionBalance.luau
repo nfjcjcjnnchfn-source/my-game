@@ -104,9 +104,13 @@ function balance.boosts(stats,pass)
 	if stats.Prestige ~= "0" then factors[1] = factors[1]*1.25 end
 	if stats.MegaPrestige ~= "0" then factors[1] = factors[1]*1.5 end
 	if stats.SuperPrestige ~= "0" then
-		factors[1] = factors[1]*1.5
-		factors[2] = factors[2]*1.25
-		factors[3] = factors[3]*1.25
+		local raw = stats.SuperPrestige
+		local digits = math.min(8,#raw)
+		local decades = math.max(0,#raw-digits-6+math.log10(tonumber(raw:sub(1,digits))))
+		local growth = decades/(decades+12)
+		factors[1] = factors[1]*(2+0.6*growth)
+		factors[2] = factors[2]*(1.5+0.3*growth)
+		factors[3] = factors[3]*(1.35+0.2*growth)
 	end
 	for i=1,5 do
 		local exponent = i == 5 and 0 or math.max(0,(i == 1 and n or group)-1)
@@ -129,9 +133,8 @@ end
 function balance.payout(pad,stats,pass)
 	return balance.reward(pad,balance.boosts(stats,pass))
 end
-function balance.afford(pad,value,best)
-	if decimal.compare(value,pad.need) >= 0 then return true end
-	return pad.lane == 1 and best ~= nil and decimal.compare(best,pad.need) >= 0
+function balance.afford(pad,value)
+	return decimal.compare(value,pad.need) >= 0
 end
 function balance.allowed(player,pad)
 	if pad.world == 2 and not player:GetAttribute("Portal_"..balance.worldPortal) then return false end

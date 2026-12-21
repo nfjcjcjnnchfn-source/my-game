@@ -5,86 +5,127 @@ local run = game:GetService("RunService")
 local options = require(script.Parent:WaitForChild("LineConfig"))
 local geometry = require(script.Parent:WaitForChild("LineGeometry"))
 local renderer = require(script.Parent:WaitForChild("LineRenderer"))
+local decimal = require(shared:WaitForChild("AscensionDecimal"))
 local index = shared:WaitForChild("ProgressLineIndex")
-local data = player:WaitForChild("PlayerData")
-local routes, bindings = {}, {}
-local ready = false
-local age = options.scanPeriod
-local function refresh(name)
-	local stat = data:FindFirstChild(name)
-	local value = ready and stat and stat:IsA("NumberValue") and stat.Value
-	for _, route in pairs(routes) do
-		if route.source == name then
-			local valid = value and value >= 0 and value < math.huge
-			local amount = value
-			if valid and route.green then
-				local best = data:GetAttribute("CashPeak")
-				if best then amount = math.max(value,tonumber(best.."e-6") or 0) end
+local routes, sources, bindings, links = {}, {}, {}, {}
+local data, lastPosition
+local dirty, scanAge, auditAge = true, math.huge, math.huge
+
+local function invalidate()
+	dirty = true
+end
+
+local function release()
+	for _, link in ipairs(bindings) do link:Disconnect() end
+	table.clear(bindings)
+end
+
+local function connect(signal, callback)
+	table.insert(links,signal:Connect(callback))
+end
+
+local function bind()
+	release()
+	data = player:FindFirstChild("PlayerData")
+	if data then
+		for name in pairs(sources) do
+			local stat = data:FindFirstChild(name)
+			if stat and stat:IsA("NumberValue") then
+				table.insert(bindings,stat:GetAttributeChangedSignal("Exact"):Connect(invalidate))
+				table.insert(bindings,stat.Changed:Connect(invalidate))
 			end
-			if route.world == "2" and not player:GetAttribute("Portal_ToWorld2") then valid = false end
-			route.target = valid and geometry.target(route,amount) or 0
-			if not valid or not route.initialized then
-				route.value,route.velocity = route.target,0
-				route.initialized = valid
-				age = options.scanPeriod
+		end
+		local function changed(item)
+			if sources[item.Name] then bind() end
+		end
+		table.insert(bindings,data.ChildAdded:Connect(changed))
+		table.insert(bindings,data.ChildRemoved:Connect(changed))
+	end
+	dirty, scanAge = true, math.huge
+end
+
+local function read(stat)
+	if not stat or not stat:IsA("NumberValue") then return nil end
+	local exact = stat:GetAttribute("Exact")
+	if decimal.valid(exact) then return decimal.number(exact) end
+	local value = stat.Value
+	if value >= 0 and value < math.huge then return value end
+end
+
+local function refresh()
+	dirty = false
+	local ready = data and player:GetAttribute("EconomyReady") == true
+	local second = player:GetAttribute("Portal_ToWorld2") == true
+	for name, group in pairs(sources) do
+		local value = ready and read(data:FindFirstChild(name))
+		for _, route in ipairs(group) do
+			local active = value ~= nil and value ~= false and (route.world ~= "2" or second)
+			local amount = active and value or false
+			if route.amount ~= amount then
+				route.amount = amount
+				local target = active and geometry.target(route,amount) or 0
+				if not active or not route.initialized then
+					route.value, route.velocity = target, 0
+					route.initialized, scanAge = active, math.huge
+				elseif (target-route.value)*route.velocity <= 0 then
+					route.velocity = 0
+				end
+				route.target = target
 			end
 		end
 	end
 end
 
-local function refreshAll()
-	ready = player:GetAttribute("EconomyReady") == true
-	local seen = {}
-	for _, route in pairs(routes) do
-		if not seen[route.source] then
-			seen[route.source] = true
-			refresh(route.source)
-		end
-	end
-end
-
-local function load()
-	if index.Value == "" then return end
-	local nextRoutes = {}
+local function loadIndex()
+	local nextRoutes, groups = {}, {}
 	local ok, reason = pcall(function()
-		for _, raw in ipairs(http:JSONDecode(index.Value)) do
-			nextRoutes[raw.id] = geometry.decode(raw)
+		local raw = index.Value
+		if raw == "" then return end
+		for _, item in ipairs(http:JSONDecode(raw)) do
+			local route = geometry.decode(item)
+			assert(not nextRoutes[item.id] and type(route.source)=="string","Invalid route")
+			nextRoutes[item.id] = route
+			local group = groups[route.source] or {}
+			groups[route.source] = group
+			table.insert(group,route)
 		end
 	end)
-	if not ok then warn("Invalid route data", reason) return end
+	if not ok then warn("ProgressLineIndex",reason) return end
 	for _, route in pairs(routes) do renderer.dispose(route) end
-	routes = nextRoutes
-	refreshAll()
-	age = options.scanPeriod
+	routes, sources = nextRoutes, groups
+	bind()
 end
 
-local function observe(stat)
-	if not stat:IsA("NumberValue") or bindings[stat] then return end
-	bindings[stat] = stat.Changed:Connect(function() refresh(stat.Name) end)
-	refresh(stat.Name)
+local function observe(child)
+	if child.Name=="PlayerData" then bind() end
 end
-data.ChildAdded:Connect(observe)
-data.ChildRemoved:Connect(function(stat)
-	if bindings[stat] then
-		bindings[stat]:Disconnect()
-		bindings[stat] = nil
-		refresh(stat.Name)
-	end
-end)
-for _, stat in ipairs(data:GetChildren()) do observe(stat) end
-player:GetAttributeChangedSignal("EconomyReady"):Connect(refreshAll)
-player:GetAttributeChangedSignal("Portal_ToWorld2"):Connect(refreshAll)
-data:GetAttributeChangedSignal("CashPeak"):Connect(function() refresh("Cash") end)
-index.Changed:Connect(load)
-load()
-run.PreRender:Connect(function(dt)
+connect(player.ChildAdded,observe)
+connect(player.ChildRemoved,observe)
+connect(player:GetAttributeChangedSignal("EconomyReady"),invalidate)
+connect(player:GetAttributeChangedSignal("Portal_ToWorld2"),invalidate)
+connect(index.Changed,loadIndex)
+loadIndex()
+connect(run.PreRender,function(dt)
 	local camera = workspace.CurrentCamera
 	if not camera then return end
-	age = age+dt
-	local scan = age >= options.scanPeriod
-	if scan then age = 0 end
-	local position = camera.CFrame.Position
-	for _, route in pairs(routes) do
-		renderer.update(route, math.min(dt,0.08), position, scan)
+	auditAge = auditAge+dt
+	if auditAge >= 0.2 then
+		auditAge = 0
+		if player:FindFirstChild("PlayerData") ~= data then bind() end
+		dirty = true
 	end
+	if dirty then refresh() end
+	local position = camera.CFrame.Position
+	scanAge = scanAge+dt
+	local scan = scanAge>=options.scanPeriod or not lastPosition or (lastPosition-position).Magnitude>24
+	if scan then lastPosition, scanAge = position, 0 end
+	for _,route in pairs(routes) do
+		renderer.update(route,math.min(dt,0.12),position,scan)
+	end
+end)
+script.Destroying:Connect(function()
+	release()
+	for _,link in ipairs(links) do link:Disconnect() end
+	for _,route in pairs(routes) do renderer.dispose(route) end
+	renderer.close()
 end)

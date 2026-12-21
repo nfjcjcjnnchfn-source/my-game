@@ -3,35 +3,6 @@ return function()
 	local shared = game:GetService("ReplicatedStorage")
 	local run = game:GetService("RunService")
 	local config = require(shared:WaitForChild("GameConfig"))
-	if run:IsStudio() then
-		local localPlayer = players.LocalPlayer
-		local function status()
-			local gui = localPlayer:FindFirstChildOfClass("PlayerGui")
-			if not gui then return end
-			local warning = gui:FindFirstChild("AscensionStudioStatus")
-			if localPlayer:GetAttribute("SaveStatus") ~= "Temporary" then
-				if warning then warning:Destroy() end
-				return
-			end
-			if warning then return end
-			warning = Instance.new("ScreenGui")
-			warning.Name = "AscensionStudioStatus"
-			warning.ResetOnSpawn = false
-			local message = Instance.new("TextLabel")
-			message.Size = UDim2.new(0.9,0,0,24)
-			message.Position = UDim2.new(0.05,0,1,-29)
-			message.BackgroundTransparency = 1
-			message.Font = Enum.Font.GothamBold
-			message.TextColor3 = Color3.fromRGB(255,202,72)
-			message.TextStrokeTransparency = 0.12
-			message.TextSize = 14
-			message.Text = "Studio • Временная сессия без сохранения"
-			message.Parent = warning
-			warning.Parent = gui
-		end
-		localPlayer:GetAttributeChangedSignal("SaveStatus"):Connect(status)
-		status()
-	end
 	local template = shared:WaitForChild("Stats")
 	local animate = require(script.Parent:WaitForChild("Gradients"))
 	local entries = {}
@@ -161,7 +132,22 @@ return function()
 			amount = motion.advance(entry.track, entry.player:GetAttribute("IsPressing"), dt)
 		end
 		local fade = 1-(1-far)*(1-0.35*amount)
-		local enabled = fade < 1
+		local board=motion.goals44
+		local hide=0
+		if board and entry.player==players.LocalPlayer then
+			local camera=workspace.CurrentCamera
+			local center=camera:WorldToViewportPoint(point+entry.offset+Vector3.new(0,2.5*amount,0)+camera.CFrame:VectorToWorldSpace(entry.gui.StudsOffset))
+			local size=entry.gui.AbsoluteSize
+			local margin=(entry.cover or 0)>0.5 and 10 or 3
+			if center.Z>0 and math.abs(center.X-board.x)<board.half+size.X/2+margin
+				and center.Y+size.Y/2+margin>board.top and center.Y-size.Y/2-margin<board.bottom then hide=1 end
+		end
+		local cover=entry.cover or 0
+		cover=cover+(hide-cover)*(1-math.exp(-18*dt))
+		if math.abs(hide-cover)<0.002 then cover=hide end
+		entry.cover=cover
+		fade=1-(1-fade)*(1-cover)
+		local enabled = far < 1
 		if entry.gui.Enabled ~= enabled then entry.gui.Enabled = enabled end
 		if not enabled then return end
 		local delta = entry.height - point.Y
