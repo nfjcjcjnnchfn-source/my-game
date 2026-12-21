@@ -29,119 +29,114 @@ return function(rootGui)
 	local balance = require(shared:WaitForChild("AscensionBalance"))
 	local rgb = Color3.fromRGB
 	local palette = {
-		Cash = {rgb(127,255,140),rgb(33,239,125)},
-		Prestige = {rgb(110,225,255),rgb(78,154,255)},
-		MegaPrestige = {rgb(255,135,119),rgb(255,73,109)},
-		SuperPrestige = {rgb(255,242,99),rgb(255,170,39)},
-		UltraPrestige = {rgb(255,123,246),rgb(182,92,255)}
+		Cash = {rgb(145,255,89),rgb(27,232,92)},
+		Prestige = {rgb(96,229,255),rgb(54,130,255)},
+		MegaPrestige = {rgb(255,131,90),rgb(249,49,78)},
+		SuperPrestige = {rgb(255,248,81),rgb(255,174,11)},
+		UltraPrestige = {rgb(255,106,223),rgb(170,62,255)}
 	}
-	local function surface(name,anchor)
-		local board = Instance.new("BillboardGui")
-		board.Name = name
-		board.Enabled = false
-		board.Adornee = anchor
-		board.LightInfluence = 0
-		board.AlwaysOnTop = true
-		board.MaxDistance = 165
-		board.Parent = gui
-		return board
-	end
-	local function text(parent,name,caption,x,y,w,h,top,bottom,alignment,width)
-		local label = Instance.new("TextLabel")
-		label.Name = name
-		label.BackgroundTransparency = 1
-		label.Position = UDim2.fromScale(x,y)
-		label.Size = UDim2.fromScale(w,h)
-		label.Text = caption
-		label.TextScaled = true
-		label.TextWrapped = false
-		label.TextXAlignment = alignment
-		label.TextColor3 = rgb(255,250,242)
-		label.Font = Enum.Font.GothamBlack
-		label.TextStrokeTransparency = 1
-		local ink = Instance.new("UIStroke")
-		ink.Color = rgb(14,11,35)
-		ink.Thickness = width
-		ink.Parent = label
-		local gradient = Instance.new("UIGradient")
-		gradient.Rotation = 90
-		gradient.Color = ColorSequence.new(top,bottom)
-		gradient.Parent = label
-		label.Parent = parent
-		return label
+	local function surface(name)
+		local screen = Instance.new("ScreenGui")
+		screen.Name = name
+		screen.ResetOnSpawn = false
+		screen.IgnoreGuiInset = true
+		screen.Enabled = false
+		screen.DisplayOrder = -2
+		screen.Parent = gui
+		return screen
 	end
 	local function display(anchor,sourceTitle)
-		local title = surface("WorldName",anchor)
-		local preview = surface("WorldGoals",anchor)
+		local title = surface("WorldName")
+		local goals = surface("WorldGoals")
 		local original = sourceTitle:FindFirstChildWhichIsA("TextLabel",true)
-		local align = Enum.TextXAlignment
-		text(title,"NameLabel",original and original.Text or "World 2",0,0,1,1,rgb(255,241,99),rgb(255,149,18),align.Center,2.7)
-		local card = Instance.new("Frame")
-		card.Name = "Requirements"
-		card.Size = UDim2.fromScale(1,1)
-		card.BackgroundColor3 = rgb(21,19,49)
-		card.BackgroundTransparency = 0.12
-		card.BorderSizePixel = 0
-		card.Parent = preview
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0.09,0)
-		corner.Parent = card
-		local border = Instance.new("UIStroke")
-		border.Color = rgb(255,186,52)
-		border.Thickness = 1.6
-		border.Parent = card
-		text(card,"Heading","Requirements",0.05,0.036,0.9,0.165,rgb(255,233,128),rgb(255,162,50),align.Center,1.8)
-		local rows = {}
-		local step = 0.746/#balance.world
-		for i,goal in ipairs(balance.world) do
-			local colors = palette[goal[1]]
-			local y = 0.222+(i-1)*step
-			local h = step*0.82
-			local caption = goal[1]:gsub("(%l)(%u)","%1 %2")
-			local mark = text(card,"Status","•",0.024,y,0.073,h,colors[1],colors[2],align.Center,1.1)
-			local label = text(card,goal[1],caption,0.11,y,0.565,h,colors[1],colors[2],align.Left,1.45)
-			local cost = text(card,"Amount",goal[2],0.685,y,0.267,h,colors[1],colors[2],align.Right,1.45)
-			rows[i] = {goal=goal,mark=mark,label=label,cost=cost}
+		local template = shared:FindFirstChild("Stats")
+		local function text(parent,key,caption,top,bottom)
+			local label = Instance.new("TextLabel")
+			local sample = template and template:FindFirstChild(key,true)
+			if not sample or not sample:IsA("TextLabel") then sample = original end
+			if sample then label.FontFace = sample.FontFace else label.Font = Enum.Font.GothamBold end
+			label.Name = key
+			label.AnchorPoint = Vector2.new(0.5,0.5)
+			label.BackgroundTransparency = 1
+			label.AutoLocalize = false
+			label.TextScaled = false
+			label.TextWrapped = false
+			label.TextColor3 = rgb(255,251,246)
+			label.Text = caption
+			local ink = Instance.new("UIStroke")
+			ink.Color = rgb(12,9,23)
+			ink.LineJoinMode = Enum.LineJoinMode.Round
+			ink.Parent = label
+			local gradient = Instance.new("UIGradient")
+			gradient.Rotation = 90
+			gradient.Color = ColorSequence.new(top,bottom)
+			gradient.Parent = label
+			label.Parent = parent
+			return {label=label,ink=ink,caption=caption}
 		end
-		local nextCheck,lastWidth,lastLift = 0,0,-1
+		local heading = text(title,"World",original and original.Text or "World 2",rgb(255,248,85),rgb(255,161,10))
+		local subtitle = text(goals,"Requirements","Requirements",rgb(255,227,103),rgb(255,162,28))
+		local rows = {}
+		for i,goal in ipairs(balance.world) do
+			local pair = palette[goal[1]] or palette.SuperPrestige
+			local caption = goal[1]:gsub("(%l)(%u)","%1 %2").."  "..goal[2]
+			rows[i] = text(goals,goal[1],caption,pair[1],pair[2])
+			rows[i].goal = goal
+		end
+		local function place(row,x,y,width,size)
+			local label = row.label
+			if row.size ~= size or row.width ~= width then
+				row.size,row.width = size,width
+				label.Size = UDim2.fromOffset(width,math.ceil(size*1.35))
+				label.TextSize = size
+				row.ink.Thickness = math.clamp(size*0.095,1.7,4.6)
+			end
+			local position = UDim2.fromOffset(math.floor(x+0.5),math.floor(y+0.5))
+			if label.Position ~= position then label.Position = position end
+		end
+		local nextCheck = 0
 		local function update(rise,hint,button)
 			local camera = workspace.CurrentCamera
-			if not camera then return end
-			local viewport = camera.ViewportSize
+			if not camera or not anchor.Parent then return false end
 			local point = anchor:IsA("Attachment") and anchor.WorldPosition or anchor.Position
-			local distanceToCamera = (camera.CFrame.Position-point).Magnitude
-			local limit = math.min(viewport.X*0.87,viewport.Y*1.04,376)
-			local w = math.floor(limit*(1-0.21*math.clamp((distanceToCamera-9)/33,0,1))+0.5)
-			if w < 1 then return end
-			local height = math.floor(w*0.522)
-			local titleHeight = math.max(1,math.floor(w*0.136))
-			if w ~= lastWidth then
-				preview.Size = UDim2.fromOffset(w,height)
-				title.Size = UDim2.fromOffset(math.floor(w*0.78),titleHeight)
-				button.Size = UDim2.fromOffset(math.floor(w*0.62),math.floor(w*0.50))
-				lastWidth = w
-			end
-			local lift = math.floor(rise*(height*0.5+titleHeight*0.5+9)+0.5)
-			local offset = lift/titleHeight
-			if offset ~= lastLift then
-				title.SizeOffset = Vector2.new(0,offset)
-				lastLift = offset
-			end
-			if hint <= 0 or os.clock() < nextCheck then return end
-			nextCheck = os.clock()+0.12
-			local data = player:FindFirstChild("PlayerData")
-			for _,row in ipairs(rows) do
-				local ready = balance.check(data,row.goal)
-				if ready ~= row.ready then
-					row.ready = ready
-					row.mark.Text = ready and "✓" or "•"
-					local tint = ready and rgb(255,255,248) or rgb(240,235,244)
-					row.label.TextColor3 = tint
-					row.cost.TextColor3 = tint
+			local screen,onScreen = camera:WorldToViewportPoint(point)
+			if screen.Z <= 0 then return false end
+			if not onScreen and (screen.X < 0 or screen.X > camera.ViewportSize.X or screen.Y < -60 or screen.Y > camera.ViewportSize.Y+60) then return false end
+			local view = camera.ViewportSize
+			local width = math.floor(math.min(680,view.X*0.95))
+			local factor = 1-0.27*math.clamp((screen.Z-12)/46,0,1)
+			local size = math.max(12,math.floor(math.min(40,width/13.8,view.Y/11.5)*factor+0.5))
+			local line = math.ceil(size*1.23)
+			local big = math.ceil(size*1.55)
+			local extent = line*(#rows+1)*0.5
+			local x = math.clamp(screen.X,width*0.5,math.max(width*0.5,view.X-width*0.5))
+			local top = 12+big*0.65
+			local lift = rise*(extent+big*0.7+6)
+			local y = math.clamp(screen.Y,top+lift,math.max(top+lift,view.Y-extent*rise-10))
+			place(heading,x,y-lift,width,big)
+			local widthButton = math.floor(math.min(190,size*4.8))
+			if button.Size.X.Offset ~= widthButton then button.Size = UDim2.fromOffset(widthButton,math.floor(widthButton*0.8)) end
+			if hint > 0 then
+				local start = y-extent+line*0.5
+				place(subtitle,x,start,width,size)
+				local now = os.clock()
+				local check = now >= nextCheck
+				local data = check and player:FindFirstChild("PlayerData")
+				if check then nextCheck = now+0.12 end
+				for i,row in ipairs(rows) do
+					place(row,x,start+i*line,width,size)
+					if check then
+						local ready = balance.check(data,row.goal)
+						if ready ~= row.ready then
+							row.ready = ready
+							row.label.Text = row.caption..(ready and "  ✓" or "")
+						end
+					end
 				end
 			end
+			return true
 		end
-		return title,preview,update
+		return title,goals,update
 	end
 	local function open(id)
 		return not id or player:GetAttribute("Portal_" .. id) == true
@@ -264,9 +259,10 @@ return function(rootGui)
 		local title = find(portal.mainName or defaults.mainName)
 		local source = find(portal.tpName or defaults.tpName)
 		local preview = find(portal.previewName or defaults.previewName)
-		if not title or not source or portal.hasRequirements and not preview then return end
+		if not title or not source then return end
 		local _, anchor = distance(part, portal, Vector3.zero)
-		if not anchor or not source:FindFirstChildWhichIsA("GuiButton", true) then return end
+		if not anchor then return end
+		if not source:FindFirstChildWhichIsA("GuiButton",true) then return end
 		local clone = source:Clone()
 		if not clone then return end
 		local button = clone:FindFirstChildWhichIsA("ImageButton", true) or clone:FindFirstChildWhichIsA("GuiButton", true)
@@ -287,9 +283,9 @@ return function(rootGui)
 			end
 		end
 		local updateBoard,paintTitle,paintPreview
-		if preview and portal.id == balance.worldPortal then
+		if portal.id == balance.worldPortal then
 			prepare(title,true)
-			prepare(preview,true)
+			if preview then prepare(preview,true) end
 			state.title,state.preview,updateBoard = display(anchor,title)
 			paintTitle = layer(state.title)
 			paintPreview = layer(state.preview)
@@ -303,6 +299,7 @@ return function(rootGui)
 		clone.Name = "Travel_" .. portal.id
 		clone.Adornee = source.Adornee
 		clone.MaxDistance = 165
+		clone.ResetOnSpawn = false
 		clone.AlwaysOnTop = true
 		clone.Active = true
 		clone.Enabled = false
@@ -344,25 +341,27 @@ return function(rootGui)
 		state.update = function(root, dt)
 			local range = root and distance(part, portal, root.Position) or math.huge
 			near = range <= (near and 33 or 30)
+			local readable = updateBoard and range <= 45 or near
 			if range >= 88 and heading == 0 and rise == 0 and opacity == 0 and hint == 0 then return end
 			local target = math.clamp((88-range)/15,0,1)
 			heading = heading + (target-heading)*(1-math.exp(-16*dt))
 			if math.abs(target-heading) < 0.001 then heading = target end
-			paintTitle(smooth(heading))
-			local nextRise = math.clamp(rise + (near and 2.8 or -3.2)*dt,0,1)
+			
+			local nextRise = math.clamp(rise + (readable and 2.8 or -3.2)*dt,0,1)
 			if nextRise ~= rise then
 				rise = nextRise
 				if not updateBoard then title.StudsOffset = base + Vector3.new(0,5*smooth(rise),0) end
 			end
 			local allowed = usable()
 			local show = near and rise > 0.38 and allowed
-			local showHint = near and rise > 0.38 and not allowed
+			local showHint = readable and rise > 0.38 and not allowed
 			hint = math.clamp(hint + (showHint and 5 or -7)*dt,0,1)
-			if updateBoard then updateBoard(smooth(rise),hint,clone) end
-			if paintPreview then paintPreview(smooth(hint)) end
+			local visible = not updateBoard or updateBoard(smooth(rise),hint,clone)
+			paintTitle(visible and smooth(heading) or 0)
+			if paintPreview then paintPreview(visible and smooth(hint) or 0) end
 			opacity = math.clamp(opacity + (show and hint < 0.25 and 5 or -7)*dt,0,1)
 			paintButton(smooth(opacity))
-			local enabled = show and opacity >= 0.65
+			local enabled = visible and show and opacity >= 0.65
 			if button.Interactable ~= enabled then button.Interactable = enabled end
 		end
 		local function rebuild()
@@ -374,6 +373,9 @@ return function(rootGui)
 			table.insert(state.links, panel.DescendantAdded:Connect(rebuild))
 			table.insert(state.links, panel.DescendantRemoving:Connect(rebuild))
 		end
+		table.insert(state.links,part.DescendantAdded:Connect(function(node)
+			if node:IsA("BillboardGui") and node.Name == (portal.previewName or defaults.previewName) and not state.originals[node] then rebuild() end
+		end))
 		table.insert(state.links, part.DescendantRemoving:Connect(function(node)
 			if state.originals[node] or node == anchor then rebuild() end
 		end))
@@ -385,7 +387,7 @@ return function(rootGui)
 		if part then schedule(part) end
 	end
 	workspace.DescendantAdded:Connect(function(node)
-		if not names[node.Name] and not node:IsA("GuiBase2d") and not node:IsA("Attachment") and not node:IsA("BasePart") then return end
+		if not names[node.Name] and not node:IsA("GuiBase2d") and not node:IsA("GuiButton") and not node:IsA("Attachment") and not node:IsA("BasePart") then return end
 		local part = node
 		while part and part ~= workspace do
 			if names[part.Name] then

@@ -10,10 +10,13 @@ local ledger = require(script.Parent:WaitForChild("AscensionLedger"))
 local event = shared:WaitForChild("ButtonEvent")
 local portals = require(shared:WaitForChild("PortalConfig")).Portals
 local chat = game:GetService("TextChatService")
-local live = storage:GetDataStore("PlayerData_V3")
-local store = studio and storage:GetDataStore("PlayerData_Studio_V3") or live
-local legacy = storage:GetDataStore("PlayerData_V2")
-local oldTravel = storage:GetDataStore("PortalData_v1")
+local live,store,legacy,oldTravel
+local function connectStores()
+	if not live then live = storage:GetDataStore("PlayerData_V3") end
+	if not store then store = studio and storage:GetDataStore("PlayerData_Studio_V3") or live end
+	if not legacy then legacy = storage:GetDataStore("PlayerData_V2") end
+	if not oldTravel then oldTravel = storage:GetDataStore("PortalData_v1") end
+end
 local origin = http:GenerateGUID(false)
 local sessions,seen = {},{}
 local closing = false
@@ -51,6 +54,7 @@ local function migrate(old)
 	return values
 end
 local function claim(session)
+	connectStores()
 	local key = session.key
 	local existing = store:GetAsync(key)
 	local seed = existing
@@ -76,15 +80,15 @@ local function claim(session)
 		imported = data and data.unlocked or {}
 		assert(validWorlds(imported),"Invalid portal list")
 	end
-	if session.leaving then return end
+	if session.leaving or session.cancelled then return end
 	local profile = store:UpdateAsync(key,function(old)
-		if session.leaving then return nil end
+		if session.leaving or session.cancelled then return nil end
 		local nextData = old or initial
 		assert(validate(nextData),"Profile changed")
 		if nextData.owner and nextData.owner ~= session.id and (nextData.expires or 0) > os.time() then return nil end
 		nextData.worlds = nextData.worlds or table.clone(imported)
 		nextData.owner = session.id
-		nextData.expires = os.time()+180
+		nextData.expires = os.time()+(studio and 90 or 180)
 		return nextData
 	end)
 	if profile and profile.owner == session.id then
@@ -92,6 +96,7 @@ local function claim(session)
 	end
 end
 local function write(session,state,release)
+	if session.temporary then return studio end
 	if not validValues(state.values) or not validWorlds(state.worlds) then return false end
 	local token = http:GenerateGUID(false)
 	for attempt=1,4 do
@@ -112,7 +117,7 @@ local function write(session,state,release)
 				if release then
 					old.owner,old.expires = nil,nil
 				else
-					old.expires = os.time()+180
+					old.expires = os.time()+(studio and 90 or 180)
 				end
 				return old
 			end)
@@ -219,13 +224,21 @@ local function switch(player,mode)
 	end)
 	session.writing,session.switching = false,false
 	if not ok then
+		if studio and not session.leaving and not closing then
+			session.temporary = true
+			player:SetAttribute("SaveStatus","Temporary")
+			player:SetAttribute("EconomyReady",true)
+			warn("[Ascension] Profile change unconfirmed",reason)
+			notice(player,"Переключение не подтверждено. Проверь Output.")
+			return
+		end
 		session.uncertain = true
 		warn("Profile switch failed",session.key,reason)
 		player:Kick("Could not confirm profile switch. Rejoin in a few minutes.")
 		return
 	end
 	if session.leaving or closing then return end
-	session.due = os.clock()+50
+	session.due = os.clock()+(studio and 25 or 50)
 	local moved,problem = pcall(home,player)
 	if not moved then warn(problem) end
 	player:SetAttribute("EconomyReady",true)
@@ -271,18 +284,17 @@ local function command(player,text)
 	end
 end
 
-local modern = chat.ChatVersion == Enum.ChatVersion.TextChatService
 local function dispatch(player,text)
+	if type(text) ~= "string" then return end
 	local name = text:lower():match("^%s*(/%a+)%s*$")
 	local mode = commands[name]
 	if mode then switch(player,mode) end
 end
-if modern then
+local function registerCommands()
 	for alias in pairs(commands) do
 		local item = Instance.new("TextChatCommand")
 		item.Name = "Ascension_"..alias:sub(2)
 		item.PrimaryAlias = alias
-		item.AutocompleteVisible = false
 		item.Triggered:Connect(function(source,text)
 			local player = source and players:GetPlayerByUserId(source.UserId)
 			if player then dispatch(player,text) end
@@ -290,18 +302,54 @@ if modern then
 		item.Parent = chat
 	end
 end
+local function load(session)
+	local reason
+	local attempts = studio and 2 or 7
+	for attempt=1,attempts do
+		if session.leaving or closing or session.cancelled then return nil end
+		local ok,state = pcall(claim,session)
+		if ok and state then return state end
+		reason = ok and "Session already active" or tostring(state)
+		warn("[Ascension] Profile",session.key,reason)
+		if studio and (not store or reason:find("403") or reason:find("StudioAccessToApisNotAllowed")) then break end
+		if attempt < attempts then task.wait(studio and 0.45 or math.min(4,attempt)) end
+	end
+	return nil,reason
+end
+local function startProfile(player,session)
+	local reason
+	if studio then
+		local complete = false
+		task.spawn(function()
+			local state,detail = load(session)
+			if session.cancelled then
+				if state then
+					write({key=session.key,id=session.id},state,true)
+				end
+				return
+			end
+			session.state,reason,complete = state,detail,true
+		end)
+		local deadline = os.clock()+7
+		while not complete and not session.leaving and not closing and os.clock()<deadline do task.wait(0.05) end
+		if not complete then session.cancelled = true reason = "Studio load timeout" end
+		if not session.state and not session.leaving and not closing then
+			session.temporary = true
+			session.state = {values=migrate(nil),worlds={}}
+			warn("[Ascension] STUDIO TEMPORARY: no saving. Check API access or wait for the previous session.",reason)
+		end
+	else
+		session.state,reason = load(session)
+	end
+	player:SetAttribute("SaveStatus",session.temporary and "Temporary" or session.state and "Ready" or "Unavailable")
+end
 local function join(player)
 	if closing or sessions[player] or player.Parent ~= players then return end
 	local session = {key="UID_"..player.UserId,userId=player.UserId,id=http:GenerateGUID(false),loading=true}
 	sessions[player] = session
 	player:SetAttribute("EconomyReady",false)
-	for attempt=1,7 do
-		local ok,state = pcall(claim,session)
-		if ok and state then session.state = state break end
-		if session.leaving or closing then break end
-		if not ok then warn("Profile load failed",session.key,state) end
-		if attempt < 7 then task.wait(math.min(4,attempt)) end
-	end
+	player:SetAttribute("SaveStatus","Loading")
+	startProfile(player,session)
 	session.loading = false
 	if session.leaving or closing then return end
 	if not session.state then
@@ -310,7 +358,8 @@ local function join(player)
 	end
 	apply(player,session.state,true)
 	session.opened = true
-	session.due = os.clock()+45+math.random(0,10)
+	if studio then print("[Ascension] Profile",player.Name,player:GetAttribute("SaveStatus"),player:GetAttribute("ProfileMode")) end
+	session.due = os.clock()+(studio and 24 or 45)+math.random(0,5)
 	for _,portal in ipairs(portals) do
 		if portal.hasRequirements then
 			player:GetAttributeChangedSignal("Portal_"..portal.id):Connect(function()
@@ -319,7 +368,7 @@ local function join(player)
 		end
 	end
 	player.Chatted:Connect(function(text)
-		if not modern then dispatch(player,text) end
+		dispatch(player,text)
 		command(player,text)
 	end)
 	player:SetAttribute("EconomyReady",true)
@@ -334,10 +383,17 @@ end
 local function autosave(player,session)
 	if session.writing or session.leaving or session.switching or session.uncertain then return end
 	session.writing = true
-	local ok = write(session,snapshot(player,session),false)
+	local completed,saved = pcall(function() return write(session,snapshot(player,session),false) end)
+	local ok = completed and saved
 	session.writing = false
-	session.due = os.clock()+55
+	session.due = os.clock()+(studio and 25 or 55)
 	if not ok and not session.leaving then
+		if studio then
+			session.temporary = true
+			player:SetAttribute("SaveStatus","Temporary")
+			warn("[Ascension] Studio autosave failed. Changes will stay in memory only.",session.key)
+			return
+		end
 		session.uncertain = true
 		player:SetAttribute("EconomyReady",false)
 		player:Kick("Save connection lost. Please rejoin.")
@@ -345,6 +401,8 @@ local function autosave(player,session)
 end
 players.PlayerRemoving:Connect(finish)
 players.PlayerAdded:Connect(join)
+local registered,problem = pcall(registerCommands)
+if not registered then warn("[Ascension] Using chat fallback",problem) end
 for _,player in ipairs(players:GetPlayers()) do task.spawn(join,player) end
 game:BindToClose(function()
 	closing = true
@@ -358,7 +416,7 @@ if studio then print("Studio persistence: PlayerData_Studio_V3") end
 task.spawn(function()
 	while task.wait(2) and not closing do
 		for player,session in pairs(sessions) do
-			if not session.leaving and session.due and os.clock() >= session.due and not session.writing then
+			if not session.temporary and not session.leaving and session.due and os.clock() >= session.due and not session.writing then
 				task.spawn(autosave,player,session)
 			end
 		end

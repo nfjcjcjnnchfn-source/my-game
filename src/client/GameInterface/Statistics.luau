@@ -3,6 +3,35 @@ return function()
 	local shared = game:GetService("ReplicatedStorage")
 	local run = game:GetService("RunService")
 	local config = require(shared:WaitForChild("GameConfig"))
+	if run:IsStudio() then
+		local localPlayer = players.LocalPlayer
+		local function status()
+			local gui = localPlayer:FindFirstChildOfClass("PlayerGui")
+			if not gui then return end
+			local warning = gui:FindFirstChild("AscensionStudioStatus")
+			if localPlayer:GetAttribute("SaveStatus") ~= "Temporary" then
+				if warning then warning:Destroy() end
+				return
+			end
+			if warning then return end
+			warning = Instance.new("ScreenGui")
+			warning.Name = "AscensionStudioStatus"
+			warning.ResetOnSpawn = false
+			local message = Instance.new("TextLabel")
+			message.Size = UDim2.new(0.9,0,0,24)
+			message.Position = UDim2.new(0.05,0,1,-29)
+			message.BackgroundTransparency = 1
+			message.Font = Enum.Font.GothamBold
+			message.TextColor3 = Color3.fromRGB(255,202,72)
+			message.TextStrokeTransparency = 0.12
+			message.TextSize = 14
+			message.Text = "Studio • Временная сессия без сохранения"
+			message.Parent = warning
+			warning.Parent = gui
+		end
+		localPlayer:GetAttributeChangedSignal("SaveStatus"):Connect(status)
+		status()
+	end
 	local template = shared:WaitForChild("Stats")
 	local animate = require(script.Parent:WaitForChild("Gradients"))
 	local entries = {}
@@ -22,6 +51,8 @@ return function()
 		gui.Enabled = false
 		gui.Adornee = root
 		gui.MaxDistance = 105
+		gui.ClipsDescendants = false
+		gui.LightInfluence = 0
 		local original = gui.StudsOffsetWorldSpace
 		local entry = {
 			root = root, head = head, data = data, gui = gui,

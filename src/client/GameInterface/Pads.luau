@@ -57,7 +57,12 @@ return function()
 	end
 	local function register(part)
 		local pad = rules.read(part)
-		if not pad then return end
+		if not pad then
+			local previous = pads[part]
+			if previous and previous.gui then previous.gui.Enabled = false end
+			pads[part],nearby[part] = nil,nil
+			return
+		end
 		local previous = pads[part]
 		local gui = part:FindFirstChildWhichIsA("BillboardGui")
 		local info = {pad = pad, gui = gui, track = previous and previous.track or motion.track()}
@@ -101,7 +106,14 @@ return function()
 		queued[part] = true
 		task.defer(function()
 			queued[part] = nil
-			if part:IsDescendantOf(workspace) then register(part) end
+			if part:IsDescendantOf(workspace) then
+				register(part)
+				if not pads[part] then
+					task.delay(0.35,function()
+						if not pads[part] and part:IsDescendantOf(workspace) then register(part) end
+					end)
+				end
+			end
 		end)
 	end
 	workspace.DescendantAdded:Connect(changed)
@@ -115,8 +127,10 @@ return function()
 			pads[item],nearby[item] = nil,nil
 		end
 	end)
-	for _, item in ipairs(workspace:WaitForChild("Buttons"):WaitForChild("Pads"):GetDescendants()) do
-		if item.Name == "Button" then register(item) end
+	local group = workspace:FindFirstChild("Buttons")
+	local scope = group and group:FindFirstChild("Pads") or workspace
+	for _, item in ipairs(scope:GetDescendants()) do
+		if item.Name == "Button" and item:IsA("BasePart") then register(item) end
 	end
 
 	local rgb = Color3.fromRGB
@@ -321,8 +335,8 @@ return function()
 			nextSample = now + 1/60
 			sample(now, char, data)
 		end
-		if standing and not pads[standing] then standing = nil end
-		local pressed = standing ~= nil
+		if standing and not pads[standing] then standing,current = nil,nil end
+		local pressed = current ~= nil or standing and pads[standing] and now < (pads[standing].untilTime or 0)
 		motion.advance(motion.player, pressed, dt)
 		if pressed then
 			moving[standing] = true
@@ -340,9 +354,9 @@ return function()
 		for part in pairs(moving) do
 			local info = pads[part]
 			if info then
-				local amount = motion.advance(info.track, part == standing, dt)
+				local amount = motion.advance(info.track, part == standing and pressed, dt)
 				updateView(part,info,camera,amount)
-				if amount == 0 and part ~= standing then moving[part] = nil end
+				if amount == 0 and (part ~= standing or not pressed) then moving[part] = nil end
 			else
 				moving[part] = nil
 			end

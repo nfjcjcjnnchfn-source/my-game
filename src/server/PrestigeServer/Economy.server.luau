@@ -52,6 +52,10 @@ local function step(player,session,now,regular)
 		session.consumed = false
 		session.pad = part and rules.read(part)
 	end
+	if part and not session.pad and now >= (session.retry or 0) then
+		session.retry = now+0.25
+		session.pad = rules.read(part)
+	end
 	local pad = session.pad
 	local active = not session.consumed and rules.canUse(data,pad)
 	if active and (pad.reset or regular and now >= session.nextTick) then
