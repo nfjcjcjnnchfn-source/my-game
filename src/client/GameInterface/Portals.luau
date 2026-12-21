@@ -26,6 +26,123 @@ return function(rootGui)
 		sameTarget = nil
 	end)
 
+	local balance = require(shared:WaitForChild("AscensionBalance"))
+	local rgb = Color3.fromRGB
+	local palette = {
+		Cash = {rgb(127,255,140),rgb(33,239,125)},
+		Prestige = {rgb(110,225,255),rgb(78,154,255)},
+		MegaPrestige = {rgb(255,135,119),rgb(255,73,109)},
+		SuperPrestige = {rgb(255,242,99),rgb(255,170,39)},
+		UltraPrestige = {rgb(255,123,246),rgb(182,92,255)}
+	}
+	local function surface(name,anchor)
+		local board = Instance.new("BillboardGui")
+		board.Name = name
+		board.Enabled = false
+		board.Adornee = anchor
+		board.LightInfluence = 0
+		board.AlwaysOnTop = true
+		board.MaxDistance = 165
+		board.Parent = gui
+		return board
+	end
+	local function text(parent,name,caption,x,y,w,h,top,bottom,alignment,width)
+		local label = Instance.new("TextLabel")
+		label.Name = name
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromScale(x,y)
+		label.Size = UDim2.fromScale(w,h)
+		label.Text = caption
+		label.TextScaled = true
+		label.TextWrapped = false
+		label.TextXAlignment = alignment
+		label.TextColor3 = rgb(255,250,242)
+		label.Font = Enum.Font.GothamBlack
+		label.TextStrokeTransparency = 1
+		local ink = Instance.new("UIStroke")
+		ink.Color = rgb(14,11,35)
+		ink.Thickness = width
+		ink.Parent = label
+		local gradient = Instance.new("UIGradient")
+		gradient.Rotation = 90
+		gradient.Color = ColorSequence.new(top,bottom)
+		gradient.Parent = label
+		label.Parent = parent
+		return label
+	end
+	local function display(anchor,sourceTitle)
+		local title = surface("WorldName",anchor)
+		local preview = surface("WorldGoals",anchor)
+		local original = sourceTitle:FindFirstChildWhichIsA("TextLabel",true)
+		local align = Enum.TextXAlignment
+		text(title,"NameLabel",original and original.Text or "World 2",0,0,1,1,rgb(255,241,99),rgb(255,149,18),align.Center,2.7)
+		local card = Instance.new("Frame")
+		card.Name = "Requirements"
+		card.Size = UDim2.fromScale(1,1)
+		card.BackgroundColor3 = rgb(21,19,49)
+		card.BackgroundTransparency = 0.12
+		card.BorderSizePixel = 0
+		card.Parent = preview
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.09,0)
+		corner.Parent = card
+		local border = Instance.new("UIStroke")
+		border.Color = rgb(255,186,52)
+		border.Thickness = 1.6
+		border.Parent = card
+		text(card,"Heading","Requirements",0.05,0.036,0.9,0.165,rgb(255,233,128),rgb(255,162,50),align.Center,1.8)
+		local rows = {}
+		local step = 0.746/#balance.world
+		for i,goal in ipairs(balance.world) do
+			local colors = palette[goal[1]]
+			local y = 0.222+(i-1)*step
+			local h = step*0.82
+			local caption = goal[1]:gsub("(%l)(%u)","%1 %2")
+			local mark = text(card,"Status","•",0.024,y,0.073,h,colors[1],colors[2],align.Center,1.1)
+			local label = text(card,goal[1],caption,0.11,y,0.565,h,colors[1],colors[2],align.Left,1.45)
+			local cost = text(card,"Amount",goal[2],0.685,y,0.267,h,colors[1],colors[2],align.Right,1.45)
+			rows[i] = {goal=goal,mark=mark,label=label,cost=cost}
+		end
+		local nextCheck,lastWidth,lastLift = 0,0,-1
+		local function update(rise,hint,button)
+			local camera = workspace.CurrentCamera
+			if not camera then return end
+			local viewport = camera.ViewportSize
+			local point = anchor:IsA("Attachment") and anchor.WorldPosition or anchor.Position
+			local distanceToCamera = (camera.CFrame.Position-point).Magnitude
+			local limit = math.min(viewport.X*0.87,viewport.Y*1.04,376)
+			local w = math.floor(limit*(1-0.21*math.clamp((distanceToCamera-9)/33,0,1))+0.5)
+			if w < 1 then return end
+			local height = math.floor(w*0.522)
+			local titleHeight = math.max(1,math.floor(w*0.136))
+			if w ~= lastWidth then
+				preview.Size = UDim2.fromOffset(w,height)
+				title.Size = UDim2.fromOffset(math.floor(w*0.78),titleHeight)
+				button.Size = UDim2.fromOffset(math.floor(w*0.62),math.floor(w*0.50))
+				lastWidth = w
+			end
+			local lift = math.floor(rise*(height*0.5+titleHeight*0.5+9)+0.5)
+			local offset = lift/titleHeight
+			if offset ~= lastLift then
+				title.SizeOffset = Vector2.new(0,offset)
+				lastLift = offset
+			end
+			if hint <= 0 or os.clock() < nextCheck then return end
+			nextCheck = os.clock()+0.12
+			local data = player:FindFirstChild("PlayerData")
+			for _,row in ipairs(rows) do
+				local ready = balance.check(data,row.goal)
+				if ready ~= row.ready then
+					row.ready = ready
+					row.mark.Text = ready and "✓" or "•"
+					local tint = ready and rgb(255,255,248) or rgb(240,235,244)
+					row.label.TextColor3 = tint
+					row.cost.TextColor3 = tint
+				end
+			end
+		end
+		return title,preview,update
+	end
 	local function open(id)
 		return not id or player:GetAttribute("Portal_" .. id) == true
 	end
@@ -114,6 +231,7 @@ return function(rootGui)
 		controllers[part] = nil
 		for _, link in ipairs(state.links) do link:Disconnect() end
 		state.clone:Destroy()
+		if state.title then state.title:Destroy() state.preview:Destroy() end
 		for panel, saved in pairs(state.originals) do
 			if panel.Parent then
 				if saved.paint then saved.paint(-1) end
@@ -155,21 +273,32 @@ return function(rootGui)
 		if not button then clone:Destroy() return end
 		local state = {links = {}, originals = {}, clone = clone}
 		controllers[part] = state
-		local function prepare(item)
+		local function prepare(item,hidden)
 			local saved = {enabled = item.Enabled, offset = item.StudsOffset, limit = item.MaxDistance, anchor = item.Adornee}
 			state.originals[item] = saved
 			item.Enabled = false
 			local parent = item.Parent
 			item.Adornee = saved.anchor or ((parent:IsA("Attachment") or parent:IsA("BasePart")) and parent or anchor)
 			item.MaxDistance = 165
-			if item ~= source then
+			if item ~= source and not hidden then
 				saved.paint = layer(item)
 				saved.paint(0)
 				return saved.paint
 			end
 		end
-		local paintTitle = prepare(title)
-		local paintPreview = preview and prepare(preview)
+		local updateBoard,paintTitle,paintPreview
+		if preview and portal.id == balance.worldPortal then
+			prepare(title,true)
+			prepare(preview,true)
+			state.title,state.preview,updateBoard = display(anchor,title)
+			paintTitle = layer(state.title)
+			paintPreview = layer(state.preview)
+			paintTitle(0)
+			paintPreview(0)
+		else
+			paintTitle = prepare(title)
+			paintPreview = preview and prepare(preview)
+		end
 		prepare(source)
 		clone.Name = "Travel_" .. portal.id
 		clone.Adornee = source.Adornee
@@ -223,12 +352,13 @@ return function(rootGui)
 			local nextRise = math.clamp(rise + (near and 2.8 or -3.2)*dt,0,1)
 			if nextRise ~= rise then
 				rise = nextRise
-				title.StudsOffset = base + Vector3.new(0,5*smooth(rise),0)
+				if not updateBoard then title.StudsOffset = base + Vector3.new(0,5*smooth(rise),0) end
 			end
 			local allowed = usable()
 			local show = near and rise > 0.38 and allowed
 			local showHint = near and rise > 0.38 and not allowed
 			hint = math.clamp(hint + (showHint and 5 or -7)*dt,0,1)
+			if updateBoard then updateBoard(smooth(rise),hint,clone) end
 			if paintPreview then paintPreview(smooth(hint)) end
 			opacity = math.clamp(opacity + (show and hint < 0.25 and 5 or -7)*dt,0,1)
 			paintButton(smooth(opacity))

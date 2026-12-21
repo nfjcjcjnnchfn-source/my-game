@@ -9,6 +9,7 @@ local ownsSpeed = {}
 local speedOverride = {}
 
 local function targetSpeed(player)
+	if player:GetAttribute("PassesPaused") then return baseSpeed end
 	local override = speedOverride[player]
 	if override == "basic" then return baseSpeed end
 	if override == "boost" then return boostSpeed end
@@ -43,6 +44,7 @@ end
 
 local function setupPlayer(player)
 	ownsSpeed[player] = false
+	player:GetAttributeChangedSignal("PassesPaused"):Connect(function() applySpeed(player) end)
 
 	if player.Character then
 		onCharacterAdded(player, player.Character)
@@ -54,7 +56,7 @@ local function setupPlayer(player)
 	player.Chatted:Connect(function(message)
 		local cmd = string.lower((string.gsub(message, "%s+", "")))
 		if cmd ~= "/basicspeed" and cmd ~= "/boostspeed" then return end
-		if not ownsSpeed[player] then return end
+		if player:GetAttribute("PassesPaused") or not ownsSpeed[player] then return end
 		speedOverride[player] = (cmd == "/basicspeed") and "basic" or "boost"
 		applySpeed(player)
 	end)

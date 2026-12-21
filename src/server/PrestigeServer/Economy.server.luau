@@ -2,7 +2,7 @@ local players = game:GetService("Players")
 local shared = game:GetService("ReplicatedStorage")
 local market = game:GetService("MarketplaceService")
 local rules = require(shared:WaitForChild("PadRules"))
-local config = require(shared:WaitForChild("GameConfig"))
+local ledger = require(script.Parent:WaitForChild("AscensionLedger"))
 local event = shared:WaitForChild("ButtonEvent")
 local passes = {[1898474288] = 2, [1899980196] = 5, [1898720210] = 1}
 local sessions = {}
@@ -13,12 +13,12 @@ end
 
 local function join(player)
 	if sessions[player] then return end
-	local session = {nextTick = 0, enabled = true}
+	local session = {nextTick = 0}
 	sessions[player] = session
 	player.Chatted:Connect(function(message)
 		if player.Name ~= "4rwzk" then return end
 		local command = message:lower():gsub("%s+", "")
-		if command == "/on" or command == "/off" then session.enabled = command == "/on" end
+		if command == "/on" or command == "/off" then player:SetAttribute("BoostsOff",command == "/off") end
 	end)
 	for id in pairs(passes) do
 		task.spawn(function()
@@ -39,47 +39,38 @@ market.PromptGamePassPurchaseFinished:Connect(function(player, id, paid)
 	if paid and passes[id] then own(player, id) end
 end)
 
-local function award(player, session, data, pad, part)
-	local stats = {}
-	for _, name in ipairs(config.Currencies) do
-		local stat = data:FindFirstChild(name)
-		if not stat or not rules.valid(stat.Value) then return false end
-		stats[name] = stat.Value
-	end
-	local gain = pad.earn * config.GetMultiplier(pad.award, stats)
-	if session.enabled then
-		for id, factor in pairs(passes) do
-			if player:GetAttribute("HasGamepass_" .. id) then gain = gain * factor end
-		end
-	end
-	local total = stats[pad.award] + gain
-	if not rules.valid(total) or total <= stats[pad.award] then return false end
-	if pad.cost > 0 then data[pad.source].Value = stats[pad.source] - pad.cost end
-	if pad.reset then
-		for _, currency in ipairs(pad.reset) do data[currency].Value = 0 end
-	end
-	data[pad.award].Value = total
-	if pad.reset then
-		event:FireClient(player, "MegaBought", part, pad.award)
-		event:FireAllClients("Reset", player, pad.reset)
-	elseif pad.cost > 0 then
-		event:FireClient(player, "Bought", part)
-	end
-	return true
-end
-
-local function step(player, session, now)
+local function step(player,session,now,regular)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not regular and root and session.character == char and session.position == root.Position then return end
+	session.position = root and root.Position
 	local data = player:FindFirstChild("PlayerData")
-	local part = player:GetAttribute("EconomyReady") and rules.support(player.Character)
-	local pad = part and rules.read(part)
-	local active = rules.canUse(data, pad)
-	if active and now >= session.nextTick then
-		session.nextTick = now + 0.15
-		active = award(player, session, data, pad, part)
+	local part = data and player:GetAttribute("EconomyReady") and rules.support(player.Character)
+	if session.part ~= part or session.character ~= player.Character then
+		session.character = player.Character
+		session.part = part
+		session.consumed = false
+		session.pad = part and rules.read(part)
+	end
+	local pad = session.pad
+	local active = not session.consumed and rules.canUse(data,pad)
+	if active and (pad.reset or regular and now >= session.nextTick) then
+		pad = rules.read(part)
+		session.pad = pad
+		if not pad or not rules.canUse(data,pad) then return end
+		if not pad.reset then session.nextTick = now+0.15 end
+		active = ledger.press(player,pad)
+		if active and pad.reset then
+			session.consumed = true
+			event:FireClient(player,"MegaBought",part,pad.award,player.Character)
+			event:FireAllClients("Reset",player,pad.reset)
+		elseif active and pad.cost > 0 then
+			event:FireClient(player,"Bought",part)
+		end
 	end
 	if active ~= session.active then
 		session.active = active
-		player:SetAttribute("IsPressing", active)
+		player:SetAttribute("IsPressing",active)
 	end
 end
 
@@ -89,10 +80,10 @@ for _, player in ipairs(players:GetPlayers()) do join(player) end
 local nextCheck = 0
 game:GetService("RunService").Heartbeat:Connect(function()
 	local now = os.clock()
-	if now < nextCheck then return end
-	nextCheck = now + 0.03
+	local regular = now >= nextCheck
+	if regular then nextCheck = now+0.03 end
 	for player, session in pairs(sessions) do
-		local ok, reason = pcall(step, player, session, now)
+		local ok, reason = pcall(step, player, session, now, regular)
 		if not ok and now >= (session.warnAt or 0) then
 			session.warnAt = now + 10
 			warn(player.Name, reason)

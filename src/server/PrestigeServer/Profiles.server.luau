@@ -1,191 +1,380 @@
 local players = game:GetService("Players")
 local shared = game:GetService("ReplicatedStorage")
+local storage = game:GetService("DataStoreService")
+local http = game:GetService("HttpService")
 local messaging = game:GetService("MessagingService")
-local store = game:GetService("DataStoreService"):GetDataStore("PlayerData_V2")
+local studio = game:GetService("RunService"):IsStudio()
 local config = require(shared:WaitForChild("GameConfig"))
+local decimal = require(shared:WaitForChild("AscensionDecimal"))
+local ledger = require(script.Parent:WaitForChild("AscensionLedger"))
 local event = shared:WaitForChild("ButtonEvent")
-local rules = require(shared:WaitForChild("PadRules"))
-local origin = game:GetService("HttpService"):GenerateGUID(false)
-local sessions = {}
+local portals = require(shared:WaitForChild("PortalConfig")).Portals
+local chat = game:GetService("TextChatService")
+local live = storage:GetDataStore("PlayerData_V3")
+local store = studio and storage:GetDataStore("PlayerData_Studio_V3") or live
+local legacy = storage:GetDataStore("PlayerData_V2")
+local oldTravel = storage:GetDataStore("PortalData_v1")
+local origin = http:GenerateGUID(false)
+local sessions,seen = {},{}
 local closing = false
-
-local function save(session)
-	if not session.loaded then return end
-	if session.busy then
-		session.pending = true
-		return
+local commands = {["/newplr"]="new",["/resplr"]="stats",["/backplr"]="back"}
+local function validValues(values)
+	if type(values) ~= "table" then return false end
+	for _,name in ipairs(config.Currencies) do
+		if not decimal.valid(values[name]) then return false end
 	end
-	session.busy = true
-	repeat
-		session.pending = false
-		local snapshot = {}
-		local dirty = false
-		for name, stat in pairs(session.stats) do
-			snapshot[name] = stat.Value
-			if stat.Value ~= session.last[name] then dirty = true end
-			if not rules.valid(stat.Value) then
-				warn("Invalid balance", session.key, name)
-				session.busy = false
-				return
-			end
-		end
-		if dirty then
-			for attempt = 1, 3 do
-				local ok, result = pcall(function()
-					return store:UpdateAsync(session.key, function(previous)
-						if previous ~= nil and type(previous) ~= "table" then return nil end
-						local nextData = previous or {}
-						for name, value in pairs(snapshot) do
-							local old = nextData[name]
-							if old ~= nil and old ~= session.last[name] and old ~= value then return nil end
-							nextData[name] = value
-						end
-						return nextData
-					end)
-				end)
-				if ok and result then
-					session.last = snapshot
-					break
-				end
-				warn("Save failed", session.key, result or "conflict")
-				if ok then break end
-				if attempt < 3 then task.wait(attempt) end
-			end
-		end
-	until not session.pending
-	session.busy = false
+	return values.CashPeak == nil or decimal.valid(values.CashPeak)
 end
-
-local function grantCurrency(player, amount, currency)
-	if not player:GetAttribute("EconomyReady") or not rules.valid(amount) then return end
-	local session = sessions[player]
-	local stat = session and session.stats[currency]
-	if stat and rules.valid(stat.Value + amount) then stat.Value = stat.Value + amount end
+local function validWorlds(worlds)
+	if type(worlds) ~= "table" then return false end
+	for id,value in pairs(worlds) do
+		if type(id) ~= "string" or type(value) ~= "boolean" then return false end
+	end
+	return true
 end
-
-local function resetPlayer(player)
-	if not player:GetAttribute("EconomyReady") then return end
-	for name, stat in pairs(sessions[player].stats) do stat.Value = config.StartingValues[name] or 0 end
-	event:FireAllClients("Reset", player, config.Currencies)
+local function validate(profile)
+	if type(profile) ~= "table" or profile.version ~= 3 or not validValues(profile.values) then return false end
+	if profile.worlds ~= nil and not validWorlds(profile.worlds) then return false end
+	local trial = profile.trial
+	if trial == nil then return true end
+	return type(trial) == "table" and (trial.mode == "new" or trial.mode == "stats") and validValues(trial.values) and validWorlds(trial.worlds)
 end
-
-local function join(player)
-	if closing or sessions[player] or player.Parent ~= players then return end
-	local session = {key = "UID_" .. player.UserId, stats = {}, last = {}}
-	sessions[player] = session
-	player:SetAttribute("EconomyReady", false)
-	local folder = Instance.new("Folder")
-	folder.Name = "PlayerData"
-	for _, name in ipairs(config.Currencies) do
-		local stat = Instance.new("NumberValue")
-		stat.Name = name
-		stat.Parent = folder
-		session.stats[name] = stat
+local function migrate(old)
+	assert(old == nil or type(old) == "table","Invalid legacy data")
+	local values = {}
+	for _,name in ipairs(config.Currencies) do
+		local value = old and old[name]
+		if value == nil then value = 0 end
+		values[name] = assert(decimal.parse(value),"Invalid "..name)
 	end
-	folder.Parent = player
-	local ok, data
-	for attempt = 1, 5 do
-		ok, data = pcall(store.GetAsync, store, session.key)
-		if sessions[player] ~= session or closing then return end
-		if ok then break end
-		warn("Load failed", session.key, data)
-		if attempt < 5 then task.wait(1.5) end
-	end
-	if sessions[player] ~= session or closing then return end
-	local temporary = not ok and game:GetService("RunService"):IsStudio()
-	if not ok and not temporary or ok and data ~= nil and type(data) ~= "table" then
-		player:Kick("Could not load your save. Please rejoin.")
-		return
-	end
-	if temporary then
-		warn("Studio session without saving", player.Name)
-		data = {}
-	end
-	data = data or {}
-	for name, stat in pairs(session.stats) do
-		local value = data[name]
-		if value == nil then value = config.StartingValues[name] or 0 end
-		if not rules.valid(value) then
-			player:Kick("Invalid save data. Please contact support.")
-			return
+	values.CashPeak = values.Cash
+	return values
+end
+local function claim(session)
+	local key = session.key
+	local existing = store:GetAsync(key)
+	local seed = existing
+	if studio and existing == nil and session.userId > 0 then seed = live:GetAsync(key) end
+	if seed ~= nil then assert(validate(seed),"Invalid player profile") end
+	local initial
+	if existing == nil then
+		local values
+		if seed then
+			values = table.clone(seed.values)
+		else
+			local previous
+			if session.userId > 0 then previous = legacy:GetAsync(key) end
+			values = migrate(previous)
 		end
-		session.last[name] = value
-		stat.Value = value
+		initial = {version=3,revision=0,values=values}
 	end
-	session.loaded = not temporary
-	player:SetAttribute("EconomyReady", true)
-	player.Chatted:Connect(function(message)
-		if player.Name ~= "4rwzk" then return end
-		local args = string.split(message, " ")
-
-		if args[1] == "/give" then
-			local targetStr, amountStr, currencyStr = args[2], args[3], args[4]
-			if not targetStr or not amountStr or not currencyStr then return end
-			if not table.find(config.Currencies, currencyStr) then return end
-
-			local amount = config.ParseShorthand(amountStr)
-			local targetLower = string.lower(targetStr)
-
-			if targetLower == "all" then
-				for _, plr in ipairs(players:GetPlayers()) do grantCurrency(plr, amount, currencyStr) end
-			elseif targetLower == "allgame" then
-				for _, plr in ipairs(players:GetPlayers()) do grantCurrency(plr, amount, currencyStr) end
-				pcall(function()
-					messaging:PublishAsync("GlobalGiveCurrency", { origin = origin, Amount = amount, Currency = currencyStr })
-				end)
-			else
-				local targetPlr = players:FindFirstChild(targetStr)
-				if targetPlr then
-					grantCurrency(targetPlr, amount, currencyStr)
-				end
-			end
-
-		elseif args[1] == "/res" then
-			local targetStr = args[2]
-			if targetStr and string.lower(targetStr) == "all" then
-				for _, plr in ipairs(players:GetPlayers()) do resetPlayer(plr) end
-			elseif targetStr then
-				local targetPlr = players:FindFirstChild(targetStr)
-				if targetPlr then
-					resetPlayer(targetPlr)
-				end
-			else
-				resetPlayer(player)
-			end
-		end
+	local imported = seed and seed.worlds
+	if imported == nil then
+		local data
+		if session.userId > 0 then data = oldTravel:GetAsync("u_"..session.userId) end
+		assert(data == nil or type(data) == "table","Invalid portal data")
+		imported = data and data.unlocked or {}
+		assert(validWorlds(imported),"Invalid portal list")
+	end
+	if session.leaving then return end
+	local profile = store:UpdateAsync(key,function(old)
+		if session.leaving then return nil end
+		local nextData = old or initial
+		assert(validate(nextData),"Profile changed")
+		if nextData.owner and nextData.owner ~= session.id and (nextData.expires or 0) > os.time() then return nil end
+		nextData.worlds = nextData.worlds or table.clone(imported)
+		nextData.owner = session.id
+		nextData.expires = os.time()+180
+		return nextData
 	end)
+	if profile and profile.owner == session.id then
+		return {values=profile.values,worlds=profile.worlds,trial=profile.trial}
+	end
 end
-
-players.PlayerAdded:Connect(join)
-for _, player in ipairs(players:GetPlayers()) do task.spawn(join, player) end
+local function write(session,state,release)
+	if not validValues(state.values) or not validWorlds(state.worlds) then return false end
+	local token = http:GenerateGUID(false)
+	for attempt=1,4 do
+		local ok,result = pcall(function()
+			return store:UpdateAsync(session.key,function(old)
+				if not validate(old) then return nil end
+				if old.owner ~= session.id then
+					if release and old.lastWrite == token and not old.owner then return old end
+					return nil
+				end
+				old.values = state.values
+				old.worlds = state.worlds
+				old.trial = state.trial
+				assert(validate(old),"Refusing invalid save")
+				old.lastWrite = token
+				old.revision = (old.revision or 0)+1
+				old.savedAt = os.time()
+				if release then
+					old.owner,old.expires = nil,nil
+				else
+					old.expires = os.time()+180
+				end
+				return old
+			end)
+		end)
+		if ok then return result ~= nil and result.lastWrite == token end
+		warn("Save failed",session.key,result)
+		if attempt < 4 then task.wait(attempt) end
+	end
+	return false
+end
+local function snapshot(player,session)
+	local state = table.clone(session.state)
+	if state.trial then state.trial = table.clone(state.trial) end
+	local current = state.trial or state
+	current.values = ledger.snapshot(player) or current.values
+	current.worlds = table.clone(current.worlds)
+	for _,portal in ipairs(portals) do
+		if portal.hasRequirements and player:GetAttribute("Portal_"..portal.id) then
+			current.worlds[portal.id] = true
+		end
+	end
+	return state
+end
+local function transition(state,mode,off)
+	if mode == "back" then
+		if not state.trial then return nil end
+		local previous = state.trial.off == true
+		state.trial = nil
+		return state,previous
+	end
+	if state.trial then off = state.trial.off == true end
+	state.trial = {
+		mode=mode,values=migrate(nil),off=off == true,
+		worlds=mode == "stats" and table.clone(state.worlds) or {}
+	}
+	return state,off == true
+end
+local function apply(player,state,first)
+	local current = state.trial or state
+	player:SetAttribute("ProfileMode",current.mode or "main")
+	player:SetAttribute("PassesPaused",current.mode == "new")
+	for _,portal in ipairs(portals) do
+		if portal.hasRequirements then
+			player:SetAttribute("Portal_"..portal.id,current.worlds[portal.id] == true)
+		end
+	end
+	local values = table.clone(current.values)
+	if first then
+		ledger.open(player,values)
+	else
+		ledger.replace(player,values)
+	end
+end
 local function finish(player)
 	local session = sessions[player]
-	if not session or session.final then return end
-	session.final = true
-	player:SetAttribute("EconomyReady", false)
-	save(session)
-	while session.busy do task.wait() end
+	if not session or session.leaving then return end
+	session.leaving = true
+	player:SetAttribute("EconomyReady",false)
+	while session.loading or session.writing do task.wait() end
+	if session.state and not session.uncertain then
+		local state = session.state
+		if session.opened then state = snapshot(player,session) end
+		if not write(session,state,true) then warn("Final save failed",session.key) end
+	end
+	ledger.close(player)
 	sessions[player] = nil
 end
+local function notice(player,message)
+	if player.Parent == players then event:FireClient(player,"ProfileNotice",message) end
+end
+local function home(player)
+	local char = player.Character
+	local target = workspace:FindFirstChild("World2PartBack")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if root and target and target:IsA("BasePart") then
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		char:PivotTo(target.CFrame*CFrame.new(0,3,0))
+		local sky = shared:FindFirstChild("ChangeSkyEvent")
+		if sky then sky:FireClient(player,"MainSky") end
+	end
+end
+local function switch(player,mode)
+	if not studio and player.Name ~= "4rwzk" then return end
+	local session = sessions[player]
+	if not session or not session.opened or session.leaving or closing or session.uncertain then return end
+	if session.switching or os.clock() < (session.nextCommand or 0) then return end
+	if mode == "back" and not session.state.trial then
+		notice(player,"Основной профиль уже активен")
+		return
+	end
+	session.switching = true
+	session.nextCommand = os.clock()+0.8
+	player:SetAttribute("EconomyReady",false)
+	while session.writing and not session.leaving do task.wait() end
+	if session.leaving or session.uncertain or closing then return end
+	session.writing = true
+	local ok,reason = pcall(function()
+		local candidate,off = transition(snapshot(player,session),mode,player:GetAttribute("BoostsOff"))
+		assert(candidate and write(session,candidate,false),"Profile change unconfirmed")
+		session.state = candidate
+		apply(player,candidate,false)
+		player:SetAttribute("BoostsOff",off)
+	end)
+	session.writing,session.switching = false,false
+	if not ok then
+		session.uncertain = true
+		warn("Profile switch failed",session.key,reason)
+		player:Kick("Could not confirm profile switch. Rejoin in a few minutes.")
+		return
+	end
+	if session.leaving or closing then return end
+	session.due = os.clock()+50
+	local moved,problem = pcall(home,player)
+	if not moved then warn(problem) end
+	player:SetAttribute("EconomyReady",true)
+	event:FireAllClients("Reset",player,config.Currencies)
+	notice(player,mode == "back" and "Основной профиль восстановлен" or mode == "new" and "Новый игрок • бонусы отключены • /backplr" or "Статистика обнулена • /backplr")
+end
+local function grantAll(currency,amount)
+	for _,player in ipairs(players:GetPlayers()) do ledger.grant(player,currency,amount) end
+end
+
+local function reset(player)
+	if ledger.reset(player) then event:FireAllClients("Reset",player,config.Currencies) end
+end
+
+local function command(player,text)
+	if player.Name ~= "4rwzk" then return end
+	local args = {}
+	for word in text:gmatch("%S+") do table.insert(args,word) end
+	local target = args[2]
+	local key = target and target:lower()
+	if args[1] == "/give" and target and table.find(config.Currencies,args[4]) then
+		local amount = decimal.parse(args[3])
+		if not amount or amount == "0" then return end
+		if key == "all" or key == "allgame" then
+			grantAll(args[4],amount)
+			if not studio and key == "allgame" then
+				local payload = {id=http:GenerateGUID(false),origin=origin,currency=args[4],amount=amount}
+				local ok,reason = pcall(messaging.PublishAsync,messaging,"AscensionGiveV3",payload)
+				if not ok then warn(reason) end
+			end
+		else
+			local recipient = players:FindFirstChild(target)
+			if recipient then ledger.grant(recipient,args[4],amount) end
+		end
+	elseif args[1] == "/res" then
+		if key == "all" then
+			for _,recipient in ipairs(players:GetPlayers()) do reset(recipient) end
+		else
+			local recipient = player
+			if target then recipient = players:FindFirstChild(target) end
+			if recipient then reset(recipient) end
+		end
+	end
+end
+
+local modern = chat.ChatVersion == Enum.ChatVersion.TextChatService
+local function dispatch(player,text)
+	local name = text:lower():match("^%s*(/%a+)%s*$")
+	local mode = commands[name]
+	if mode then switch(player,mode) end
+end
+if modern then
+	for alias in pairs(commands) do
+		local item = Instance.new("TextChatCommand")
+		item.Name = "Ascension_"..alias:sub(2)
+		item.PrimaryAlias = alias
+		item.AutocompleteVisible = false
+		item.Triggered:Connect(function(source,text)
+			local player = source and players:GetPlayerByUserId(source.UserId)
+			if player then dispatch(player,text) end
+		end)
+		item.Parent = chat
+	end
+end
+local function join(player)
+	if closing or sessions[player] or player.Parent ~= players then return end
+	local session = {key="UID_"..player.UserId,userId=player.UserId,id=http:GenerateGUID(false),loading=true}
+	sessions[player] = session
+	player:SetAttribute("EconomyReady",false)
+	for attempt=1,7 do
+		local ok,state = pcall(claim,session)
+		if ok and state then session.state = state break end
+		if session.leaving or closing then break end
+		if not ok then warn("Profile load failed",session.key,state) end
+		if attempt < 7 then task.wait(math.min(4,attempt)) end
+	end
+	session.loading = false
+	if session.leaving or closing then return end
+	if not session.state then
+		player:Kick(studio and "Studio save unavailable. Check API Services, Output and previous sessions." or "Save unavailable or already in use. Please rejoin in a few minutes.")
+		return
+	end
+	apply(player,session.state,true)
+	session.opened = true
+	session.due = os.clock()+45+math.random(0,10)
+	for _,portal in ipairs(portals) do
+		if portal.hasRequirements then
+			player:GetAttributeChangedSignal("Portal_"..portal.id):Connect(function()
+				if not session.leaving and session.due then session.due = math.min(session.due,os.clock()+2) end
+			end)
+		end
+	end
+	player.Chatted:Connect(function(text)
+		if not modern then dispatch(player,text) end
+		command(player,text)
+	end)
+	player:SetAttribute("EconomyReady",true)
+	if session.state.trial then
+		task.delay(3,function()
+			if sessions[player] == session and session.state.trial then
+				notice(player,"Активен тестовый профиль • /backplr для возврата")
+			end
+		end)
+	end
+end
+local function autosave(player,session)
+	if session.writing or session.leaving or session.switching or session.uncertain then return end
+	session.writing = true
+	local ok = write(session,snapshot(player,session),false)
+	session.writing = false
+	session.due = os.clock()+55
+	if not ok and not session.leaving then
+		session.uncertain = true
+		player:SetAttribute("EconomyReady",false)
+		player:Kick("Save connection lost. Please rejoin.")
+	end
+end
 players.PlayerRemoving:Connect(finish)
+players.PlayerAdded:Connect(join)
+for _,player in ipairs(players:GetPlayers()) do task.spawn(join,player) end
 game:BindToClose(function()
 	closing = true
-	for player in pairs(sessions) do task.spawn(finish, player) end
-	local deadline = os.clock() + 26
-	while next(sessions) and os.clock() < deadline do task.wait(0.1) end
+	local list = {}
+	for player in pairs(sessions) do table.insert(list,player) end
+	for _,player in ipairs(list) do task.spawn(finish,player) end
+	local untilTime = os.clock()+26
+	while next(sessions) and os.clock()<untilTime do task.wait(0.1) end
 end)
+if studio then print("Studio persistence: PlayerData_Studio_V3") end
 task.spawn(function()
-	while task.wait(120) and not closing do
-		for _, session in pairs(sessions) do
-			if not session.final then task.spawn(save, session) end
+	while task.wait(2) and not closing do
+		for player,session in pairs(sessions) do
+			if not session.leaving and session.due and os.clock() >= session.due and not session.writing then
+				task.spawn(autosave,player,session)
+			end
+		end
+		for id,expires in pairs(seen) do
+			if os.clock()>expires then seen[id] = nil end
 		end
 	end
 end)
-local subscribed, reason = pcall(function()
-	messaging:SubscribeAsync("GlobalGiveCurrency", function(message)
-		local data = message.Data
-		if type(data) ~= "table" or data.origin == origin then return end
-		for _, player in ipairs(players:GetPlayers()) do grantCurrency(player, data.Amount, data.Currency) end
+if studio then return end
+local ok,reason = pcall(function()
+	messaging:SubscribeAsync("AscensionGiveV3",function(message)
+		local payload = message.Data
+		if type(payload) ~= "table" or payload.origin == origin or type(payload.id) ~= "string" or seen[payload.id] then return end
+		if not decimal.valid(payload.amount) or not table.find(config.Currencies,payload.currency) then return end
+		seen[payload.id] = os.clock()+600
+		grantAll(payload.currency,payload.amount)
 	end)
 end)
-if not subscribed then warn(reason) end
+if not ok then warn(reason) end

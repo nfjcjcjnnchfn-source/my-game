@@ -1,0 +1,105 @@
+local shared = game:GetService("ReplicatedStorage")
+local config = require(shared:WaitForChild("GameConfig"))
+local decimal = require(shared:WaitForChild("AscensionDecimal"))
+local balance = require(shared:WaitForChild("AscensionBalance"))
+local ledger = {}
+local sessions = {}
+
+function ledger.open(player,values)
+	local folder = Instance.new("Folder")
+	folder.Name = "PlayerData"
+	local best = values.CashPeak
+	if not decimal.valid(best) or decimal.compare(values.Cash,best) > 0 then best = values.Cash end
+	values.CashPeak = best
+	folder:SetAttribute("CashPeak",best)
+	local stats = {}
+	for _,name in ipairs(config.Currencies) do
+		assert(decimal.valid(values[name]),name)
+		local stat = Instance.new("NumberValue")
+		stat.Name = name
+		stat.Value = decimal.number(values[name])
+		stat:SetAttribute("Exact",values[name])
+		stat.Parent = folder
+		stats[name] = stat
+	end
+	sessions[player] = {folder=folder,stats=stats,values=values}
+	folder.Parent = player
+end
+
+function ledger.snapshot(player)
+	local entry = sessions[player]
+	if entry then return table.clone(entry.values) end
+end
+
+function ledger.close(player)
+	sessions[player] = nil
+end
+
+local function commit(entry,updates)
+	for name,value in pairs(updates) do
+		if not entry.stats[name] or not decimal.valid(value) then return false end
+	end
+	for name,value in pairs(updates) do entry.values[name] = value end
+	if updates.Cash and decimal.compare(updates.Cash,entry.values.CashPeak) > 0 then
+		entry.values.CashPeak = updates.Cash
+		entry.folder:SetAttribute("CashPeak",updates.Cash)
+	end
+	for name,value in pairs(updates) do
+		local stat = entry.stats[name]
+		stat:SetAttribute("Exact",value)
+		stat.Value = decimal.number(value)
+	end
+	return true
+end
+
+function ledger.replace(player,values)
+	local entry = assert(sessions[player],"Missing ledger")
+	local updates = {}
+	for _,name in ipairs(config.Currencies) do
+		assert(decimal.valid(values[name]),name)
+		updates[name] = values[name]
+	end
+	local peak = values.CashPeak
+	if not peak or decimal.compare(updates.Cash,peak) > 0 then peak = updates.Cash end
+	entry.values.CashPeak = peak
+	entry.folder:SetAttribute("CashPeak",peak)
+	assert(commit(entry,updates),"Invalid ledger update")
+end
+
+function ledger.grant(player,name,amount)
+	local entry = sessions[player]
+	if not entry or not player:GetAttribute("EconomyReady") or not entry.stats[name] or not decimal.valid(amount) then return false end
+	local total = decimal.add(entry.values[name],amount)
+	return total ~= nil and commit(entry,{[name]=total})
+end
+
+function ledger.reset(player)
+	local entry = sessions[player]
+	if not entry or not player:GetAttribute("EconomyReady") then return false end
+	entry.values.CashPeak = "0"
+	entry.folder:SetAttribute("CashPeak","0")
+	local changes = {}
+	for _,name in ipairs(config.Currencies) do changes[name] = "0" end
+	return commit(entry,changes)
+end
+
+function ledger.press(player,pad)
+	local entry = sessions[player]
+	if not entry or not player:GetAttribute("EconomyReady") or not balance.allowed(player,pad) then return false end
+	local stats = entry.values
+	if not balance.afford(pad,stats[pad.source],stats.CashPeak) then return false end
+	local gain = balance.payout(pad,stats,balance.pass(player))
+	if not gain or gain == "0" then return false end
+	local total = decimal.add(stats[pad.award],gain)
+	if not total then return false end
+	local updates = {[pad.award]=total}
+	if pad.lane == 2 then
+		local left = decimal.sub(stats.Cash,pad.need)
+		if not left then return false end
+		updates.Cash = left
+	elseif pad.reset then
+		for _,name in ipairs(pad.reset) do updates[name] = "0" end
+	end
+	return commit(entry,updates)
+end
+return ledger

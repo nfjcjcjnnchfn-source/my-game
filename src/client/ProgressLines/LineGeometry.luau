@@ -1,0 +1,63 @@
+local geometry = {}
+
+local function vector(components)
+	return Vector3.new(components[1],components[2],components[3])
+end
+
+function geometry.decode(data)
+	local route = {
+		green=data.green,world=data.id:match("^(%d+)"),source = data.source, color = Color3.new(data.color[1],data.color[2],data.color[3]),
+		length = 0, value = 0, velocity = 0, target = 0, steps = {}, parts = {}
+	}
+	for i, raw in ipairs(data.segments) do
+		local a,b = vector(raw[1]),vector(raw[2])
+		local length = (b-a).Magnitude
+		local frame = CFrame.lookAt(a,b)
+		route.parts[i] = {start=route.length, length=length, frame=frame, width=raw[3], drawn=-1}
+		route.length = route.length+length
+	end
+	for i, step in ipairs(data.steps) do
+		route.steps[i] = {price=tonumber(step[1]), at=step[2]}
+	end
+	return route
+end
+
+function geometry.target(route, balance)
+	local steps = route.steps
+	local low, high = 1,#steps
+	while low <= high do
+		local mid = math.floor((low+high)*0.5)
+		if steps[mid].price <= balance then low = mid+1 else high = mid-1 end
+	end
+	local before, after = steps[high],steps[low]
+	local at, price = before and before.at or 0, before and before.price or 0
+	if not after then return at end
+	local fraction = math.clamp((balance-price)/(after.price-price),0,1)
+	return at+(after.at-at)*fraction
+end
+
+function geometry.step(route, dt, options)
+	local delta = route.value-route.target
+	if math.abs(delta) < 0.003 and math.abs(route.velocity) < 0.03 then
+		route.value,route.velocity = route.target,0
+		return
+	end
+	local rate = delta > 0 and options.recede or options.rise
+	local impulse = route.velocity+rate*delta
+	local decay = math.exp(-rate*dt)
+	local nextValue = route.target+(delta+impulse*dt)*decay
+	if nextValue <= 0 or nextValue >= route.length then
+		route.value = math.clamp(nextValue,0,route.length)
+		route.velocity = 0
+	else
+		route.value = nextValue
+		route.velocity = (route.velocity-rate*impulse*dt)*decay
+	end
+end
+
+function geometry.distance(segment, position)
+	local p = segment.frame:PointToObjectSpace(position)
+	local z = p.Z-math.clamp(p.Z,-segment.length,0)
+	return math.sqrt(p.X*p.X+p.Y*p.Y+z*z)
+end
+return geometry

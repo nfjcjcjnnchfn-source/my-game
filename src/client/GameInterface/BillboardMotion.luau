@@ -39,11 +39,18 @@ function motion.paint(view, fade, weight)
 			stroke.node.Transparency = 1 - opacity*stroke.style.opacity
 		end
 	end
-	if math.abs(view.weight-weight) > 0.006 or view.weight ~= weight and (weight == 0 or weight == 1) then
+	local now = os.clock()
+	if not view.sample or now >= view.sample or math.abs(weight-view.weight) > 0.05 then
+		view.sample = now+0.075
 		view.weight = weight
-		for _, stroke in ipairs(view.strokes) do
-			local width = stroke.style.width
-			stroke.node.Thickness = width + (math.min(1,width)-width)*weight
+		for _,stroke in ipairs(view.strokes) do
+			local parent = stroke.node.Parent
+			if parent then
+				local width = stroke.style.width
+				local height = (parent:IsA("TextLabel") or parent:IsA("TextButton")) and parent.TextBounds.Y or 0
+				local target = height > 0 and math.min(width,math.max(0.55,height*0.073)) or width*(1-0.65*weight)
+				if math.abs(stroke.node.Thickness-target) > 0.045 then stroke.node.Thickness = target end
+			end
 		end
 	end
 end

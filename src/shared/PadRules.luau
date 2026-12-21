@@ -1,73 +1,55 @@
 local shared = game:GetService("ReplicatedStorage")
 local config = require(shared:WaitForChild("GameConfig"))
+local decimal = require(shared:WaitForChild("AscensionDecimal"))
+local balance = require(shared:WaitForChild("AscensionBalance"))
 local rules = {}
+local params = setmetatable({}, {__mode="k"})
 local currencies = {}
-local params = setmetatable({}, {__mode = "k"})
+for i,name in ipairs(config.Currencies) do currencies[name] = i end
 
-for index, name in ipairs(config.Currencies) do
-	currencies[name] = index
-end
-
-function rules.valid(value)
-	return type(value) == "number" and value >= 0 and value < math.huge
-end
-
-local function amount(value)
-	if value == nil or value == "" then return 0 end
-	if type(value) == "number" then return value end
-	if type(value) ~= "string" then return nil end
-	local raw = string.lower((value:gsub("[%s,]", "")))
-	local number, suffix = raw:match("^(%d+%.?%d*)(%a*)$")
-	local scale = suffix == "" and 1 or config.SuffixMap[suffix]
-	if number and scale then return tonumber(number) * scale end
+function rules.valid(n)
+	return type(n) == "number" and n >= 0 and n < 1e301
 end
 
 function rules.read(part)
 	if not part or part.Name ~= "Button" or not part:IsA("BasePart") then return end
-	local node = part
-	local values = {}
-	while node and node ~= workspace do
-		for _, key in ipairs({"Earn", "For", "ForValue", "Requires"}) do
-			if values[key] == nil then
-				local child = node:FindFirstChild(key)
-				if child and child:IsA("ValueBase") then values[key] = child.Value end
-			end
-		end
-		if currencies[node.Name] then break end
-		node = node.Parent
-	end
+	local node = part.Parent
+	while node and node ~= workspace and not currencies[node.Name] do node = node.Parent end
 	if not node or node == workspace then return end
 	local award = node.Name
-	local earn = amount(values.Earn)
-	local cost = amount(values.ForValue)
-	local threshold = amount(values.Requires)
-	local source = values.For
-	if source == "" then source = nil end
-	if not rules.valid(earn) or earn == 0 or not rules.valid(cost) or not rules.valid(threshold) then return end
-	if source and not currencies[source] then return end
-	local reset = config.ResetsOnAward[award]
-	if reset then
-		if not source or not table.find(reset, source) then return end
-		if threshold == 0 then threshold = cost end
-		if threshold == 0 then return end
-		cost = 0
-	elseif cost > 0 then
-		threshold = 0
-		if not source or award == source then return end
-	elseif award ~= "Cash" then
-		return
+	local lane = currencies[award]
+	local index = part:GetAttribute("EconomyTier")
+	local world = part:GetAttribute("ButtonWorld")
+	if not index or (world ~= 1 and world ~= 2) then return end
+	local source = config.Currencies[math.max(1,lane-1)]
+	local earn = part:FindFirstChild("Earn")
+	local price = part:FindFirstChild(lane == 2 and "ForValue" or "Requires")
+	local currency = part:FindFirstChild("For")
+	if not earn or not earn:IsA("ValueBase") then return end
+	if lane > 1 and (not currency or not currency:IsA("StringValue") or currency.Value ~= source) then return end
+	local amount = decimal.parse(earn.Value)
+	local need
+	if price and price:IsA("ValueBase") then
+		need = decimal.parse(price.Value)
+	elseif not price and lane == 1 and index == 1 then
+		need = "0"
 	end
-	return {award = award, earn = earn, cost = cost, source = source or "Cash", threshold = threshold, reset = reset}
+	if not amount or amount == "0" or not need or (need == "0" and (lane ~= 1 or index ~= 1)) then return end
+	if index and (type(index) ~= "number" or index < 1 or index%1 ~= 0) then return end
+	local value = decimal.number(need)
+	return {world=world,index=index, lane=lane, award=award, source=source, amount=amount, earn=decimal.number(amount),
+		need=need, cost=lane == 2 and value or 0, threshold=lane ~= 2 and value or 0, reset=config.ResetsOnAward[award]}
 end
 
-function rules.canUse(data, pad)
+function rules.canUse(data,pad)
 	if not data or not pad then return false end
+	local player = data.Parent
+	if not player or not player:GetAttribute("EconomyReady") or not balance.allowed(player,pad) then return false end
 	local source = data:FindFirstChild(pad.source)
-	if not source or not rules.valid(source.Value) or source.Value < pad.cost then return false end
-	local required = pad.reset and source or data:FindFirstChild("Cash")
-	return required ~= nil and required.Value >= pad.threshold
+	local exact = source and source:GetAttribute("Exact")
+	local best = data:GetAttribute("CashPeak")
+	return exact ~= nil and balance.afford(pad,exact,best)
 end
-
 function rules.support(character)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local body = character and character:FindFirstChildOfClass("Humanoid")

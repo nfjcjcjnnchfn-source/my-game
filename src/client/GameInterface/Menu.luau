@@ -219,6 +219,7 @@ return function(rootGui)
 	local teleportBtnFrame = playerGui:FindFirstChild("TeleportF", true)
 	local hasTeleportPass = false
 	local function setTeleportAccess(has)
+		has = has and not player:GetAttribute("PassesPaused")
 		hasTeleportPass = has
 		if teleportBtnFrame then teleportBtnFrame.Visible = has and not currentPanel end
 	end
@@ -344,12 +345,12 @@ return function(rootGui)
 	end
 
 	local notifGen = 0
-	local function showNotification(text)
+	local function showNotification(text,info)
 		notifGen = notifGen + 1
 		local myGen = notifGen
-		playSoundId(sndCancel)
+		if not info then playSoundId(sndCancel) end
 		notification.Text = text
-		notification.TextColor3 = errorColor
+		notification.TextColor3 = info and Color3.fromRGB(102,231,255) or errorColor
 		notification.Position = notifBasePos
 		setInstant(notifTargets, 1)
 		notification.Visible = true
@@ -371,9 +372,9 @@ return function(rootGui)
 		{ frame = "G1", passId = gamepassId, teleport = true,
 			label = "Remote Teleport", color = Color3.fromRGB(56, 126, 255) },
 		{ frame = "G2", passId = 1898474288,
-			label = "2X All",          color = Color3.fromRGB(255, 191, 0) },
+			label = "~2x Progress",          color = Color3.fromRGB(255, 191, 0) },
 		{ frame = "G3", passId = 1899980196,
-			label = "5X All",          color = Color3.fromRGB(235, 95, 205) },
+			label = "~5x Progress",          color = Color3.fromRGB(235, 95, 205) },
 		{ frame = "G4", passId = 1899806275,
 			label = "+25 Speed",       color = Color3.fromRGB(109, 193, 119) },
 	}
@@ -388,7 +389,7 @@ return function(rootGui)
 		btn.AutoButtonColor = false
 		btn.Interactable = false
 		btn.BackgroundColor3 = ownedColor
-		if card.buyLabel then card.buyLabel.Text = "Owned" end
+		if card.buyLabel then card.buyLabel.Text = player:GetAttribute("PassesPaused") and "Paused" or "Owned" end
 		if card.buyStroke then card.buyStroke.Thickness = 3 end
 	end
 
@@ -434,6 +435,60 @@ return function(rootGui)
 		end)
 	end
 
+	local function showOffer(card,buy)
+		local config = require(game:GetService("ReplicatedStorage"):WaitForChild("AscensionBalance"))
+		local id = card.passId == 1898474288 and 2 or 5
+		local other = id == 2 and 1899980196 or 1898474288
+		if player:GetAttribute("HasGamepass_"..other) then id = 10 end
+		local factors = config.passes[id]
+		if mainGui:FindFirstChild("BoostPreview") then return end
+		local frame = Instance.new("Frame")
+		frame.Name = "BoostPreview"
+		frame.AnchorPoint = Vector2.new(0.5,0.5)
+		frame.Position = UDim2.fromScale(0.5,0.5)
+		frame.Size = UDim2.fromScale(0.78,0.68)
+		frame.BackgroundColor3 = Color3.fromRGB(25,33,57)
+		frame.ZIndex = 200
+		frame.Active = true
+		local size = Instance.new("UISizeConstraint")
+		size.MaxSize = Vector2.new(470,320)
+		size.Parent = frame
+		local function decorate(item)
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0,12)
+			corner.Parent = item
+		end
+		decorate(frame)
+		local function text(class,label,x,y,w,h)
+			local item = Instance.new(class)
+			item.Position = UDim2.fromScale(x,y)
+			item.Size = UDim2.fromScale(w,h)
+			item.Font = Enum.Font.GothamBold
+			item.TextColor3 = Color3.new(1,1,1)
+			item.TextScaled = true
+			item.Text = label
+			item.ZIndex = 201
+			item.BackgroundTransparency = 1
+			item.Parent = frame
+			return item
+		end
+		text("TextLabel","Estimated "..id.."x progression",0.05,0.06,0.9,0.11)
+		text("TextLabel","Final bonuses after purchase",0.08,0.21,0.84,0.07)
+		text("TextLabel",("Cash ×%g    Prestige ×%g\nMega ×%g    Super ×%g    Ultra ×%g"):format(table.unpack(factors)),0.05,0.31,0.9,0.25)
+		text("TextLabel","Completion time depends on how you play.",0.06,0.6,0.88,0.065)
+		for index,name in ipairs({"Cancel","Continue"}) do
+			local item = text("TextButton",name,0.06+(index-1)*0.46,0.75,0.42,0.16)
+			item.BackgroundTransparency = 0
+			item.BackgroundColor3 = index == 1 and Color3.fromRGB(76,88,119) or Color3.fromRGB(45,146,101)
+			decorate(item)
+			item.Activated:Connect(function()
+				frame:Destroy()
+				if index == 2 and not card.owns then buy() end
+			end)
+		end
+		frame.Parent = mainGui
+	end
+
 	local function bindCard(def)
 		local frame = shopFrame:FindFirstChild(def.frame, true)
 		if not frame then
@@ -444,6 +499,14 @@ return function(rootGui)
 		if not btnObj or not btnObj:IsA("GuiButton") then
 			warn("[Shop] В " .. def.frame .. " нет кнопки Buy (GuiButton)")
 			return
+		end
+		if def.frame == "G2" or def.frame == "G3" then
+			for _, item in ipairs(frame:GetDescendants()) do
+				if item:IsA("TextLabel") or item:IsA("TextButton") then
+					local raw = item.Text:lower():gsub("%s+","")
+					if raw:match("^[25]xall") or raw:match("^x[25]all") then item.Text = def.label end
+				end
+			end
 		end
 		local buyBtn = btnObj
 		local buyLabel = buyBtn:FindFirstChildWhichIsA("TextLabel", true)
@@ -466,11 +529,15 @@ return function(rootGui)
 		setupBuyButtonFX(card)
 
 		buyBtn.Activated:Connect(function()
-			if card.owns then return end
+			if card.owns or player:GetAttribute("PassesPaused") then return end
 			playSound(clickSound)
 			if card.playClickAnim then card.playClickAnim() end
-			closePanel(panelByKey["Shop"])
-			marketplaceService:PromptGamePassPurchase(player, def.passId)
+			local function buy()
+				if player:GetAttribute("PassesPaused") then return end
+				closePanel(panelByKey["Shop"])
+				marketplaceService:PromptGamePassPurchase(player,def.passId)
+			end
+			if def.frame == "G2" or def.frame == "G3" then showOffer(card,buy) else buy() end
 		end)
 
 		task.spawn(function()
@@ -500,9 +567,25 @@ return function(rootGui)
 	end)
 
 	local passAttr = "HasGamepass_" .. gamepassId
-	if player:GetAttribute(passAttr) == true then setTeleportAccess(true) end
-	player:GetAttributeChangedSignal(passAttr):Connect(function()
-		if player:GetAttribute(passAttr) == true then setTeleportAccess(true) end
+	local function syncPasses()
+		local paused = player:GetAttribute("PassesPaused") == true
+		local card = cardByPass[gamepassId]
+		setTeleportAccess(player:GetAttribute(passAttr) == true or (card and card.owns) or false)
+		if paused then
+			local preview = mainGui:FindFirstChild("BoostPreview")
+			if preview then preview:Destroy() end
+			if currentPanel == panelByKey["Teleport"] then closePanel(currentPanel) end
+		end
+		for _,item in pairs(cardByPass) do
+			item.buyBtn.Interactable = not paused and not item.owns
+			if item.owns and item.buyLabel then item.buyLabel.Text = paused and "Paused" or "Owned" end
+		end
+	end
+	player:GetAttributeChangedSignal(passAttr):Connect(syncPasses)
+	player:GetAttributeChangedSignal("PassesPaused"):Connect(syncPasses)
+	syncPasses()
+	game:GetService("ReplicatedStorage"):WaitForChild("ButtonEvent").OnClientEvent:Connect(function(action,text)
+		if action == "ProfileNotice" then showNotification(text,true) end
 	end)
 
 	gamepassBuy.Visible = false
