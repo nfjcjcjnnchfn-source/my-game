@@ -125,7 +125,8 @@ return function()
 			price.AnchorPoint=Vector2.zero
 			price.Position=UDim2.fromScale(0.03,0.68)
 			price.Size=UDim2.fromScale(0.94,0.27)
-			if pad.lane==3 or pad.lane==4 then
+			price.AutoLocalize=false
+			if pad.lane>1 then
 				price.Text="For "..display(pad.need,true).." "..pad.source:gsub("(%l)(%u)","%1 %2")
 			end
 		end
@@ -161,32 +162,46 @@ return function()
 	local groups={}
 	local paletteOff=Color3.fromRGB(44,51,68)
 	local transition=TweenInfo.new(0.24,Enum.EasingStyle.Sine,Enum.EasingDirection.Out)
-	local originals=setmetatable({},{__mode="k"})
 	local function prepareSurface(part)
-		local surface=originals[part]
-		if not surface then
-			local color=part.Color
-			surface={color=color,dim=color:Lerp(paletteOff,0.52)}
-			originals[part]=surface
-		end
-		return surface
+		local shell=part:FindFirstChild("Base")
+		local cap=shell and shell:FindFirstChild("Cap")
+		local ring=cap and cap:FindFirstChild("Ring")
+		if not cap or not ring then return end
+		local tint=part.Color
+		return {
+			cap=cap,ring=ring,color=tint,dim=tint:Lerp(paletteOff,0.62),
+			accent=tint:Lerp(Color3.new(1,1,1),0.57),
+			muted=tint:Lerp(paletteOff,0.38),
+			top=cap:GetAttribute("Rest51"),rim=ring:GetAttribute("Rest51")
+		}
+	end
+	local function pressSurface(button,info,amount)
+		local surface=info.surface
+		if not surface or info.depth==amount or not surface.top or not surface.rim then return end
+		if not surface.cap.Parent or not surface.ring.Parent then return end
+		info.depth=amount
+		local origin=button.CFrame-Vector3.new(0,amount*0.075,0)
+		surface.cap.CFrame=origin*surface.top
+		surface.ring.CFrame=origin*surface.rim
 	end
 	local function illuminate(button,info,enabled,animate)
-		local material=enabled and Enum.Material.Neon or Enum.Material.SmoothPlastic
-		if button.Material~=material then button.Material=material end
+		local surface=info.surface
+		if not surface then return end
+		local cap,ring=surface.cap,surface.ring
+		if not cap.Parent or not ring.Parent then return end
 		if info.lit==enabled and (animate or not info.tween) then return end
 		local changed=info.lit~=nil and info.lit~=enabled
 		info.lit=enabled
-		if info.tween then
-			info.tween:Cancel()
-			info.tween=nil
-		end
-		local color=enabled and info.surface.color or info.surface.dim
+		if info.tween then info.tween:Cancel() info.tween=nil end
+		local material=enabled and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		cap.Material=material
+		ring.Material=material
+		ring.Color=enabled and surface.accent or surface.muted
 		if animate and changed and enabled then
-			info.tween=tweens:Create(button,transition,{Color=color})
+			info.tween=tweens:Create(cap,transition,{Color=surface.color})
 			info.tween:Play()
-		elseif button.Color~=color then
-			button.Color=color
+		else
+			cap.Color=enabled and surface.color or surface.dim
 		end
 	end
 	local function untrack(part,info)
@@ -244,6 +259,7 @@ return function()
 			info.untilTime = previous.untilTime
 		end
 		info.surface=prepareSurface(part)
+		pressSurface(part,info,info.track.value)
 		track(part,info)
 		if gui then
 			info.base = previous and previous.gui == gui and previous.base or gui.StudsOffset
@@ -258,7 +274,7 @@ return function()
 						info.priceLabel=label
 						if pad.lane == 1 and pad.index > 1 then
 							info.costLabel = label
-							info.costText = "(Requires "..part.Requires.Value.." Cash)"
+							info.costText = "(Requires "..display(pad.need,true).." Cash)"
 						end
 					end
 				end
@@ -284,9 +300,9 @@ return function()
 	local queued = {}
 	local function changed(item)
 		if item.Name=="BaseReward49" then return end
-		if item.Name ~= "Button" and not item:IsA("ValueBase") and not item:IsA("BillboardGui") and not item:IsA("TextLabel") and not item:IsA("UIStroke") and not item:IsA("UIGradient") then return end
-		local part = item:IsA("BasePart") and item or item:FindFirstAncestorWhichIsA("BasePart")
-		if not part or part.Name ~= "Button" or queued[part] then return end
+		if item.Name ~= "Button" and not item:IsA("MeshPart") and not item:IsA("ValueBase") and not item:IsA("BillboardGui") and not item:IsA("TextLabel") and not item:IsA("UIStroke") and not item:IsA("UIGradient") then return end
+		local part = item.Name=="Button" and item or item:FindFirstAncestor("Button")
+		if not part or not part:IsA("BasePart") or part:GetAttribute("Ascension51")~=true or queued[part] then return end
 		queued[part] = true
 		task.defer(function()
 			queued[part] = nil
@@ -302,7 +318,14 @@ return function()
 	end
 	workspace.DescendantAdded:Connect(changed)
 	workspace.DescendantRemoving:Connect(function(item)
-		if item:IsA("ParticleEmitter") and item.Name == "Main" then
+		if item:IsA("MeshPart") then
+			local button=item:FindFirstAncestor("Button")
+			local info=button and pads[button]
+			if info and info.surface and (item==info.surface.cap or item==info.surface.ring) then
+				if info.tween then info.tween:Cancel() info.tween=nil end
+				info.surface=nil
+			end
+		elseif item:IsA("ParticleEmitter") and item.Name == "Main" then
 			local button = item:FindFirstAncestorWhichIsA("BasePart")
 			local info = button and pads[button]
 			if info then info.socket,info.emitters,info.on = nil,nil,nil end
@@ -311,10 +334,10 @@ return function()
 			pads[item],nearby[item] = nil,nil
 		end
 	end)
-	local group = workspace:FindFirstChild("Buttons")
-	local scope = group and group:FindFirstChild("Pads") or workspace
+	local group = workspace:WaitForChild("Buttons")
+	local scope = group:WaitForChild("Pads")
 	for _, item in ipairs(scope:GetDescendants()) do
-		if item.Name == "Button" and item:IsA("BasePart") then register(item) end
+		if item.Name == "Button" and item:IsA("BasePart") and item:GetAttribute("Ascension51")==true then register(item) end
 	end
 
 	local rgb = Color3.fromRGB
@@ -601,6 +624,7 @@ return function()
 			if info then
 				local phase=advanceRows(info,part==focused,dt)
 				local amount = motion.advance(info.track, part == standing and pressed, dt)
+				pressSurface(part,info,amount)
 				updateView(part,info,camera,amount)
 				if phase==0 and amount == 0 and (part ~= standing or not pressed) then moving[part] = nil end
 			else

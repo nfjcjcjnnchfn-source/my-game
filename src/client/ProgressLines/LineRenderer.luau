@@ -90,6 +90,24 @@ local function draw(segment,route,position)
 	if segment.tip and segment.tip.Transparency < 1 then segment.tip.Transparency = 1 end
 end
 
+local violet=Color3.fromRGB(175,125,255)
+local rose=Color3.fromRGB(255,170,236)
+local function shimmer(route)
+	local now=os.clock()
+	if route.nextTint and now<route.nextTint then return end
+	route.nextTint=now+1/30
+	local phase=now*(math.pi/4)
+	for _,segment in ipairs(route.nearby) do
+		if segment.drawn>0 and segment.body then
+			local angle=phase-segment.start*0.006
+			local hue=0.5+0.5*math.sin(angle)
+			local mix=0.17+0.055*math.cos(angle)
+			local color=route.color:Lerp(violet:Lerp(rose,hue),mix)
+			segment.body.Color=color
+		end
+	end
+end
+
 function renderer.update(route, dt, position, scan)
 	if scan then renderer.scan(route,position) end
 	if not route.nearby or #route.nearby==0 then
@@ -97,11 +115,16 @@ function renderer.update(route, dt, position, scan)
 		return
 	end
 	local moving = route.value ~= route.target or route.velocity ~= 0
-	if not moving and not scan and route.lastDraw==route.value then return end
+	local glow=route.source=="SuperPrestige"
+	if not moving and not scan and route.lastDraw==route.value then
+		if glow and route.value>0 then shimmer(route) end
+		return
+	end
 	if moving then geometry.step(route,dt,options) end
 	route.lastDraw=route.value
 	for _,segment in ipairs(route.nearby) do
 		draw(segment,route,position)
 	end
+	if glow and route.value>0 then shimmer(route) end
 end
 return renderer

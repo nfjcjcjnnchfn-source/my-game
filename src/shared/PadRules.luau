@@ -76,17 +76,14 @@ function rules.support(character)
 	local hit = workspace:Raycast(root.Position, Vector3.new(0, -height - 0.32, 0), options)
 	if not hit or hit.Normal.Y < 0.75 or hit.Distance < height - 0.55 then return end
 	local part = hit.Instance
-	if part.Name ~= "Button" then return end
-	if part:IsA("UnionOperation") then
-		local p = part.CFrame:PointToObjectSpace(hit.Position)
-		local size = part.Size
-		local x, y, z = 2*p.X/size.X, 2*p.Y/size.Y, 2*p.Z/size.Z
-		local radius
-		if size.X < math.min(size.Y,size.Z)*0.3 then radius = y*y + z*z
-		elseif size.Y < math.min(size.X,size.Z)*0.3 then radius = x*x + z*z
-		elseif size.Z < math.min(size.X,size.Y)*0.3 then radius = x*x + y*y end
-		if radius and radius > 1 then return end
-	end
+	if part.Name ~= "Button" or part:GetAttribute("Ascension51")~=true then return end
+	if not part:IsA("Part") or part.Shape~=Enum.PartType.Cylinder or not part.Anchored then return end
+	local p=part.CFrame:PointToObjectSpace(hit.Position)
+	local size=part.Size
+	if math.abs(p.X-size.X*0.5)>0.035 then return end
+	local y,z=p.Y*2/size.Y,p.Z*2/size.Z
+	if y*y+z*z>0.9604 then return end
+	if math.abs(hit.Distance-height)>0.24 then return end
 	return part
 end
 
