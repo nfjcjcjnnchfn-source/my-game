@@ -62,6 +62,74 @@ return function()
 	local decimal = require(shared:WaitForChild("AscensionDecimal"))
 	local balance = require(shared:WaitForChild("AscensionBalance"))
 	local values = {}
+	local config = require(shared:WaitForChild("GameConfig"))
+	local function display(raw,exact)
+		local unit=math.max(0,math.floor((#raw-7)/3))
+		local scale=6+3*unit
+		local padded=string.rep("0",math.max(0,scale+1-#raw))..raw
+		local split=#padded-scale
+		local whole=padded:sub(1,split)
+		local fraction=padded:sub(split+1)
+		if not exact then
+			local places=unit>0 and 1 or 2
+			if whole=="0" and raw~="0" then
+				places=math.max(places,fraction:find("[1-9]") or 2)
+			end
+			local digits=whole..fraction:sub(1,places)
+			if fraction:sub(places+1,places+1)>="5" then
+				digits=tostring(tonumber(digits)+1)
+				digits=string.rep("0",math.max(0,places+1-#digits))..digits
+			end
+			whole=digits:sub(1,-places-1)
+			fraction=digits:sub(-places)
+			if whole=="1000" then
+				unit=unit+1
+				whole,fraction="1",""
+			end
+		end
+		fraction=fraction:gsub("0+$","")
+		local suffix=unit==0 and "" or config.Suffixes[unit] or ("e"..tostring(unit*3))
+		return whole..(fraction=="" and "" or "."..fraction)..suffix
+	end
+	local function caption(raw,title)
+		return "+"..display(raw).." "..title
+	end
+	local function layout(info,gui)
+		local gain=info.gainLabel
+		if not gain then return end
+		local pad=info.pad
+		local base=gui:FindFirstChild("BaseReward49")
+		if not base then
+			base=Instance.new("TextLabel")
+			base.Name="BaseReward49"
+			base.BackgroundTransparency=1
+			base.FontFace=gain.FontFace
+			base.TextScaled=true
+			base.TextColor3=Color3.fromRGB(222,233,248)
+			base.TextStrokeTransparency=0.18
+			base.TextStrokeColor3=Color3.fromRGB(10,15,22)
+			base.AutoLocalize=false
+			base.ZIndex=gain.ZIndex
+			base.Parent=gui
+		end
+		gui.Size=UDim2.fromScale(17.5,3.7)
+		gain.AnchorPoint=Vector2.zero
+		gain.Position=UDim2.fromScale(0,0)
+		gain.Size=UDim2.fromScale(1,0.39)
+		base.Size=UDim2.fromScale(0.9,0.245)
+		base.Position=UDim2.fromScale(0.05,0.402)
+		info.baseLabel=base
+		base.Text="Base: "..caption(pad.amount,info.title)
+		local price=info.priceLabel
+		if price then
+			price.AnchorPoint=Vector2.zero
+			price.Position=UDim2.fromScale(0.03,0.68)
+			price.Size=UDim2.fromScale(0.94,0.27)
+			if pad.lane==3 or pad.lane==4 then
+				price.Text="For "..display(pad.need,true).." "..pad.source:gsub("(%l)(%u)","%1 %2")
+			end
+		end
+	end
 	local signKeys = {"Prestige","MegaPrestige","SuperPrestige","UltraPrestige"}
 	local previousPass,revision,factors = 0,0
 	local function updateSigns(data,position)
@@ -72,7 +140,6 @@ return function()
 			local stat = data:FindFirstChild(key)
 			local value = stat and stat:GetAttribute("Exact")
 			if not value then return end
-			if key == "Prestige" or key == "MegaPrestige" then value = value == "0" and "0" or "1" end
 			if values[key] ~= value then values[key] = value dirty = true end
 		end
 		if dirty then
@@ -85,46 +152,126 @@ return function()
 				local amount = balance.reward(info.pad,factors)
 				if amount then
 					info.revision = revision
-					info.gainLabel.Text = "+"..decimal.format(decimal.number(amount)).." "..info.title
+					info.gainLabel.Text = caption(amount,info.title)
 				end
 			end
 
 		end
 	end
+	local groups={}
+	local paletteOff=Color3.fromRGB(44,51,68)
+	local transition=TweenInfo.new(0.24,Enum.EasingStyle.Sine,Enum.EasingDirection.Out)
+	local originals=setmetatable({},{__mode="k"})
+	local function prepareSurface(part)
+		local surface=originals[part]
+		if not surface then
+			local color=part.Color
+			surface={color=color,dim=color:Lerp(paletteOff,0.52)}
+			originals[part]=surface
+		end
+		return surface
+	end
+	local function illuminate(button,info,enabled,animate)
+		local material=enabled and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		if button.Material~=material then button.Material=material end
+		if info.lit==enabled and (animate or not info.tween) then return end
+		local changed=info.lit~=nil and info.lit~=enabled
+		info.lit=enabled
+		if info.tween then
+			info.tween:Cancel()
+			info.tween=nil
+		end
+		local color=enabled and info.surface.color or info.surface.dim
+		if animate and changed and enabled then
+			info.tween=tweens:Create(button,transition,{Color=color})
+			info.tween:Play()
+		elseif button.Color~=color then
+			button.Color=color
+		end
+	end
+	local function untrack(part,info)
+		if not info then return end
+		local group=groups[info.pad.source]
+		if group then group.buttons[part]=nil end
+		if info.tween then info.tween:Cancel() info.tween=nil end
+	end
+	local function track(part,info)
+		local name=info.pad.source
+		local group=groups[name]
+		if not group then
+			group={buttons={}}
+			groups[name]=group
+		end
+		group.buttons[part]=info
+		group.dirty=true
+		local data=player:GetAttribute("EconomyReady") and player:FindFirstChild("PlayerData")
+		illuminate(part,info,rules.canUse(data,info.pad)==true,false)
+	end
+	local lastData,lastWorld,lastFinal
+	local function refreshLights(data)
+		local world=player:GetAttribute("Portal_"..balance.worldPortal)
+		local final=balance.finalPortal~="" and player:GetAttribute("Portal_"..balance.finalPortal)
+		local reset=data~=lastData or world~=lastWorld or final~=lastFinal
+		lastData,lastWorld,lastFinal=data,world,final
+		for name,group in pairs(groups) do
+			local stat=data and data:FindFirstChild(name)
+			local value=stat and stat:GetAttribute("Exact")
+			if reset or group.dirty or group.value~=value then
+				group.value,group.dirty=value,false
+				for button,info in pairs(group.buttons) do
+					local enabled=value~=nil and value~=false and balance.allowed(player,info.pad) and balance.afford(info.pad,value)
+					illuminate(button,info,enabled,nearby[button]==info)
+				end
+			end
+		end
+	end
 	local function register(part)
+		local previous=pads[part]
+		untrack(part,previous)
 		local pad = rules.read(part)
 		if not pad then
-			local previous = pads[part]
+			if previous or part:GetAttribute("EconomyTier")~=nil then
+				illuminate(part,{surface=prepareSurface(part)},false,false)
+			end
 			if previous and previous.gui then previous.gui.Enabled = false end
 			pads[part],nearby[part] = nil,nil
 			return
 		end
-		local previous = pads[part]
 		local gui = part:FindFirstChildWhichIsA("BillboardGui")
 		local info = {pad = pad, gui = gui, track = previous and previous.track or motion.track()}
 		if previous then
 			info.on,info.emitters,info.socket = previous.on,previous.emitters,previous.socket
 			info.untilTime = previous.untilTime
-			if previous.tween then previous.tween:Cancel() end
 		end
-		info.color = previous and previous.color or part.Color
-		info.material = previous and previous.material or (part.Material == Enum.Material.Neon and Enum.Material.SmoothPlastic or part.Material)
+		info.surface=prepareSurface(part)
+		track(part,info)
 		if gui then
 			info.base = previous and previous.gui == gui and previous.base or gui.StudsOffset
 			gui.MaxDistance = 140
 			if not previous or gui ~= previous.gui then gui.Enabled = false end
 			for _,label in ipairs(gui:GetDescendants()) do
-				if label:IsA("TextLabel") then
+				if label:IsA("TextLabel") and label.Name~="BaseReward49" then
 					if label.Text:match("^%s*%+") then
 						info.gainLabel = label
 						info.title = pad.award:gsub("(%l)(%u)","%1 %2")
-					elseif pad.lane == 1 and pad.index > 1 then
-						info.costLabel = label
-						info.costText = "(Requires "..part.Requires.Value.." Cash)"
+					else
+						info.priceLabel=label
+						if pad.lane == 1 and pad.index > 1 then
+							info.costLabel = label
+							info.costText = "(Requires "..part.Requires.Value.." Cash)"
+						end
 					end
 				end
 			end
+			layout(info,gui)
 			info.view = motion.capture(gui)
+			info.phase=previous and previous.phase or 0
+			for i,row in ipairs(info.view.labels) do
+				if row.node==info.baseLabel then
+					table.remove(info.view.labels,i)
+					break
+				end
+			end
 			if pad.award == "UltraPrestige" then
 				for _, node in ipairs(gui:GetDescendants()) do
 					if node:IsA("UIGradient") and node.Parent:IsA("TextLabel") then animate(node,part) end
@@ -136,6 +283,7 @@ return function()
 	end
 	local queued = {}
 	local function changed(item)
+		if item.Name=="BaseReward49" then return end
 		if item.Name ~= "Button" and not item:IsA("ValueBase") and not item:IsA("BillboardGui") and not item:IsA("TextLabel") and not item:IsA("UIStroke") and not item:IsA("UIGradient") then return end
 		local part = item:IsA("BasePart") and item or item:FindFirstAncestorWhichIsA("BasePart")
 		if not part or part.Name ~= "Button" or queued[part] then return end
@@ -159,7 +307,7 @@ return function()
 			local info = button and pads[button]
 			if info then info.socket,info.emitters,info.on = nil,nil,nil end
 		elseif pads[item] then
-			if pads[item].tween then pads[item].tween:Cancel() end
+			untrack(item,pads[item])
 			pads[item],nearby[item] = nil,nil
 		end
 	end)
@@ -283,6 +431,60 @@ return function()
 	local moving = {}
 	local run = game:GetService("RunService")
 
+	local dwell=0.2
+	local function contact()
+		local target,origin,started,active
+		return function(part,position,now)
+			if not part or not position then
+				target,origin,started,active=nil,nil,nil,nil
+				return nil
+			end
+			if target~=part then
+				target,origin,started,active=part,position,now,nil
+			elseif not active then
+				local x,z=position.X-origin.X,position.Z-origin.Z
+				if x*x+z*z>0.16 then
+					origin,started=position,now
+				elseif now-started>=dwell then
+					active=target
+				end
+			end
+			return active
+		end
+	end
+	local settle=contact()
+	local focused
+	local function ease(x)
+		x=math.clamp(x,0,1)
+		return x*x*(3-2*x)
+	end
+	local function advanceRows(info,active,dt)
+		local phase=info.phase or 0
+		if (active and phase==1) or (not active and phase==0) then return phase end
+		local step=math.min(dt,0.05)
+		phase=math.clamp(phase+(active and step/0.235 or -step/0.27),0,1)
+		info.phase=phase
+		return phase
+	end
+	local function paintRows(info,opacity)
+		local base=info.baseLabel
+		if not base then return end
+		local phase=info.phase or 0
+		if info.drawnPhase~=phase then
+			info.drawnPhase=phase
+			local price=info.priceLabel
+			if price then
+				local lift=ease((phase-0.23)/0.77)
+				price.Position=UDim2.fromScale(0.03,0.68-0.278*lift)
+			end
+		end
+		local alpha=opacity*(1-ease(phase/0.56))
+		if alpha==info.drawnAlpha then return end
+		info.drawnAlpha=alpha
+		base.TextTransparency=1-alpha
+		base.TextStrokeTransparency=1-0.82*alpha
+	end
+
 	local function updateView(button, info, camera, amount)
 		local gui = info.gui
 		if not gui or not gui.Parent then return end
@@ -307,7 +509,9 @@ return function()
 			if gui.Enabled then gui.Enabled = false end
 			return
 		end
-		motion.paint(info.view,1-(1-far)*(1-0.45*amount),math.clamp((distance-40)/90,0,1))
+		local opacity=(1-far)*(1-0.45*amount)
+		paintRows(info,opacity)
+		motion.paint(info.view,1-opacity,math.clamp((distance-40)/90,0,1))
 		if not gui.Enabled then gui.Enabled = true end
 	end
 
@@ -315,6 +519,7 @@ return function()
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		local part = data and rules.support(char)
 		standing = part and pads[part] and part or nil
+		focused=settle(standing,root and root.Position,now)
 		current = standing and pads[standing]
 		if current and not rules.canUse(data, current.pad) then current = nil end
 		if current ~= previous then since, previous = now, current end
@@ -322,42 +527,35 @@ return function()
 		if earning then
 			if not hum.IsPlaying then hum:Play() end
 		elseif hum.IsPlaying then hum:Stop() end
-		particles(root,earning and now-since >= 0.2 and current.pad.award or nil)
+		particles(root,earning and now-since >= dwell and current.pad.award or nil)
 	end
 
+	local scanPosition
 	local function stylePads(position, now, data)
-		if now >= nextScan then
+		if now >= nextScan or not scanPosition or (position-scanPosition).Magnitude>32 then
+			scanPosition=position
 			nextScan = now + 0.12
 			for button, info in pairs(pads) do
-				if (position-button.Position).Magnitude < 175 then
+				local offset=position-button.Position
+				if offset:Dot(offset) < (nearby[button] and 32400 or 27225) then
 					nearby[button] = info
 				elseif nearby[button] then
-					setEmitters(button, nearby[button], false)
+					setEmitters(button,info,false)
+					if info.tween then illuminate(button,info,info.lit,false) end
 					if info.gui then info.gui.Enabled = false end
 					nearby[button] = nil
 				end
 			end
 		end
+		refreshLights(data)
 		for button, info in pairs(nearby) do
-			local available = rules.canUse(data, info.pad) == true
+			local available=info.lit
 			if info.costLabel and info.unlocked ~= available then
 				info.unlocked = available
 				info.costLabel.Text = available and "Unlocked" or info.costText
 			end
-			local on = current == info or now < (info.untilTime or 0)
-			if info.pad.lane == 1 and not available then on = false end
-			setEmitters(button, info, on)
-			local material = (on or available) and Enum.Material.Neon or info.material
-			if button.Material ~= material then button.Material = material end
-			local enabled = material == Enum.Material.Neon
-			if enabled ~= info.lit then
-				info.lit = enabled
-				if info.tween then info.tween:Cancel() end
-				local color = info.color
-				info.tween = game:GetService("TweenService"):Create(button,TweenInfo.new(0.38,Enum.EasingStyle.Sine),{Color=enabled and color or color:Lerp(Color3.fromRGB(55,60,78),0.38)})
-				info.tween:Play()
-			end
-
+			local on=available and (current==info or now<(info.untilTime or 0))
+			setEmitters(button,info,on)
 		end
 	end
 
@@ -370,6 +568,7 @@ return function()
 		if char ~= character then
 			character = char
 			standing, current, previous = nil, nil, nil
+			focused=settle(nil,nil,now)
 			nextSample = 0
 			motion.player = motion.track()
 		end
@@ -377,7 +576,11 @@ return function()
 			nextSample = now + 1/60
 			sample(now, char, data)
 		end
-		if standing and not pads[standing] then standing,current = nil,nil end
+		if standing and not pads[standing] then
+			standing,current=nil,nil
+			focused=settle(nil,nil,now)
+		end
+		if focused then moving[focused]=true end
 		local pressed = current ~= nil or standing and pads[standing] and now < (pads[standing].untilTime or 0)
 		motion.advance(motion.player, pressed, dt)
 		if pressed then
@@ -385,7 +588,7 @@ return function()
 			nearby[standing] = pads[standing]
 		end
 		local position = camera.CFrame.Position
-		if now >= nextStyle then
+		if now >= nextStyle or data~=lastData or (scanPosition and (position-scanPosition).Magnitude>32) then
 			nextStyle = now + 0.08
 			stylePads(position, now, data)
 			updateSigns(data,position)
@@ -396,9 +599,10 @@ return function()
 		for part in pairs(moving) do
 			local info = pads[part]
 			if info then
+				local phase=advanceRows(info,part==focused,dt)
 				local amount = motion.advance(info.track, part == standing and pressed, dt)
 				updateView(part,info,camera,amount)
-				if amount == 0 and (part ~= standing or not pressed) then moving[part] = nil end
+				if phase==0 and amount == 0 and (part ~= standing or not pressed) then moving[part] = nil end
 			else
 				moving[part] = nil
 			end

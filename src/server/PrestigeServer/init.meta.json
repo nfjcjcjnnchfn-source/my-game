@@ -1,5 +1,8 @@
 {
   "properties": {
+    "ExplorerIconContent": {
+      "Content": "None"
+    },
     "IconTint": {
       "Color3": [
         0.0,
@@ -9,9 +12,6 @@
     },
     "SerializedOverrides": {
       "BinaryString": ""
-    },
-    "ExplorerIconContent": {
-      "Content": "None"
     }
   }
 }

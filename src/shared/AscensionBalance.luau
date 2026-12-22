@@ -86,36 +86,54 @@ function balance.pass(player)
 	if player:GetAttribute("PassesPaused") or player:GetAttribute("BoostsOff") then return 1 end
 	return (player:GetAttribute("HasGamepass_1898474288") and 2 or 1)*(player:GetAttribute("HasGamepass_1899980196") and 5 or 1)
 end
-local function snap(value)
-	if not value or value == "0" then return value end
-	local zeros = 4+3*math.max(0,math.floor((#value-7)/3))
-	local head = tonumber(value:sub(1,#value-zeros))
-	if #value <= zeros then return value end
-	local rounded = math.floor((head+tonumber(value:sub(#value-zeros+1,#value-zeros+1))/10)/5+0.5)*5
-	if rounded == 0 then return value end
-	local raw = tostring(rounded)..string.rep("0",zeros)
-	if decimal.valid(raw) then return raw end
+local function decades(raw)
+	if raw=="0" then return 0 end
+	local count=math.min(12,#raw)
+	return math.max(0,#raw-count-6+math.log10(tonumber(raw:sub(1,count))))
 end
-local first = {100,25,10,3,1}
-function balance.boosts(stats,pass)
-	local n = math.clamp(#stats.UltraPrestige-6,0,#balance.tiers)
-	local group = n == 0 and 0 or n <= 22 and 1+math.floor((n-1)/3) or 8+math.floor((n-22)/2)
-	local factors = table.clone(balance.passes[pass])
-	if stats.Prestige ~= "0" then factors[1] = factors[1]*1.25 end
-	if stats.MegaPrestige ~= "0" then factors[1] = factors[1]*1.5 end
-	if stats.SuperPrestige ~= "0" then
-		local raw = stats.SuperPrestige
-		local digits = math.min(8,#raw)
-		local decades = math.max(0,#raw-digits-6+math.log10(tonumber(raw:sub(1,digits))))
-		local growth = decades/(decades+12)
-		factors[1] = factors[1]*(2+0.6*growth)
-		factors[2] = factors[2]*(1.5+0.3*growth)
-		factors[3] = factors[3]*(1.35+0.2*growth)
+
+local function curve(raw,half)
+	local x=decades(raw)
+	return x/(x+half)
+end
+
+local ultra={7,10,14,20}
+local function encode(multiplier,power)
+	while multiplier>2900 do
+		multiplier=multiplier*0.5
+		power=power+1
 	end
-	for i=1,5 do
-		local exponent = i == 5 and 0 or math.max(0,(i == 1 and n or group)-1)
-		local factor = factors[i]*(n > 0 and first[i] or 1)
-		factors[i] = {math.floor(factor*10000+0.5),exponent}
+	return {math.floor(multiplier*10000+0.5),power}
+end
+
+function balance.boosts(stats,pass)
+	local factors=table.clone(balance.passes[pass])
+	if stats.Prestige~="0" then
+		local p=curve(stats.Prestige,15)
+		factors[1]=factors[1]*(1.25+1.85*p)
+	end
+	if stats.MegaPrestige~="0" then
+		local m=curve(stats.MegaPrestige,12)
+		factors[1]=factors[1]*(1.45+0.85*m)
+		factors[2]=factors[2]*(1.8+5.2*m)
+	end
+	if stats.SuperPrestige~="0" then
+		local s=curve(stats.SuperPrestige,12)
+		factors[1]=factors[1]*(1.55+0.8*s)
+		factors[2]=factors[2]*(2+2.6*s)
+		factors[3]=factors[3]*(2.5+9*s)
+	end
+	local power=0
+	if stats.UltraPrestige~="0" then
+		local x=decades(stats.UltraPrestige)
+		local stages=math.min(x,52)/4
+		if x>52 then stages=stages+3*(x-52)/(x-28) end
+		power=math.floor(stages)
+		local fraction=2^(stages-power)
+		for lane=1,4 do factors[lane]=factors[lane]*ultra[lane]*fraction end
+	end
+	for lane=1,5 do
+		factors[lane]=encode(factors[lane],lane<5 and power or 0)
 	end
 	return factors
 end
@@ -128,10 +146,15 @@ function balance.reward(pad,factors)
 		value = decimal.scale(value,2^shift,0)
 		remaining = remaining-shift
 	end
-	return snap(value)
+	return value
 end
 function balance.payout(pad,stats,pass)
 	return balance.reward(pad,balance.boosts(stats,pass))
+end
+function balance.requirement(lane,raw)
+	if lane==3 then return decimal.scale(raw,12,-1) end
+	if lane==4 then return decimal.scale(raw,125,-2) end
+	return raw
 end
 function balance.afford(pad,value)
 	return decimal.compare(value,pad.need) >= 0

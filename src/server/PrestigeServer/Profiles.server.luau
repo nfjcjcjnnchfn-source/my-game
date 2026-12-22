@@ -413,7 +413,7 @@ local function switch(player,mode)
 	if not session or not session.opened or session.leaving or closing or session.uncertain then return end
 	if session.switching or os.clock() < (session.nextCommand or 0) then return end
 	if mode == "back" and not session.state.trial then
-		notice(player,"Основной профиль уже активен")
+		notice(player,"Your main profile is already active.")
 		return
 	end
 	session.switching = true
@@ -443,7 +443,7 @@ local function switch(player,mode)
 	if not moved then warn(problem) end
 	player:SetAttribute("EconomyReady",true)
 	event:FireAllClients("Reset",player,config.Currencies)
-	notice(player,mode == "back" and "Основной профиль восстановлен" or mode == "new" and "Новый игрок • бонусы отключены • /backplr" or "Статистика обнулена • /backplr")
+	notice(player,mode == "back" and "Your main profile has been restored." or mode == "new" and "New player mode. Game passes paused. Use /backplr to return." or "Test stats reset. Use /backplr to return.")
 end
 local function grantAll(currency,amount)
 	for _,player in ipairs(players:GetPlayers()) do ledger.grant(player,currency,amount) end
@@ -569,7 +569,7 @@ local function join(player)
 	if session.state.trial then
 		task.delay(3,function()
 			if sessions[player] == session and session.state.trial then
-				notice(player,"Активен тестовый профиль • /backplr для возврата")
+				notice(player,"Test profile active. Use /backplr to return.")
 			end
 		end)
 	end

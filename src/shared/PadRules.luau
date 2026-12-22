@@ -36,6 +36,8 @@ function rules.read(part)
 	end
 	if not amount or amount == "0" or not need or (need == "0" and (lane ~= 1 or index ~= 1)) then return end
 	if index and (type(index) ~= "number" or index < 1 or index%1 ~= 0) then return end
+	need = balance.requirement(lane,need)
+	if not need then return end
 	local value = decimal.number(need)
 	return {world=world,index=index, lane=lane, award=award, source=source, amount=amount, earn=decimal.number(amount),
 		need=need, cost=lane == 2 and value or 0, threshold=lane ~= 2 and value or 0, reset=config.ResetsOnAward[award]}

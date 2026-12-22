@@ -1,25 +1,8 @@
 {
   "properties": {
-    "BackgroundColor3": [
-      0.5882353186607361,
-      0.9254902601242065,
-      0.5607843399047852
-    ],
-    "SerializedOverrides": {
-      "BinaryString": ""
-    },
+    "Text": "",
     "BorderSizePixel": 0.0,
-    "FontFace": {
-      "family": "rbxasset://fonts/families/SourceSansPro.json",
-      "weight": "Regular",
-      "style": "Normal",
-      "cachedFaceId": "rbxasset://fonts/SourceSansPro-Regular.ttf"
-    },
-    "TextColor3": [
-      0.0,
-      0.0,
-      0.0
-    ],
+    "ZIndex": 3.0,
     "Size": {
       "UDim2": [
         [
@@ -32,17 +15,15 @@
         ]
       ]
     },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
     "TextSize": 14.0,
     "BorderColor3": [
       0.0,
       0.0,
       0.0
     ],
-    "ZIndex": 3.0,
-    "Text": "",
-    "Sink": {
-      "Enum": 1
-    },
     "Position": {
       "UDim2": [
         [
@@ -54,6 +35,25 @@
           0
         ]
       ]
+    },
+    "TextColor3": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Sink": {
+      "Enum": 1
+    },
+    "BackgroundColor3": [
+      0.5882353186607361,
+      0.9254902601242065,
+      0.5607843399047852
+    ],
+    "FontFace": {
+      "family": "rbxasset://fonts/families/SourceSansPro.json",
+      "weight": "Regular",
+      "style": "Normal",
+      "cachedFaceId": "rbxasset://fonts/SourceSansPro-Regular.ttf"
     }
   },
   "className": "TextButton"
