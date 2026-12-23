@@ -146,6 +146,30 @@ return function(rootGui)
 		local screenGui = playerGui:WaitForChild(screenGuiName)
 		local frame     = screenGui:WaitForChild(frameName)
 		pingLabel       = screenGui:WaitForChild(pingLabelName)
+		if not frame:FindFirstChild("RebirthShake") then
+			local toggle=Instance.new("TextButton")
+			toggle.Name="RebirthShake"
+			toggle.AnchorPoint=Vector2.new(0.5,0)
+			toggle.Position=UDim2.fromScale(0.5,1.025)
+			toggle.Size=UDim2.fromScale(0.64,0.105)
+			toggle.Font=Enum.Font.GothamBold
+			toggle.TextScaled=true
+			toggle.TextColor3=Color3.new(1,1,1)
+			toggle.ZIndex=frame.ZIndex+5
+			Instance.new("UICorner",toggle).CornerRadius=UDim.new(0.24,0)
+			local function draw()
+				local off=player:GetAttribute("NoRebirthShake")
+				toggle.Text=off and "Camera shake: OFF" or "Camera shake: ON"
+				toggle.BackgroundColor3=off and Color3.fromRGB(89,96,124) or Color3.fromRGB(41,122,174)
+			end
+			draw()
+			toggle.Activated:Connect(function()
+				player:SetAttribute("NoRebirthShake",not player:GetAttribute("NoRebirthShake"))
+				draw()
+				playClick()
+			end)
+			toggle.Parent=frame
+		end
 
 		for _, cfg in ipairs(buttons) do
 			local button = frame:WaitForChild(cfg.name)

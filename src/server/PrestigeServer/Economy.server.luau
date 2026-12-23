@@ -40,11 +40,19 @@ market.PromptGamePassPurchaseFinished:Connect(function(player, id, paid)
 	if paid and passes[id] then own(player, id) end
 end)
 
+local function cancel(player,session)
+	if session.since then
+		event:FireClient(player,"ArcCancel",session.part,nil,session.character)
+		session.since=nil
+	end
+end
+
 local function step(player,session,now)
 	local character=player.Character
 	local data=player:GetAttribute("EconomyReady") and player:FindFirstChild("PlayerData")
 	local part=data and rules.support(character)
 	if session.character~=character or part~=session.part then
+		cancel(player,session)
 		session.character=character
 		session.part=part
 		session.pad=part and rules.read(part)
@@ -55,15 +63,21 @@ local function step(player,session,now)
 	local pad=session.pad
 	local active=not session.consumed and rules.canUse(data,pad)
 	if not active then
-		session.since=nil
+		cancel(player,session)
 		session.running=false
 	elseif pad.reset then
-		session.since=session.since or now
+		if not session.since then
+			session.since=now
+			local duration=balance.hold[pad.lane]
+			event:FireClient(player,"ArcStart",part,duration,character,workspace:GetServerTimeNow()+duration)
+		end
 		if now-session.since>=balance.hold[pad.lane] then
 			if ledger.press(player,pad) then
 				session.consumed=true
 				event:FireClient(player,"MegaBought",part,pad.award,character)
 				event:FireAllClients("Reset",player,pad.reset)
+			else
+				cancel(player,session)
 			end
 			active=false
 			session.since=nil

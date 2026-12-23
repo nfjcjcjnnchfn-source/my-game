@@ -4,9 +4,15 @@ local function vector(components)
 	return Vector3.new(components[1],components[2],components[3])
 end
 
+local colors={
+	MegaPrestige=Color3.fromRGB(255,48,56),
+	SuperPrestige=Color3.fromRGB(255,188,32),
+	UltraPrestige=Color3.fromRGB(217,77,255)
+}
+
 function geometry.decode(data)
 	local route = {
-		green=data.green,world=data.id:match("^(%d+)"),source = data.source, color = Color3.new(data.color[1],data.color[2],data.color[3]),
+		green=data.green,world=data.id:match("^(%d+)"),source = data.source, color = colors[data.id:match("/([^/]+)$")] or Color3.new(data.color[1],data.color[2],data.color[3]),
 		length = 0, value = 0, velocity = 0, target = 0, steps = {}, parts = {}
 	}
 	for i, raw in ipairs(data.segments) do

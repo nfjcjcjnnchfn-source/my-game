@@ -57,7 +57,6 @@ return function()
 		return item
 	end
 	local hum = sound("14810387808", true)
-	local success = sound("80736831159506", false)
 	local pads, nearby = {}, {}
 	local decimal = require(shared:WaitForChild("AscensionDecimal"))
 	local balance = require(shared:WaitForChild("AscensionBalance"))
@@ -122,6 +121,7 @@ return function()
 		base.Text="Base: +"..display(pad.amount,true).." "..info.title
 		local price=info.priceLabel
 		if price then
+			price.Visible=pad.lane~=1 or pad.need~="0"
 			price.AnchorPoint=Vector2.zero
 			price.Position=UDim2.fromScale(0.03,0.68)
 			price.Size=UDim2.fromScale(0.94,0.27)
@@ -133,6 +133,7 @@ return function()
 			end
 		end
 	end
+	local illuminate
 	local signKeys = {"Prestige","MegaPrestige","SuperPrestige","UltraPrestige"}
 	local previousPass,revision,factors = 0,0
 	local function updateSigns(data,position)
@@ -155,7 +156,14 @@ return function()
 				local amount = balance.reward(info.pad,factors)
 				if amount then
 					info.revision = revision
-					info.gainLabel.Text = caption(amount,info.title)
+					local low=info.pad.lane>=3 and decimal.compare(amount.."000",values[info.pad.award])<0
+					info.gainLabel.Text=caption(amount,info.title)..(low and "  |  Low Gain" or "")
+					if low~=(info.lowGain==true) then
+						info.lowGain=low
+						local enabled=info.lit
+						info.lit=nil
+						illuminate(button,info,enabled,false)
+					end
 				end
 			end
 
@@ -164,46 +172,91 @@ return function()
 	local groups={}
 	local paletteOff=Color3.fromRGB(44,51,68)
 	local transition=TweenInfo.new(0.24,Enum.EasingStyle.Sine,Enum.EasingDirection.Out)
-	local function prepareSurface(part)
+	local white=Color3.new(1,1,1)
+	local colors={
+		MegaPrestige=Color3.fromRGB(255,37,43),
+		SuperPrestige=Color3.fromRGB(255,187,24),
+		UltraPrestige=Color3.fromRGB(216,60,255)
+	}
+	local accents={
+		MegaPrestige=Color3.fromRGB(255,104,104),
+		SuperPrestige=Color3.fromRGB(255,230,107),
+		UltraPrestige=Color3.fromRGB(245,154,255)
+	}
+	local function prepareSurface(part,award)
 		local shell=part:FindFirstChild("Base")
 		local cap=shell and shell:FindFirstChild("Cap")
-		local ring=cap and cap:FindFirstChild("Ring")
-		if not cap or not ring then return end
-		local tint=part.Color
-		return {
-			cap=cap,ring=ring,color=tint,dim=tint:Lerp(paletteOff,0.62),
-			accent=tint:Lerp(Color3.new(1,1,1),0.57),
-			muted=tint:Lerp(paletteOff,0.38),
-			top=cap:GetAttribute("Rest51"),rim=ring:GetAttribute("Rest51")
-		}
+		if not cap then return end
+		local tint=colors[award] or part.Color
+		local surface={cap=cap,parts={},rest={},color=tint,dim=tint:Lerp(paletteOff,0.62),
+			accent=tint:Lerp(white,0.57),muted=tint:Lerp(paletteOff,0.38)}
+		local function add(mesh)
+			local offset=mesh and mesh:GetAttribute("Rest51")
+			if not offset then return false end
+			table.insert(surface.parts,mesh)
+			table.insert(surface.rest,offset)
+			return true
+		end
+		if not add(cap) then return end
+		surface.ring=cap:FindFirstChild("Ring")
+		if surface.ring then
+			if not add(surface.ring) then return end
+		else
+			surface.arcs={}
+			surface.gems={}
+			for i=1,4 do
+				local arc=cap:FindFirstChild("Ring"..i)
+				local gem=cap:FindFirstChild("Gem"..i)
+				if not add(arc) or not add(gem) then return end
+				surface.arcs[i],surface.gems[i]=arc,gem
+			end
+		end
+		return surface
 	end
 	local function pressSurface(button,info,amount)
 		local surface=info.surface
-		if not surface or info.depth==amount or not surface.top or not surface.rim then return end
-		if not surface.cap.Parent or not surface.ring.Parent then return end
+		if not surface or info.depth==amount then return end
 		info.depth=amount
 		local origin=button.CFrame-Vector3.new(0,amount*0.075,0)
-		surface.cap.CFrame=origin*surface.top
-		surface.ring.CFrame=origin*surface.rim
+		for i,mesh in ipairs(surface.parts) do
+			if mesh.Parent then mesh.CFrame=origin*surface.rest[i] end
+		end
 	end
-	local function illuminate(button,info,enabled,animate)
+	local function paint(mesh,color,lit)
+		if not mesh.Parent then return end
+		local material=lit and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		if mesh.Material~=material then mesh.Material=material end
+		if mesh.Color~=color then mesh.Color=color end
+	end
+	local function idle(surface,enabled)
+		if surface.ring then
+			paint(surface.ring,enabled and surface.accent or surface.muted,enabled)
+			return
+		end
+		surface.low=enabled and surface.color:Lerp(paletteOff,0.45) or surface.dim
+		for i=1,4 do
+			paint(surface.arcs[i],surface.low,false)
+			paint(surface.gems[i],surface.low,false)
+		end
+	end
+	illuminate=function(button,info,enabled,animate)
 		local surface=info.surface
-		if not surface then return end
-		local cap,ring=surface.cap,surface.ring
-		if not cap.Parent or not ring.Parent then return end
+		if not surface or not surface.cap.Parent then return end
 		if info.lit==enabled and (animate or not info.tween) then return end
 		local changed=info.lit~=nil and info.lit~=enabled
 		info.lit=enabled
 		if info.tween then info.tween:Cancel() info.tween=nil end
-		local material=enabled and Enum.Material.Neon or Enum.Material.SmoothPlastic
-		cap.Material=material
-		ring.Material=material
-		ring.Color=enabled and surface.accent or surface.muted
+		local cap=surface.cap
+		cap.Material=enabled and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		idle(surface,enabled)
+		local color=enabled and surface.color or surface.dim
+		if surface.arcs and enabled then color=color:Lerp(paletteOff,info.lowGain and 0.46 or 0.16) end
+		surface.home=color
 		if animate and changed and enabled then
-			info.tween=tweens:Create(cap,transition,{Color=surface.color})
+			info.tween=tweens:Create(cap,transition,{Color=color})
 			info.tween:Play()
 		else
-			cap.Color=enabled and surface.color or surface.dim
+			cap.Color=color
 		end
 	end
 	local function untrack(part,info)
@@ -266,7 +319,7 @@ return function()
 			info.on,info.emitters,info.socket = previous.on,previous.emitters,previous.socket
 			info.untilTime = previous.untilTime
 		end
-		info.surface=prepareSurface(part)
+		info.surface=prepareSurface(part,pad.award)
 		pressSurface(part,info,info.track.value)
 		track(part,info)
 		if gui then
@@ -280,7 +333,7 @@ return function()
 						info.title = pad.award:gsub("(%l)(%u)","%1 %2")
 					else
 						info.priceLabel=label
-						if pad.lane == 1 and pad.index > 1 then
+						if pad.lane == 1 and pad.need~="0" then
 							info.costLabel = label
 							info.costText=pad.need=="0" and "World 2" or "(Requires "..display(pad.need,true).." Cash)"
 						end
@@ -329,7 +382,7 @@ return function()
 		if item:IsA("MeshPart") then
 			local button=item:FindFirstAncestor("Button")
 			local info=button and pads[button]
-			if info and info.surface and (item==info.surface.cap or item==info.surface.ring) then
+			if info and info.surface and table.find(info.surface.parts,item) then
 				if info.tween then info.tween:Cancel() info.tween=nil end
 				info.surface=nil
 			end
@@ -438,10 +491,251 @@ return function()
 		if #emitters == 3 or not on then info.on = on end
 	end
 	player.CharacterRemoving:Connect(release)
-	event.OnClientEvent:Connect(function(action,part,section,source)
-		if action == "MegaBought" then
-			if source and source ~= player.Character then return end
-			success:Play()
+	local service=game:GetService("SoundService")
+	local voices={}
+	local bank={}
+	local lineSound="rbxassetid://74527796801453"
+	local finalSound="rbxassetid://116607390360374"
+	local function voice(id)
+		local sound=Instance.new("Sound")
+		sound.Name=id==lineSound and "RebirthArc" or "RebirthComplete"
+		sound.SoundId=id
+		sound.Parent=service
+		table.insert(voices,sound)
+		return sound
+	end
+	for i=1,6 do bank[i]=voice(i<=4 and lineSound or finalSound) end
+	task.spawn(function()
+		local ok,err=pcall(function() game:GetService("ContentProvider"):PreloadAsync(bank) end)
+		if not ok then warn(err) end
+	end)
+	local function play(id,volume,speed)
+		local sound
+		for _,item in ipairs(voices) do
+			if item.SoundId==id and not item.IsPlaying and not item:GetAttribute("Busy") then
+				sound=item
+				break
+			end
+		end
+		if not sound then
+			if #voices>=24 then return end
+			sound=voice(id)
+		end
+		sound:SetAttribute("Busy",true)
+		sound.Volume=volume
+		sound.PlaybackSpeed=speed
+		sound.TimePosition=0
+		sound:Play()
+		task.delay(0.4,function()
+			if sound.Parent then sound:SetAttribute("Busy",nil) end
+		end)
+	end
+	local impulses={0.0026,0.0049,0.0079,0.0122}
+	local levels={0.5,0.66,0.83,1.0}
+	local pitches={0.85,0.98,1.12,1.28}
+	local highlights={
+		MegaPrestige=Color3.fromRGB(255,212,227),
+		SuperPrestige=Color3.fromRGB(255,249,202),
+		UltraPrestige=Color3.fromRGB(173,255,251)
+	}
+	local shakeTime,amplitude=0,0
+	local lastCamera,clean,shifted
+	local function restoreCamera()
+		if lastCamera and lastCamera==workspace.CurrentCamera and lastCamera.CFrame==shifted then
+			lastCamera.CFrame=clean
+		end
+		lastCamera=nil
+	end
+	local standing,zoom
+	local vr=game:GetService("VRService")
+	local function bounds(lo,hi)
+		if lo>player.CameraMaxZoomDistance then
+			player.CameraMaxZoomDistance=hi
+			player.CameraMinZoomDistance=lo
+		else
+			player.CameraMinZoomDistance=lo
+			player.CameraMaxZoomDistance=hi
+		end
+	end
+	local function releaseZoom()
+		if not zoom then return end
+		local previous=zoom
+		zoom=nil
+		bounds(previous.min,previous.max)
+	end
+	local function validView(camera)
+		local char=player.Character
+		local subject=camera and camera.CameraSubject
+		return not vr.VREnabled and camera and camera.CameraType==Enum.CameraType.Custom
+			and player.CameraMode~=Enum.CameraMode.LockFirstPerson
+			and char and subject and subject:IsA("Humanoid") and subject.Parent==char and subject.Health>0
+	end
+	local function focus(state,lane,now)
+		local camera=workspace.CurrentCamera
+		if not validView(camera) then return end
+		if zoom and (zoom.camera~=camera or zoom.subject~=camera.CameraSubject) then releaseZoom() end
+		if not zoom then
+			local distance=(camera.CFrame.Position-camera.Focus.Position).Magnitude
+			local lo,hi=player.CameraMinZoomDistance,player.CameraMaxZoomDistance
+			if distance<1.2 or hi<=lo then return end
+			distance=math.clamp(distance,lo,hi)
+			zoom={camera=camera,subject=camera.CameraSubject,min=lo,max=hi,home=distance,value=distance}
+		end
+		zoom.owner=state
+		zoom.from=zoom.value
+		zoom.to=math.min(zoom.home,math.max(zoom.min,2.5,zoom.home*(0.82-0.05*(lane-3))))
+		zoom.start=now
+		zoom.span=0.34
+		zoom.done=nil
+		bounds(zoom.value,zoom.value)
+	end
+	local function pullBack(state)
+		if not zoom or zoom.owner~=state then return end
+		zoom.owner=nil
+		zoom.from=zoom.value
+		zoom.to=zoom.home
+		zoom.start=os.clock()
+		zoom.span=0.26
+		zoom.done=nil
+	end
+	local function updateCamera()
+		restoreCamera()
+		if not zoom then return end
+		local camera=workspace.CurrentCamera
+		if zoom.done or camera~=zoom.camera or not validView(camera) or camera.CameraSubject~=zoom.subject then
+			releaseZoom()
+			return
+		end
+		local t=math.clamp((os.clock()-zoom.start)/zoom.span,0,1)
+		local value=zoom.from+(zoom.to-zoom.from)*t*t*(3-2*t)
+		if value~=zoom.value then
+			zoom.value=value
+			bounds(value,value)
+		end
+		if t==1 and not zoom.owner then zoom.done=true end
+	end
+	local run=game:GetService("RunService")
+	run:BindToRenderStep("RebirthClear62",Enum.RenderPriority.Camera.Value-1,updateCamera)
+	run:BindToRenderStep("RebirthShake62",Enum.RenderPriority.Camera.Value+3,function()
+		local camera=workspace.CurrentCamera
+		local u=(os.clock()-shakeTime)/0.145
+		if u>=1 or amplitude==0 or not validView(camera) or player:GetAttribute("NoRebirthShake") then return end
+		local envelope=amplitude*math.sin(math.pi*u)^2
+		clean=camera.CFrame
+		camera.CFrame=clean*CFrame.Angles(envelope*math.sin(8*u),envelope*0.46*math.sin(11*u),0)
+		shifted=camera.CFrame
+		lastCamera=camera
+	end)
+	local active={}
+	local function finish(part,success)
+		local state=active[part]
+		if not state then return end
+		if state.success or state.ending and not success then return end
+		pullBack(state)
+		state.ending=os.clock()
+		state.success=success
+		amplitude=0
+	end
+	local function start(part,duration,deadline)
+		if not part then return end
+		local previous=active[part]
+		if previous then
+			pullBack(previous)
+			if previous.surface then
+				idle(previous.surface,pads[part] and pads[part].lit)
+				previous.surface.cap.Color=previous.surface.home
+			end
+		end
+		local now=os.clock()
+		local age=math.clamp(workspace:GetServerTimeNow()-deadline+duration,0,0.12)
+		for other,state in pairs(active) do
+			if other~=part and not state.ending then finish(other,false) end
+		end
+		active[part]={began=now-age,duration=duration,count=0}
+	end
+	local function smooth(t)
+		t=math.clamp(t,0,1)
+		return t*t*(3-2*t)
+	end
+	local function advanceEffects(now)
+		for part,state in pairs(active) do
+			local info=pads[part]
+			local surface=info and info.surface
+			local elapsed=now-state.began
+			if not state.ending then
+				if standing==part and info and player:GetAttribute("EconomyReady") then
+					state.left=nil
+					if not state.started and elapsed>=0.08 then
+						state.started=true
+						focus(state,info.pad.lane,now)
+						if info.tween then info.tween:Cancel() info.tween=nil end
+					end
+				else
+					state.left=state.left or now
+					if now-state.left>=0.055 then finish(part,false) end
+				end
+				if elapsed>state.duration+0.45 then finish(part,false) end
+			end
+			local tail=state.ending and now-state.ending or 0
+			local span=state.success and 0.42 or 0.19
+			if not part.Parent or tail>=span or elapsed>state.duration+2 then
+				pullBack(state)
+				if surface and surface.arcs then
+					idle(surface,info.lit)
+					surface.cap.Color=surface.home
+				end
+				active[part]=nil
+			elseif surface and surface.arcs then
+				state.surface=surface
+				local low=surface.low or surface.dim
+				local bright=accents[info.pad.award] or white
+				local gem=highlights[info.pad.award] or white
+				local fade=state.ending and smooth((tail-(state.success and 0.16 or 0))/(span-(state.success and 0.16 or 0))) or 0
+				if state.started then
+					local depth=smooth((elapsed-0.08)/0.18)*(1-fade)
+					surface.cap.Color=surface.home:Lerp(paletteOff,depth*0.32)
+				end
+				for i=1,4 do
+					local age=elapsed-state.duration*(0.14+0.20*(i-1))
+					if age>=0 and state.started and not state.left and not state.ending and state.count<i then
+						state.count=i
+						play(lineSound,levels[i],pitches[i])
+						shakeTime,amplitude=now,impulses[i]
+					end
+					if state.success or i<=state.count then
+						local color=white:Lerp(bright,smooth(age/0.105))
+						local light=state.success and 1-fade or smooth(age/0.03)*(1-smooth((tail-(4-i)*0.025)/0.115))
+						paint(surface.arcs[i],low:Lerp(color,light),light>0.18)
+					end
+					if state.success then
+						paint(surface.gems[i],low:Lerp(gem,1-fade),fade<0.8)
+					end
+				end
+			end
+		end
+	end
+	player.CharacterRemoving:Connect(function()
+		releaseZoom()
+		for part in pairs(active) do finish(part,false) end
+		amplitude=0
+	end)
+	script.Destroying:Connect(function()
+		releaseZoom()
+		run:UnbindFromRenderStep("RebirthClear62")
+		run:UnbindFromRenderStep("RebirthShake62")
+		restoreCamera()
+		for _,sound in ipairs(voices) do sound:Destroy() end
+	end)
+	event.OnClientEvent:Connect(function(action,part,section,source,deadline)
+		if action=="ArcStart" then
+			if source==player.Character then start(part,section,deadline) end
+		elseif action=="ArcCancel" then
+			finish(part,false)
+		elseif action=="MegaBought" then
+			if source and source~=player.Character then return end
+			if part and not active[part] then start(part,0.1,workspace:GetServerTimeNow()) end
+			finish(part,true)
+			play(finalSound,1.1,1)
 			local char = player.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart")
 			if root then pulse(root,section) end
@@ -458,9 +752,8 @@ return function()
 		end
 	end)
 	local nextScan, nextStyle, nextSample, since = 0, 0, 0, 0
-	local previous, current, standing, character
+	local previous, current, character
 	local moving = {}
-	local run = game:GetService("RunService")
 
 	local dwell=0.2
 	local function contact()
@@ -624,6 +917,7 @@ return function()
 			stylePads(position, now, data)
 			updateSigns(data,position)
 		end
+		advanceEffects(now)
 		for button,info in pairs(nearby) do
 			if not moving[button] then updateView(button,info,camera,0) end
 		end

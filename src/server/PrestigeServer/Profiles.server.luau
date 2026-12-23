@@ -122,9 +122,9 @@ end
 local function mainOnly(raw,label)
 	assert(type(raw)=="table",label.." is not a profile")
 	local p=normalize({
-		version=raw.version,values=raw.values,worlds=raw.worlds,
+		version=raw.version,values=raw.values,worlds=raw.worlds,lastWorld=raw.lastWorld,
 	},label)
-	return {version=3,revision=0,values=p.values,worlds=p.worlds}
+	return {version=3,revision=0,values=p.values,worlds=p.worlds,lastWorld=p.lastWorld}
 end
 
 local function original(db,key,label)
@@ -240,7 +240,7 @@ local function claimStudio(session)
 	if not result or result.owner~=session.id then error(blocked or "Studio claim cancelled") end
 	session.source=result.importSource or studioName
 	print("[V4.5] Loaded",key,"from",session.source,"revision",result.revision,"mode",result.trial and result.trial.mode or "main")
-	return {values=result.values,worlds=result.worlds,trial=result.trial}
+	return {values=result.values,worlds=result.worlds,lastWorld=result.lastWorld,trial=result.trial}
 end
 
 local function claim(session)
@@ -295,7 +295,7 @@ local function claim(session)
 		return nextData
 	end)
 	if profile and profile.owner==session.id then
-		return {values=profile.values,worlds=profile.worlds,trial=profile.trial}
+		return {values=profile.values,worlds=profile.worlds,lastWorld=profile.lastWorld,trial=profile.trial}
 	end
 end
 local function write(session,state,release)
@@ -315,6 +315,7 @@ local function write(session,state,release)
 				if old.lastWrite == token then return old end
 				old.values = state.values
 				old.worlds = state.worlds
+				old.lastWorld=state.lastWorld
 				old.trial = state.trial
 				assert(validate(old),"Refusing invalid save")
 				old.lastWrite = token
@@ -334,10 +335,18 @@ local function write(session,state,release)
 	end
 	return false
 end
+local worlds=require(shared:WaitForChild("PortalConfig")).Worlds
+local function resolve(player,id)
+	for _,world in ipairs(worlds) do
+		if world.id==id and (not world.unlock or player:GetAttribute("Portal_"..world.unlock)) then return world end
+	end
+	return worlds[1]
+end
 local function snapshot(player,session)
 	local state = table.clone(session.state)
 	if state.trial then state.trial = table.clone(state.trial) end
 	local current = state.trial or state
+	current.lastWorld=resolve(player,player:GetAttribute("CurrentWorld")).id
 	current.values = ledger.snapshot(player) or current.values
 	current.worlds = table.clone(current.worlds)
 	for _,portal in ipairs(portals) do
@@ -370,6 +379,7 @@ local function apply(player,state,first)
 			player:SetAttribute("Portal_"..portal.id,current.worlds[portal.id] == true)
 		end
 	end
+	player:SetAttribute("CurrentWorld",resolve(player,current.lastWorld).id)
 	local values = table.clone(current.values)
 	if first then
 		ledger.open(player,values)
@@ -395,17 +405,22 @@ end
 local function notice(player,message)
 	if player.Parent == players then event:FireClient(player,"ProfileNotice",message) end
 end
-local function home(player)
-	local char = player.Character
-	local target = workspace:FindFirstChild("World2PartBack")
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if root and target and target:IsA("BasePart") then
-		root.AssemblyLinearVelocity = Vector3.zero
-		root.AssemblyAngularVelocity = Vector3.zero
-		char:PivotTo(target.CFrame*CFrame.new(0,3,0))
-		local sky = shared:FindFirstChild("ChangeSkyEvent")
-		if sky then sky:FireClient(player,"MainSky") end
+local function home(player,character,force)
+	local char=character or player.Character
+	if not char or char~=player.Character then return end
+	local world=resolve(player,player:GetAttribute("CurrentWorld"))
+	local target=workspace:FindFirstChild(world.targetName,true)
+	if not target or not target:IsA("PVInstance") then
+		world=worlds[1]
+		target=workspace:FindFirstChild(world.targetName,true)
 	end
+	player:SetAttribute("CurrentWorld",world.id)
+	if not target or not target:IsA("PVInstance") or (not force and world==worlds[1]) then return end
+	local root=char:FindFirstChild("HumanoidRootPart") or char:WaitForChild("HumanoidRootPart",10)
+	if not root or player.Character~=char or player:GetAttribute("CurrentWorld")~=world.id then return end
+	root.AssemblyLinearVelocity=Vector3.zero
+	root.AssemblyAngularVelocity=Vector3.zero
+	char:PivotTo(target:GetPivot()*CFrame.new(0,3,0))
 end
 local function switch(player,mode)
 	if not studio and player.Name ~= "4rwzk" then return end
@@ -439,7 +454,7 @@ local function switch(player,mode)
 	end
 	if session.leaving or closing then return end
 	session.due = os.clock()+(studio and 25 or 50)
-	local moved,problem = pcall(home,player)
+	local moved,problem = pcall(home,player,player.Character,true)
 	if not moved then warn(problem) end
 	player:SetAttribute("EconomyReady",true)
 	event:FireAllClients("Reset",player,config.Currencies)
@@ -552,6 +567,13 @@ local function join(player)
 	apply(player,session.state,true)
 	if session.state.trial then player:SetAttribute("BoostsOff",session.state.trial.off==true) end
 	session.opened = true
+	player:GetAttributeChangedSignal("CurrentWorld"):Connect(function()
+		if session.due and not session.leaving then session.due=math.min(session.due,os.clock()+5) end
+	end)
+	player.CharacterAdded:Connect(function(char)
+		if not session.leaving then task.defer(home,player,char,false) end
+	end)
+	if player.Character then task.defer(home,player,player.Character,false) end
 	if studio then print("[Ascension] Profile",player.Name,player:GetAttribute("SaveStatus"),player:GetAttribute("ProfileMode")) end
 	session.due = os.clock()+(studio and 24 or 45)+math.random(0,5)
 	for _,portal in ipairs(portals) do

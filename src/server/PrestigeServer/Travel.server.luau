@@ -100,6 +100,12 @@ local function travel(player, id, menu)
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
 	char:PivotTo(cf * CFrame.new(0, 3, 0))
+	for _,world in ipairs(config.Worlds) do
+		if world.targetName==destination then
+			player:SetAttribute("CurrentWorld",world.id)
+			break
+		end
+	end
 	arrived:FireClient(player, destination)
 	local sky = shared:FindFirstChild("ChangeSkyEvent")
 	if sky and destination == "World2Part" then sky:FireClient(player, "World2Sky")

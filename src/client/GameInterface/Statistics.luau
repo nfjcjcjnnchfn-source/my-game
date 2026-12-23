@@ -32,6 +32,7 @@ return function()
 		local gui = template:Clone()
 		gui.Enabled = false
 		gui.Adornee = root
+		gui.Size=UDim2.fromScale(17,13)
 		gui.MaxDistance = 105
 		gui.ClipsDescendants = false
 		gui.LightInfluence = 0
@@ -53,11 +54,21 @@ return function()
 		scale()
 		listen(root:GetPropertyChangedSignal("Size"), scale)
 		listen(head:GetPropertyChangedSignal("Size"), scale)
-		for _, name in ipairs(config.Currencies) do
+		for index,name in ipairs(config.Currencies) do
 			local label = gui:FindFirstChild(name, true)
 			if label and label:IsA("TextLabel") then
+				label.TextScaled=false
 				label.TextWrapped=false
-				label.TextScaled=true
+				label.AutoLocalize=false
+				label.AutomaticSize=Enum.AutomaticSize.None
+				label.TextTruncate=Enum.TextTruncate.None
+				label.TextXAlignment=Enum.TextXAlignment.Center
+				label.TextYAlignment=Enum.TextYAlignment.Center
+				label.AnchorPoint=Vector2.zero
+				label.Position=UDim2.fromScale(0,(index-1)*0.15)
+				label.Size=UDim2.fromScale(1,0.15)
+				label.TextSize=1
+				label.Text=""
 				local row = {label = label, prefix = name .. " = "}
 				entry.rows[name] = row
 				if name == "UltraPrestige" then animate(label:FindFirstChildWhichIsA("UIGradient")) end
@@ -162,6 +173,12 @@ return function()
 		if math.abs(hide-cover)<0.002 then cover=hide end
 		entry.cover=cover
 		fade=1-(1-fade)*(1-cover)
+		local bounds=entry.gui.AbsoluteSize
+		local size=math.max(1,math.floor(math.min(bounds.X/15.5,bounds.Y*0.115)))
+		if entry.size~=size then
+			entry.size=size
+			for _,row in pairs(entry.rows) do row.label.TextSize=size end
+		end
 		local enabled = far < 1
 		if entry.gui.Enabled ~= enabled then entry.gui.Enabled = enabled end
 		if not enabled then return end
