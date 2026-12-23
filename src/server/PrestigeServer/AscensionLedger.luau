@@ -35,6 +35,14 @@ function ledger.close(player)
 	sessions[player] = nil
 end
 
+local function checkPortal(player,entry)
+	if player:GetAttribute("Portal_"..balance.worldPortal) then return end
+	for _,goal in ipairs(balance.world) do
+		if decimal.compare(entry.values[goal[1]],goal[3])<0 then return end
+	end
+	player:SetAttribute("Portal_"..balance.worldPortal,true)
+end
+
 local function commit(entry,updates)
 	for name,value in pairs(updates) do
 		if not entry.stats[name] or not decimal.valid(value) then return false end
@@ -70,7 +78,9 @@ function ledger.grant(player,name,amount)
 	local entry = sessions[player]
 	if not entry or not player:GetAttribute("EconomyReady") or not entry.stats[name] or not decimal.valid(amount) then return false end
 	local total = decimal.add(entry.values[name],amount)
-	return total ~= nil and commit(entry,{[name]=total})
+	if not total or not commit(entry,{[name]=total}) then return false end
+	checkPortal(player,entry)
+	return true
 end
 
 function ledger.reset(player)
@@ -87,7 +97,7 @@ function ledger.press(player,pad)
 	local entry = sessions[player]
 	if not entry or not player:GetAttribute("EconomyReady") or not balance.allowed(player,pad) then return false end
 	local stats = entry.values
-	if not balance.afford(pad,stats[pad.source]) then return false end
+	if not balance.afford(pad,stats[pad.source],stats.UltraPrestige) then return false end
 	local gain = balance.payout(pad,stats,balance.pass(player))
 	if not gain or gain == "0" then return false end
 	local total = decimal.add(stats[pad.award],gain)
@@ -100,6 +110,8 @@ function ledger.press(player,pad)
 	elseif pad.reset then
 		for _,name in ipairs(pad.reset) do updates[name] = "0" end
 	end
-	return commit(entry,updates)
+	if not commit(entry,updates) then return false end
+	checkPortal(player,entry)
+	return true
 end
 return ledger

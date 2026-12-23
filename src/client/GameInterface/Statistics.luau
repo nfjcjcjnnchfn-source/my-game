@@ -8,6 +8,17 @@ return function()
 	local entries = {}
 	local visible = {}
 	local motion = require(script.Parent:WaitForChild("BillboardMotion"))
+	local function compact(raw)
+		if raw=="0" then return "0" end
+		local unit=math.max(0,math.floor((#raw-7)/3))
+		local cut=#raw-6-3*unit
+		local suffix=unit==0 and "" or config.Suffixes[unit] or ("e"..unit*3)
+		local digits=string.rep("0",math.max(0,1-cut))..raw
+		cut=math.max(1,cut)
+		local tail=digits:sub(cut+1,cut+2):gsub("0+$","")
+		if digits:sub(1,cut)=="0" and tail=="" then return "<0.01" end
+		return digits:sub(1,cut)..(tail=="" and "" or "."..tail)..suffix
+	end
 	local function remove(player)
 		local entry = entries[player]
 		if not entry then return end
@@ -45,6 +56,8 @@ return function()
 		for _, name in ipairs(config.Currencies) do
 			local label = gui:FindFirstChild(name, true)
 			if label and label:IsA("TextLabel") then
+				label.TextWrapped=false
+				label.TextScaled=true
 				local row = {label = label, prefix = name .. " = "}
 				entry.rows[name] = row
 				if name == "UltraPrestige" then animate(label:FindFirstChildWhichIsA("UIGradient")) end
@@ -64,6 +77,7 @@ return function()
 			if not row.current or value <= row.current or not visible[entry] or value > row.current * 10 then
 				row.current = value
 			end
+			row.exact=stat:GetAttribute("Exact")
 			row.target = value
 			row.dirty = true
 			entry.dirty = true
@@ -72,6 +86,7 @@ return function()
 			local name = stat.Name
 			if not entry.rows[name] or not stat:IsA("NumberValue") then return end
 			listen(stat.Changed, function() refresh(name) end)
+			listen(stat:GetAttributeChangedSignal("Exact"),function() refresh(name) end)
 		end
 		local function refreshAll()
 			for name in pairs(entry.rows) do refresh(name) end
@@ -173,7 +188,14 @@ return function()
 				elseif tickText then
 					row.current = row.current + diff*blend
 				end
-				local text = config.FormatNumber(row.current)
+				local text=config.FormatNumber(row.current)
+				if row.exact then
+					if row.cached~=row.exact then
+						row.cached=row.exact
+						row.caption=compact(row.exact)
+					end
+					if row.current==row.target or config.ParseShorthand(text)>=row.target then text=row.caption end
+				end
 				if row.last ~= text then
 					row.last = text
 					row.label.Text = row.prefix .. text

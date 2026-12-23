@@ -6,6 +6,7 @@ local options = require(script.Parent:WaitForChild("LineConfig"))
 local geometry = require(script.Parent:WaitForChild("LineGeometry"))
 local renderer = require(script.Parent:WaitForChild("LineRenderer"))
 local decimal = require(shared:WaitForChild("AscensionDecimal"))
+local balance=require(shared:WaitForChild("AscensionBalance"))
 local index = shared:WaitForChild("ProgressLineIndex")
 local routes, sources, bindings, links = {}, {}, {}, {}
 local data, lastPosition
@@ -55,12 +56,21 @@ end
 local function refresh()
 	dirty = false
 	local ready = data and player:GetAttribute("EconomyReady") == true
+	local ultra=ready and data:FindFirstChild("UltraPrestige")
+	local reserve=ultra and ultra:GetAttribute("Exact")
 	local second = player:GetAttribute("Portal_ToWorld2") == true
 	for name, group in pairs(sources) do
 		local value = ready and read(data:FindFirstChild(name))
 		for _, route in ipairs(group) do
 			local active = value ~= nil and value ~= false and (route.world ~= "2" or second)
 			local amount = active and value or false
+			if active and name=="SuperPrestige" then
+				if route.reserve~=reserve or not route.limit then
+					route.reserve=reserve
+					route.limit=balance.limit(route.steps,reserve)
+				end
+				amount=math.min(amount,route.limit)
+			end
 			if route.amount ~= amount then
 				route.amount = amount
 				local target = active and geometry.target(route,amount) or 0
@@ -77,7 +87,7 @@ local function refresh()
 end
 
 local function loadIndex()
-	local nextRoutes, groups = {}, {}
+	local nextRoutes, groups = {}, {UltraPrestige={}}
 	local ok, reason = pcall(function()
 		local raw = index.Value
 		if raw == "" then return end

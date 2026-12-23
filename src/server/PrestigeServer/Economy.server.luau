@@ -2,6 +2,7 @@ local players = game:GetService("Players")
 local shared = game:GetService("ReplicatedStorage")
 local market = game:GetService("MarketplaceService")
 local rules = require(shared:WaitForChild("PadRules"))
+local balance=require(shared:WaitForChild("AscensionBalance"))
 local ledger = require(script.Parent:WaitForChild("AscensionLedger"))
 local event = shared:WaitForChild("ButtonEvent")
 local passes = {[1898474288] = 2, [1899980196] = 5, [1898720210] = 1}
@@ -39,42 +40,44 @@ market.PromptGamePassPurchaseFinished:Connect(function(player, id, paid)
 	if paid and passes[id] then own(player, id) end
 end)
 
-local function step(player,session,now,regular)
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not regular and root and session.character == char and session.position == root.Position then return end
-	session.position = root and root.Position
-	local data = player:FindFirstChild("PlayerData")
-	local part = data and player:GetAttribute("EconomyReady") and rules.support(player.Character)
-	if session.part ~= part or session.character ~= player.Character then
-		session.character = player.Character
-		session.part = part
-		session.consumed = false
-		session.pad = part and rules.read(part)
+local function step(player,session,now)
+	local character=player.Character
+	local data=player:GetAttribute("EconomyReady") and player:FindFirstChild("PlayerData")
+	local part=data and rules.support(character)
+	if session.character~=character or part~=session.part then
+		session.character=character
+		session.part=part
+		session.pad=part and rules.read(part)
+		session.consumed=false
+		session.since=nil
+		session.running=false
 	end
-	if part and not session.pad and now >= (session.retry or 0) then
-		session.retry = now+0.25
-		session.pad = rules.read(part)
-	end
-	local pad = session.pad
-	local active = not session.consumed and rules.canUse(data,pad)
-	if active and (pad.reset or regular and now >= session.nextTick) then
-		pad = rules.read(part)
-		session.pad = pad
-		if not pad or not rules.canUse(data,pad) then return end
-		if not pad.reset then session.nextTick = now+0.15 end
-		active = ledger.press(player,pad)
-		if active and pad.reset then
-			session.consumed = true
-			event:FireClient(player,"MegaBought",part,pad.award,player.Character)
-			event:FireAllClients("Reset",player,pad.reset)
-		elseif active and pad.cost > 0 then
-			event:FireClient(player,"Bought",part)
+	local pad=session.pad
+	local active=not session.consumed and rules.canUse(data,pad)
+	if not active then
+		session.since=nil
+		session.running=false
+	elseif pad.reset then
+		session.since=session.since or now
+		if now-session.since>=balance.hold[pad.lane] then
+			if ledger.press(player,pad) then
+				session.consumed=true
+				event:FireClient(player,"MegaBought",part,pad.award,character)
+				event:FireAllClients("Reset",player,pad.reset)
+			end
+			active=false
+			session.since=nil
 		end
+	elseif now>=session.nextTick then
+		local late=session.running and math.clamp(now-session.nextTick,0,0.075) or 0
+		session.nextTick=now+balance.interval-late
+		active=ledger.press(player,pad)
+		session.running=active
+		if active and pad.cost>0 then event:FireClient(player,"Bought",part) end
 	end
-	if active ~= session.active then
-		session.active = active
-		player:SetAttribute("IsPressing",active)
+	if session.active~=active then
+		session.active=active
+		player:SetAttribute("IsPressing",active==true)
 	end
 end
 
@@ -85,7 +88,8 @@ local nextCheck = 0
 game:GetService("RunService").Heartbeat:Connect(function()
 	local now = os.clock()
 	local regular = now >= nextCheck
-	if regular then nextCheck = now+0.03 end
+	if not regular then return end
+	nextCheck=now+0.03
 	for player, session in pairs(sessions) do
 		local ok, reason = pcall(step, player, session, now, regular)
 		if not ok and now >= (session.warnAt or 0) then

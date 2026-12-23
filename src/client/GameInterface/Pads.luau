@@ -119,14 +119,16 @@ return function()
 		base.Size=UDim2.fromScale(0.9,0.245)
 		base.Position=UDim2.fromScale(0.05,0.402)
 		info.baseLabel=base
-		base.Text="Base: "..caption(pad.amount,info.title)
+		base.Text="Base: +"..display(pad.amount,true).." "..info.title
 		local price=info.priceLabel
 		if price then
 			price.AnchorPoint=Vector2.zero
 			price.Position=UDim2.fromScale(0.03,0.68)
 			price.Size=UDim2.fromScale(0.94,0.27)
 			price.AutoLocalize=false
-			if pad.lane>1 then
+			if pad.reserve then
+				price.Text="Need "..display(pad.need,true).." Super + "..display(pad.reserve,true).." Ultra"
+			elseif pad.lane>1 then
 				price.Text="For "..display(pad.need,true).." "..pad.source:gsub("(%l)(%u)","%1 %2")
 			end
 		end
@@ -222,10 +224,16 @@ return function()
 		local data=player:GetAttribute("EconomyReady") and player:FindFirstChild("PlayerData")
 		illuminate(part,info,rules.canUse(data,info.pad)==true,false)
 	end
-	local lastData,lastWorld,lastFinal
+	local lastData,lastWorld,lastFinal,lastReserve
 	local function refreshLights(data)
 		local world=player:GetAttribute("Portal_"..balance.worldPortal)
 		local final=balance.finalPortal~="" and player:GetAttribute("Portal_"..balance.finalPortal)
+		local ultra=data and data:FindFirstChild("UltraPrestige")
+		local reserve=ultra and ultra:GetAttribute("Exact")
+		if lastReserve~=reserve then
+			lastReserve=reserve
+			if groups.SuperPrestige then groups.SuperPrestige.dirty=true end
+		end
 		local reset=data~=lastData or world~=lastWorld or final~=lastFinal
 		lastData,lastWorld,lastFinal=data,world,final
 		for name,group in pairs(groups) do
@@ -234,7 +242,7 @@ return function()
 			if reset or group.dirty or group.value~=value then
 				group.value,group.dirty=value,false
 				for button,info in pairs(group.buttons) do
-					local enabled=value~=nil and value~=false and balance.allowed(player,info.pad) and balance.afford(info.pad,value)
+					local enabled=value~=nil and value~=false and balance.allowed(player,info.pad) and balance.afford(info.pad,value,reserve)
 					illuminate(button,info,enabled,nearby[button]==info)
 				end
 			end
@@ -274,7 +282,7 @@ return function()
 						info.priceLabel=label
 						if pad.lane == 1 and pad.index > 1 then
 							info.costLabel = label
-							info.costText = "(Requires "..display(pad.need,true).." Cash)"
+							info.costText=pad.need=="0" and "World 2" or "(Requires "..display(pad.need,true).." Cash)"
 						end
 					end
 				end

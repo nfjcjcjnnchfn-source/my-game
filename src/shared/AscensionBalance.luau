@@ -12,74 +12,97 @@ balance.world = {
 }
 balance.passes = {
 	[1]={1,1,1,1,1},
-	[2]={1.75,1.2,1.15,1.2,1.1},
-	[5]={3,1.5,1.35,1.5,1.25},
-	[10]={5,2,1.65,2,1.5}
+	[2]={1.35,1.2,1.15,1.2,1.1},
+	[5]={1.85,1.5,1.35,1.5,1.25},
+	[10]={2.35,2,1.65,2,1.5}
 }
 balance.tiers = {
-	{{"0","1","0"},{"150","1","175"},{"10","1","30"},{"4","1","9"},{"1No","1","1.5No"}},
-	{{"150","5","175"},{"750","10","875"},{"100","10","310"},{"40","10","92"},{"3Dc","10","4.5Dc"}},
-	{{"2k","25","2.38k"},{"3.8k","100","4.54k"},{"1k","100","3.28k"},{"400","100","992"},{"9Dc","100","15Dc"}},
-	{{"9.8k","100","11.8k"},{"15k","1k","18.3k"},{"10k","1k","34.7k"},{"4k","1k","10.6k"},{"27Dc","1k","49.5Dc"}},
-	{{"39k","500","48k"},{"75k","10k","93.8k"},{"100k","10k","365k"},{"40k","10k","114k"},{"60UDc","10k","120UDc"}},
-	{{"200k","2.5k","256k"},{"380k","100k","502k"},{"1M","100k","4.07M"},{"400k","100k","1.28M"},{"180UDc","100k","398UDc"}},
-	{{"980k","10k","1.3M"},{"1.5M","1M","2.09M"},{"10M","1M","44.9M"},{"4M","1M","14.3M"},{"540UDc","1M","1.31DDc"}},
-	{{"3.9M","50k","5.38M"},{"7.5M","10M","11M"},{"100M","10M","491M"},{"40M","10M","158M"},{"1.2TDc","10M","3.17TDc"}},
-	{{"20M","250k","28.6M"},{"38M","100M","58.1M"},{"1B","100M","5.33B"},{"400M","100M","1.73B"},{"3.6TDc","100M","10.3TDc"}},
-	{{"98M","1M","145M"},{"150M","1B","240M"},{"10B","1B","57.5B"},{"4B","1B","18.8B"},{"10.8TDc","1B","33.1TDc"}},
-	{{"390M","5M","607M"},{"750M","10B","1.29B"},{"100B","10B","638B"},{"40B","10B","204B"},{"24QaDc","10B","77QaDc"}},
-	{{"2B","25M","3.27B"},{"3.8B","100B","7.03B"},{"1T","100B","7T"},{"400B","100B","2.19T"},{"72QaDc","100B","241QaDc"}},
-	{{"9.8B","100M","16.8B"},{"15B","1T","29.6B"},{"10T","1T","76.3T"},{"4T","1T","23.5T"},{"216QaDc","1T","755QaDc"}},
-	{{"39B","500M","69.7B"},{"75B","10T","158B"},{"100T","10T","825T"},{"40T","10T","250T"},{"48QiDc","10T","175QiDc"}},
-	{{"200B","2.5B","373B"},{"380B","100T","846B"},{"1Qa","100T","8.88Qa"},{"400T","100T","2.66Qa"},{"144QiDc","100T","545QiDc"}},
-	{{"980B","10B","1.9T"},{"1.5T","1Qa","3.53T"},{"10Qa","1Qa","95Qa"},{"4Qa","1Qa","28.2Qa"},{"432QiDc","1Qa","1.7SxDc"}},
-	{{"3.9T","50B","7.87T"},{"7.5T","10Qa","18.6T"},{"100Qa","10Qa","1.01Qi"},{"40Qa","10Qa","297Qa"},{"960SxDc","10Qa","3.91SpDc"}},
-	{{"20T","250B","41.9T"},{"38T","100Qa","98.8T"},{"1Qi","100Qa","10.8Qi"},{"400Qa","100Qa","3.13Qi"},{"2.88SpDc","100Qa","12.1SpDc"}},
-	{{"98T","1T","213T"},{"150T","1Qi","409T"},{"10Qi","1Qi","114Qi"},{"4Qi","1Qi","32.8Qi"},{"8.64SpDc","1Qi","37.6SpDc"}},
-	{{"390T","5T","878T"},{"750T","10Qi","2.14Qa"},{"100Qi","10Qi","1.2Sx"},{"40Qi","10Qi","344Qi"},{"19.2OcDc","10Qi","86.4OcDc"}},
-	{{"2Qa","25T","4.69Qa"},{"3.8Qa","100Qi","11.5Qa"},{"1Sx","100Qi","12.7Sx"},{"400Qi","100Qi","3.64Sx"},{"57.6OcDc","100Qi","263OcDc"}},
-	{{"9.8Qa","100T","23.9Qa"},{"15Qa","1Sx","48.3Qa"},{"10Sx","1Sx","134Sx"},{"4Sx","1Sx","38.5Sx"},{"172.8OcDc","1Sx","802OcDc"}},
-	{{"39Qa","500T","98.8Qa"},{"75Qa","10Sx","255Qa"},{"100Sx","10Sx","1.42Sp"},{"40Sx","10Sx","405Sx"},{"38.4NDc","10Sx","181NDc"}},
-	{{"200Qa","2.5Qa","526Qa"},{"380Qa","100Sx","1.36Qi"},{"1Sp","100Sx","14.9Sp"},{"400Sx","100Sx","4.26Sp"},{"115.2NDc","100Sx","550NDc"}},
-	{{"980Qa","10Qa","2.67Qi"},{"1.5Qi","1Sp","5.65Qi"},{"10Sp","1Sp","156Sp"},{"4Sp","1Sp","44.6Sp"},{"7.68Vg","1Sp","37.2Vg"}},
-	{{"3.9Qi","50Qa","11Qi"},{"7.5Qi","10Sp","29.6Qi"},{"100Sp","10Sp","1.63Oc"},{"40Sp","10Sp","467Sp"},{"23.04Vg","10Sp","113Vg"}},
-	{{"20Qi","250Qa","58.2Qi"},{"38Qi","100Sp","157Qi"},{"1Oc","100Sp","17.1Oc"},{"400Sp","100Sp","4.87Oc"},{"15.36UVg","100Sp","76.6UVg"}},
-	{{"98Qi","1Qi","295Qi"},{"150Qi","1Oc","648Qi"},{"10Oc","1Oc","178Oc"},{"4Oc","1Oc","50.8Oc"},{"46.08UVg","1Oc","233UVg"}},
-	{{"390Qi","5Qi","1.21Sx"},{"750Qi","10Oc","3.38Sx"},{"100Oc","10Oc","1.85No"},{"40Oc","10Oc","528Oc"},{"30.72DVg","10Oc","157DVg"}},
-	{{"2Sx","25Qi","6.83Sx"},{"3.8Sx","100Oc","18.7Sx"},{"1.4No","100Oc","28No"},{"500Oc","100Oc","7.17No"},{"92.16DVg","100Oc","480DVg"}},
-	{{"5.5Sp","10Sx","20.5Sp"},{"65Sp","1No","347Sp"},{"400No","1No","8.6Dc"},{"50No","100No","773No"},{"61.44TVg","1No","325TVg"}},
-	{{"18Oc","1Sp","72.9Oc"},{"52Oc","10No","299Oc"},{"8Dc","10No","184Dc"},{"1Dc","1UDc","16.6Dc"},{"184.32TVg","10No","991TVg"}},
-	{{"14No","100Sp","61.1No"},{"42No","100No","259No"},{"160Dc","100No","3.92UDc"},{"20Dc","10DDc","355Dc"},{"122.88QaVg","100No","671QaVg"}},
-	{{"11Dc","10Oc","51.5Dc"},{"33Dc","1Dc","217Dc"},{"3.2UDc","1Dc","83.2UDc"},{"400Dc","100TDc","7.55UDc"},{"368.64QaVg","1Dc","2.04QiVg"}},
-	{{"9UDc","1No","45UDc"},{"27UDc","10Dc","189UDc"},{"64UDc","10Dc","1.76DDc"},{"8UDc","100QaDc","160UDc"},{"24.576QiVg","10Dc","138QiVg"}},
-	{{"7.2DDc","100No","38.7DDc"},{"21DDc","100Dc","160DDc"},{"1.3DDc","100Dc","38.2DDc"},{"160UDc","1SxDc","3.4DDc"},{"73.728QiVg","100Dc","420QiVg"}},
-	{{"5.8TDc","10Dc","33.4TDc"},{"17TDc","1UDc","140TDc"},{"26DDc","1UDc","813DDc"},{"3.2DDc","10SpDc","72DDc"},{"49.152SxVg","1UDc","284SxVg"}},
-	{{"4.6QaDc","1UDc","28.2QaDc"},{"14QaDc","10UDc","124QaDc"},{"510DDc","10UDc","16.9TDc"},{"64DDc","10OcDc","1.52TDc"},{"147.456SxVg","10UDc","864SxVg"}},
-	{{"1.8QiDc","100UDc","11.7QiDc"},{"5.5QiDc","100UDc","52.3QiDc"},{"10TDc","100UDc","350TDc"},{"1.3TDc","1NDc","32.5TDc"},{"98.304SpVg","100UDc","584SpVg"}},
-	{{"740QiDc","10DDc","5.09SxDc"},{"2.2SxDc","1DDc","22.3SxDc"},{"200TDc","1DDc","7.38QaDc"},{"26TDc","1Vg","683TDc"},{"294.912SpVg","1DDc","1.77OcVg"}},
-	{{"300SxDc","1TDc","2.18SpDc"},{"870SxDc","10DDc","9.35SpDc"},{"4.1QaDc","10DDc","159QaDc"},{"510TDc","1UVg","14QaDc"},{"196.608OcVg","10DDc","1.2NVg"}},
-	{{"120SpDc","100TDc","915SpDc"},{"350SpDc","100DDc","3.98OcDc"},{"82QaDc","100DDc","3.33QiDc"},{"10QaDc","1DVg","288QaDc"},{"589.824OcVg","100DDc","3.64NVg"}},
-	{{"47OcDc","10QaDc","376OcDc"},{"140OcDc","1TDc","1.68NDc"},{"1.6QiDc","1TDc","68QiDc"},{"200QaDc","1TVg","6QiDc"},{"39.3216NVg","1TDc","246NVg"}},
-	{{"19NDc","1QiDc","160NDc"},{"56NDc","10TDc","709NDc"},{"33QiDc","10TDc","1.47SxDc"},{"4.1QiDc","100TVg","128QiDc"},{"117.9648NVg","10TDc","745NVg"}},
-	{{"7.6Vg","100QiDc","67.6Vg"},{"22Vg","100TDc","293Vg"},{"660QiDc","100TDc","30.6SxDc"},{"82QiDc","100QaVg","2.64SxDc"},{"78.6432Tg","100TDc","502Tg"}},
-	{{"3UVg","10SxDc","28UVg"},{"8.9UVg","1QaDc","125UVg"},{"13SxDc","1QaDc","628SxDc"},{"1.6SxDc","100QiVg","53.3SxDc"},{"235.9296Tg","1QaDc","1.52UTg"}},
-	{{"1.2DVg","1SpDc","11.7DVg"},{"3.6DVg","10QaDc","52.8DVg"},{"260SxDc","10QaDc","13.1SpDc"},{"33SxDc","100SxVg","1.14SpDc"},{"157.2864UTg","10QaDc","1.03DTg"}},
-	{{"480DVg","100SpDc","4.91TVg"},{"1.4TVg","100QaDc","21.5TVg"},{"5.2SpDc","100QaDc","272SpDc"},{"660SxDc","10SpVg","23.5SpDc"},{"471.8592UTg","100QaDc","3.11DTg"}},
-	{{"190TVg","10OcDc","2.03QaVg"},{"570TVg","1QiDc","9.12QaVg"},{"100SpDc","1QiDc","5.42OcDc"},{"13SpDc","10OcVg","477SpDc"},{"314.5728DTg","1QiDc","2.1TTg"}},
-	{{"77QaVg","1NDc","856QaVg"},{"230QaVg","10QiDc","3.83QiVg"},{"2.1OcDc","10QiDc","118OcDc"},{"260SpDc","10NVg","9.82OcDc"},{"943.7184DTg","10QiDc","6.36TTg"}},
-	{{"31QiVg","100NDc","358QiVg"},{"91QiVg","100QiDc","1.58SxVg"},{"42OcDc","100QiDc","2.44NDc"},{"5.2OcDc","10Tg","202OcDc"},{"333.447168TTg","100QiDc","2.27QaTg"}},
-	{{"12SxVg","10Vg","144SxVg"},{"37SxVg","1SxDc","666SxVg"},{"840OcDc","1SxDc","50.4NDc"},{"100OcDc","5.3UTg","4NDc"},{"1QaTg","1SxDc","6.88QaTg"}},
+	{{"0","1"},{"360","1"},{"16k","1"},{"30Qa","1"},{"100SxDc","1"}},
+	{{"350","5"},{"496","10"},{"129k","10"},{"78.4Qa","10"},{"100SpDc","10"}},
+	{{"9.3k","25"},{"14.4k","325"},{"1.03M","100"},{"205Qa","100"},{"100OcDc","100"}},
+	{{"52.2k","125"},{"70.5k","1.78k"},{"8.3M","1k"},{"535Qa","1k"},{"100NDc","1k"}},
+	{{"441k","625"},{"595k","16.8k"},{"101M","10k"},{"2.12Qi","10k"},{"152Vg","10k"}},
+	{{"1.59M","3.12k"},{"2.25M","100k"},{"536M","100k"},{"3.65Qi","100k"},{"39.1UVg","100k"}},
+	{{"8.67M","15.6k"},{"13.5M","1M"},{"4.31B","1M"},{"9.53Qi","1M"},{"219UVg","1M"}},
+	{{"47M","78.1k"},{"63.5M","10M"},{"34.6B","10M"},{"24.9Qi","10M"},{"1.22DVg","10M"}},
+	{{"468M","391k"},{"632M","111M"},{"514B","100M"},{"120Qi","100M"},{"12.7DVg","100M"}},
+	{{"1.36B","1.95M"},{"1.93B","1B"},{"2.23T","1B"},{"170Qi","1B"},{"38.4DVg","1B"}},
+	{{"7.22B","9.77M"},{"11.2B","10B"},{"18T","10B"},{"444Qi","10B"},{"215DVg","10B"}},
+	{{"38.4B","48.8M"},{"51.8B","100B"},{"144T","100B"},{"1.16Sx","100B"},{"1.2TVg","100B"}},
+	{{"203B","244M"},{"274B","1T"},{"1.16Qa","1T"},{"3.03Sx","1T"},{"6.73TVg","1T"}},
+	{{"1.71T","1.22B"},{"2.42T","10T"},{"14.9Qa","10T"},{"12.7Sx","10T"},{"60.3TVg","10T"}},
+	{{"5.64T","6.1B"},{"8.76T","100T"},{"74.8Qa","100T"},{"20.7Sx","100T"},{"211TVg","100T"}},
+	{{"29.6T","30.5B"},{"40T","1Qa"},{"601Qa","1Qa"},{"54Sx","1Qa"},{"1.18QaVg","1Qa"}},
+	{{"153T","153B"},{"207T","10Qa"},{"4.83Qi","10Qa"},{"141Sx","10Qa"},{"6.61QaVg","10Qa"}},
+	{{"1.52Qa","763B"},{"2.15Qa","116Qa"},{"73.8Qi","100Qa"},{"700Sx","100Qa"},{"70.3QaVg","100Qa"}},
+	{{"4.12Qa","3.81T"},{"6.4Qa","1Qi"},{"312Qi","1Qi"},{"962Sx","1Qi"},{"207QaVg","1Qi"}},
+	{{"21.3Qa","19.1T"},{"28.8Qa","10Qi"},{"2.51Sx","10Qi"},{"2.51Sp","10Qi"},{"1.16QiVg","10Qi"}},
+	{{"110Qa","95.4T"},{"148Qa","100Qi"},{"20.1Sx","100Qi"},{"6.56Sp","100Qi"},{"6.49QiVg","100Qi"}},
+	{{"567Qa","477T"},{"804Qa","1Sx"},{"162Sx","1Sx"},{"17.1Sp","1Sx"},{"36.3QiVg","1Sx"}},
+	{{"4.53Qi","2.38Qa"},{"7.03Qi","10Sx"},{"2.02Sp","10Sx"},{"69.4Sp","10Sx"},{"315QiVg","10Sx"}},
+	{{"15Qi","11.9Qa"},{"20.2Qi","100Sx"},{"10.5Sp","100Sx"},{"117Sp","100Sx"},{"1.14SxVg","100Sx"}},
+	{{"77.2Qi","59.6Qa"},{"104Qi","1Sp"},{"84Sp","1Sp"},{"306Sp","1Sp"},{"6.37SxVg","1Sp"}},
+	{{"398Qi","298Qa"},{"564Qi","10Sp"},{"675Sp","10Sp"},{"798Sp","10Sp"},{"35.6SxVg","10Sp"}},
+	{{"3.88Sx","1.49Qi"},{"6.02Sx","120Sp"},{"10.3Oc","100Sp"},{"3.96Oc","100Sp"},{"379SxVg","100Sp"}},
+	{{"10.5Sx","7.45Qi"},{"14.2Sx","1Oc"},{"43.6Oc","1Oc"},{"5.45Oc","1Oc"},{"1.12SpVg","1Oc"}},
+	{{"72.6Sx","37.3Qi"},{"98Sx","10Oc"},{"473Oc","10Oc"},{"19.2Oc","10Oc"},{"8.44SpVg","10Oc"}},
+	{{"0","100Sx"},{"200Sp","100No"},{"1Dc","100No"},{"40No","100No"},{"35SpVg","100Oc"}},
+	{{"64.5Oc","10Sp"},{"77.4Oc","100Dc"},{"1UDc","100Dc"},{"40Dc","100Dc"},{"196SpVg","1No"}},
+	{{"9.03No","1Oc"},{"10.8No","100UDc"},{"1DDc","100UDc"},{"40UDc","100UDc"},{"1.1OcVg","10No"}},
+	{{"1.37Dc","100Oc"},{"1.64Dc","100DDc"},{"1.6TDc","100DDc"},{"64DDc","100DDc"},{"9.82OcVg","100No"}},
+	{{"148Dc","10No"},{"178Dc","100TDc"},{"1QaDc","100TDc"},{"40TDc","100TDc"},{"34.4OcVg","1Dc"}},
+	{{"20UDc","1Dc"},{"24UDc","100QaDc"},{"1QiDc","100QaDc"},{"40QaDc","100QaDc"},{"192OcVg","10Dc"}},
+	{{"2.19DDc","100Dc"},{"2.63DDc","100QiDc"},{"1SxDc","100QiDc"},{"40QiDc","100QiDc"},{"1.08NVg","100Dc"}},
+	{{"1.95TDc","10UDc"},{"2.34TDc","100SxDc"},{"1.7SpDc","100SxDc"},{"68SxDc","100SxDc"},{"10.2NVg","1UDc"}},
+	{{"451TDc","1DDc"},{"541TDc","100SpDc"},{"1OcDc","100SpDc"},{"40SpDc","100SpDc"},{"33.7NVg","10UDc"}},
+	{{"85.8QaDc","100DDc"},{"103QaDc","100OcDc"},{"1NDc","100OcDc"},{"40OcDc","100OcDc"},{"189NVg","100UDc"}},
+	{{"11.5QiDc","10TDc"},{"13.8QiDc","100NDc"},{"1Vg","100NDc"},{"40NDc","100NDc"},{"1.06Tg","1DDc"}},
+	{{"1.69SxDc","1QaDc"},{"2.03SxDc","100Vg"},{"1UVg","100Vg"},{"40Vg","100Vg"},{"5.92Tg","10DDc"}},
+	{{"400SxDc","100QaDc"},{"480SxDc","100UVg"},{"1.6DVg","100UVg"},{"64UVg","100UVg"},{"53Tg","100DDc"}},
+	{{"52.1SpDc","10QiDc"},{"62.5SpDc","100DVg"},{"1TVg","100DVg"},{"40DVg","100DVg"},{"185Tg","1TDc"}},
+	{{"8.03OcDc","1SxDc"},{"9.64OcDc","100TVg"},{"1QaVg","100TVg"},{"40TVg","100TVg"},{"1.04UTg","10TDc"}},
+	{{"1.24NDc","100SxDc"},{"1.49NDc","100QaVg"},{"1QiVg","100QaVg"},{"40QaVg","100QaVg"},{"5.81UTg","100TDc"}},
+	{{"230NDc","10SpDc"},{"276NDc","100QiVg"},{"1.7SxVg","100QiVg"},{"68QiVg","100QiVg"},{"55.3UTg","1QaDc"}},
+	{{"29.3Vg","1OcDc"},{"35.2Vg","100SxVg"},{"1SpVg","100SxVg"},{"40SxVg","100SxVg"},{"182UTg","10QaDc"}},
+	{{"3.17UVg","100OcDc"},{"3.8UVg","100SpVg"},{"1OcVg","100SpVg"},{"40SpVg","100SpVg"},{"1.02DTg","100QaDc"}},
+	{{"393UVg","10NDc"},{"472UVg","100OcVg"},{"1.5NVg","100OcVg"},{"60OcVg","100OcVg"},{"8.55DTg","1QiDc"}},
+	{{"36.9DVg","1Vg"},{"44.3DVg","100NVg"},{"1Tg","100NVg"},{"40NVg","100NVg"},{"31.9DTg","10QiDc"}},
+	{{"3.99TVg","100Vg"},{"4.79TVg","100Tg"},{"1UTg","100Tg"},{"40Tg","100Tg"},{"179DTg","100QiDc"}},
+	{{"483TVg","10UVg"},{"580TVg","100UTg"},{"1.4DTg","100UTg"},{"56UTg","100UTg"},{"1.4TTg","1SxDc"}},
 }
-local prices={{},{},{},{},{}}
-local previous={}
-for _,row in ipairs(balance.tiers) do
-	for lane,entry in ipairs(row) do
-		local base=assert(decimal.parse(entry[1]))
-		local cost=assert(decimal.parse(entry[3]))
-		assert(not prices[lane][base] and (not previous[lane] or decimal.compare(cost,previous[lane])>0),"Invalid price progression")
-		prices[lane][base]=cost
-		previous[lane]=cost
+balance.interval=0.15
+balance.hold={[3]=0.35,[4]=0.45,[5]=0.6}
+local byPrice={}
+for lane=1,5 do
+	local last
+	for i,row in ipairs(balance.tiers) do
+		local item=row[lane]
+		item.need=assert(decimal.parse(item[1]))
+		item.amount=assert(decimal.parse(item[2]))
+		local starter=lane==1 and (i==1 or i==30)
+		assert((item.need=="0")==starter and item.amount~="0","Invalid reward or price")
+		if last then
+			assert(starter or decimal.compare(item.need,last.need)>0,"Non-increasing price")
+			assert(decimal.compare(item.amount,last.amount)>0,"Non-increasing reward")
+			if lane==5 then item.reserve=last.amount end
+		end
+		if lane==5 then byPrice[decimal.number(item.need)]=item end
+		last=item
 	end
+end
+function balance.limit(steps,raw)
+	if not decimal.valid(raw) then return 0 end
+	local lo,hi=1,#steps
+	while lo<=hi do
+		local mid=math.floor((lo+hi)/2)
+		local item=byPrice[steps[mid].price]
+		if item and (not item.reserve or decimal.compare(raw,item.reserve)>=0) then
+			lo=mid+1
+		else
+			hi=mid-1
+		end
+	end
+	return hi>0 and steps[hi].price or 0
 end
 for _,row in ipairs(balance.world) do row[3] = assert(decimal.parse(row[2])) end
 function balance.check(data,row)
@@ -139,7 +162,7 @@ function balance.boosts(stats,pass)
 	local power=0
 	if stats.UltraPrestige~="0" then
 		local x=decades(stats.UltraPrestige)
-		local stages=math.min(x,52)/4
+		local stages=math.min(x,52)/7
 		if x>52 then stages=stages+3*(x-52)/(x-28) end
 		power=math.floor(stages)
 		local fraction=2^(stages-power)
@@ -164,11 +187,9 @@ end
 function balance.payout(pad,stats,pass)
 	return balance.reward(pad,balance.boosts(stats,pass))
 end
-function balance.requirement(lane,raw)
-	return prices[lane][raw]
-end
-function balance.afford(pad,value)
-	return decimal.compare(value,pad.need) >= 0
+function balance.afford(pad,value,reserve)
+	if not value or decimal.compare(value,pad.need)<0 then return false end
+	return not pad.reserve or (reserve~=nil and decimal.compare(reserve,pad.reserve)>=0)
 end
 function balance.allowed(player,pad)
 	if pad.world == 2 and not player:GetAttribute("Portal_"..balance.worldPortal) then return false end

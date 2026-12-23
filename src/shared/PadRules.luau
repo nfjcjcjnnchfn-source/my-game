@@ -21,26 +21,15 @@ function rules.read(part)
 	local index = part:GetAttribute("EconomyTier")
 	local world = part:GetAttribute("ButtonWorld")
 	if not index or (world ~= 1 and world ~= 2) then return end
-	local source = config.Currencies[math.max(1,lane-1)]
-	local earn = part:FindFirstChild("Earn")
-	local price = part:FindFirstChild(lane == 2 and "ForValue" or "Requires")
-	local currency = part:FindFirstChild("For")
-	if not earn or not earn:IsA("ValueBase") then return end
-	if lane > 1 and (not currency or not currency:IsA("StringValue") or currency.Value ~= source) then return end
-	local amount = decimal.parse(earn.Value)
-	local need
-	if price and price:IsA("ValueBase") then
-		need = decimal.parse(price.Value)
-	elseif not price and lane == 1 and index == 1 then
-		need = "0"
-	end
-	if not amount or amount == "0" or not need or (need == "0" and (lane ~= 1 or index ~= 1)) then return end
-	if index and (type(index) ~= "number" or index < 1 or index%1 ~= 0) then return end
-	need = balance.requirement(lane,need)
-	if not need then return end
-	local value = decimal.number(need)
-	return {world=world,index=index, lane=lane, award=award, source=source, amount=amount, earn=decimal.number(amount),
-		need=need, cost=lane == 2 and value or 0, threshold=lane ~= 2 and value or 0, reset=config.ResetsOnAward[award]}
+	if type(index)~="number" or index%1~=0 or world~=(index<30 and 1 or 2) then return end
+	local row=balance.tiers[index]
+	local spec=row and row[lane]
+	if not spec then return end
+	local source=config.Currencies[math.max(1,lane-1)]
+	local amount,need=spec.amount,spec.need
+	local value=decimal.number(need)
+	return {world=world,index=index,lane=lane,award=award,source=source,amount=amount,earn=decimal.number(amount),
+		need=need,reserve=spec.reserve,cost=lane==2 and value or 0,threshold=lane~=2 and value or 0,reset=config.ResetsOnAward[award]}
 end
 
 function rules.canUse(data,pad)
@@ -49,7 +38,8 @@ function rules.canUse(data,pad)
 	if not player or not player:GetAttribute("EconomyReady") or not balance.allowed(player,pad) then return false end
 	local source = data:FindFirstChild(pad.source)
 	local exact = source and source:GetAttribute("Exact")
-	return exact ~= nil and balance.afford(pad,exact)
+	local ultra=pad.reserve and data:FindFirstChild("UltraPrestige")
+	return balance.afford(pad,exact,ultra and ultra:GetAttribute("Exact"))
 end
 function rules.support(character)
 	local root = character and character:FindFirstChild("HumanoidRootPart")

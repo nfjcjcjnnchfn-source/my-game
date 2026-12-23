@@ -372,9 +372,9 @@ return function(rootGui)
 		{ frame = "G1", passId = gamepassId, teleport = true,
 			label = "Remote Teleport", color = Color3.fromRGB(56, 126, 255) },
 		{ frame = "G2", passId = 1898474288,
-			label = "~2x Progress",          color = Color3.fromRGB(255, 191, 0) },
+			label = "Cash ×1.35 + boosts",          color = Color3.fromRGB(255, 191, 0) },
 		{ frame = "G3", passId = 1899980196,
-			label = "~5x Progress",          color = Color3.fromRGB(235, 95, 205) },
+			label = "Cash ×1.85 + boosts",          color = Color3.fromRGB(235, 95, 205) },
 		{ frame = "G4", passId = 1899806275,
 			label = "+25 Speed",       color = Color3.fromRGB(109, 193, 119) },
 	}
@@ -472,7 +472,7 @@ return function(rootGui)
 			item.Parent = frame
 			return item
 		end
-		text("TextLabel","Estimated "..id.."x progression",0.05,0.06,0.9,0.11)
+		text("TextLabel","Currency multipliers",0.05,0.06,0.9,0.11)
 		text("TextLabel","Final bonuses after purchase",0.08,0.21,0.84,0.07)
 		text("TextLabel",("Cash ×%g    Prestige ×%g\nMega ×%g    Super ×%g    Ultra ×%g"):format(table.unpack(factors)),0.05,0.31,0.9,0.25)
 		text("TextLabel","Completion time depends on how you play.",0.06,0.6,0.88,0.065)
