@@ -1,13 +1,13 @@
 {
   "properties": {
+    "ResetOnSpawn": false,
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
     "InputSinkEnabled": {
       "Enum": 0
     },
-    "ResetOnSpawn": false,
-    "ZIndexBehavior": "Sibling",
-    "SerializedOverrides": {
-      "BinaryString": ""
-    }
+    "ZIndexBehavior": "Sibling"
   },
   "className": "ScreenGui"
 }

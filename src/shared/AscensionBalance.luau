@@ -18,11 +18,11 @@ balance.passes = {
 }
 balance.tiers = {
 	{{"0","1"},{"150","1"},{"32k","2"},{"22Qa","4"},{"95SxDc","1"}},
-	{{"250","5"},{"450","10"},{"129k","20"},{"58Qa","40"},{"95SpDc","10"}},
-	{{"6.5k","25"},{"12k","325"},{"1.03M","200"},{"145Qa","400"},{"95OcDc","100"}},
-	{{"39k","125"},{"60k","1.78k"},{"8.3M","2k"},{"535Qa","4k"},{"95NDc","1k"}},
-	{{"350k","625"},{"540k","16.8k"},{"101M","20k"},{"2.12Qi","40k"},{"144Vg","10k"}},
-	{{"1.59M","3.12k"},{"2.25M","100k"},{"536M","200k"},{"3.65Qi","400k"},{"37.1UVg","100k"}},
+	{{"150","5"},{"450","10"},{"129k","20"},{"58Qa","40"},{"95SpDc","10"}},
+	{{"3.5k","25"},{"12k","325"},{"1.03M","200"},{"145Qa","400"},{"95OcDc","100"}},
+	{{"35k","125"},{"60k","1.78k"},{"8.3M","2k"},{"535Qa","4k"},{"95NDc","1k"}},
+	{{"340k","625"},{"540k","16.8k"},{"101M","20k"},{"2.12Qi","40k"},{"144Vg","10k"}},
+	{{"1.55M","3.12k"},{"2.25M","100k"},{"536M","200k"},{"3.65Qi","400k"},{"37.1UVg","100k"}},
 	{{"8.67M","15.6k"},{"13.5M","1M"},{"4.31B","2M"},{"9.53Qi","4M"},{"208UVg","1M"}},
 	{{"47M","78.1k"},{"63.5M","10M"},{"34.6B","20M"},{"24.9Qi","40M"},{"1.16DVg","10M"}},
 	{{"468M","391k"},{"632M","111M"},{"514B","200M"},{"120Qi","400M"},{"12.1DVg","100M"}},
@@ -130,10 +130,22 @@ local function growth(raw)
 	local x=decades(raw)
 	local early=x/(12+x)
 	local late=x*x/(x*x+324)
-	return early,late
+	return early,late,1.25/(1.25+x)
 end
 
+local ultraBonus={0.05,0.06,0.08,0.10}
 local ultra={24,48,96,160}
+local function resonance(raw)
+	if raw=="0" then return 0 end
+	local x=decades(raw)
+	if x<=6 then return 0.1+0.05*x end
+	return math.min(0.6,0.4+(x-6)/30)
+end
+
+local function amplify(value,bonus,limit)
+	return value+math.min(value,limit)*bonus
+end
+
 local function encode(multiplier,power)
 	while multiplier>2900 do
 		multiplier=multiplier*0.5
@@ -144,20 +156,24 @@ end
 
 function balance.boosts(stats,pass)
 	local factors=table.clone(balance.passes[pass])
+	local mega=resonance(stats.MegaPrestige)
+	local super=resonance(stats.SuperPrestige)
+	local apex=resonance(stats.UltraPrestige)
 	if stats.Prestige~="0" then
 		local p,t=growth(stats.Prestige)
-		factors[1]=factors[1]*(1.4+2.6*p+4*t)
+		local strength=mega+super*0.16+apex*0.10
+		factors[1]=factors[1]*amplify(2+4*p+3*t,strength,2.89)
 	end
 	if stats.MegaPrestige~="0" then
-		local m,t=growth(stats.MegaPrestige)
-		factors[1]=factors[1]*(1.75+1.6*m+1.65*t)
-		factors[2]=factors[2]*(3.2+9*m+36*t)
+		local m,t,bonus=growth(stats.MegaPrestige)
+		factors[1]=factors[1]*amplify((1.75+1.6*m+1.65*t)*(1+bonus*0.08),super*0.10+apex*0.06,2.17)
+		factors[2]=factors[2]*amplify((3.2+9*m+36*t)*(1+bonus*0.12),super*0.65+apex*0.25,6.19)
 	end
 	if stats.SuperPrestige~="0" then
-		local s,t=growth(stats.SuperPrestige)
-		factors[1]=factors[1]*(2+2*s+2*t)
-		factors[2]=factors[2]*(3.4+5*s+10*t)
-		factors[3]=factors[3]*(4.8+18*s+90*t)
+		local s,t,bonus=growth(stats.SuperPrestige)
+		factors[1]=factors[1]*amplify((2+2*s+2*t)*(1+bonus*0.06),apex*0.05,2.5)
+		factors[2]=factors[2]*amplify((3.4+5*s+10*t)*(1+bonus*0.08),apex*0.12,4.79)
+		factors[3]=factors[3]*amplify((4.8+18*s+90*t)*(1+bonus*0.12),apex*0.50,11.23)
 	end
 	local power=0
 	if stats.UltraPrestige~="0" then
@@ -166,7 +182,10 @@ function balance.boosts(stats,pass)
 		if x>52 then stages=stages+3*(x-52)/(x-28) end
 		power=math.floor(stages)
 		local fraction=2^(stages-power)
-		for lane=1,4 do factors[lane]=factors[lane]*ultra[lane]*fraction end
+		local bonus=1.25/(1.25+math.min(x,52))
+		for lane=1,4 do
+			factors[lane]=factors[lane]*ultra[lane]*fraction*(1+bonus*ultraBonus[lane])
+		end
 	end
 	for lane=1,5 do
 		factors[lane]=encode(factors[lane],lane<5 and power or 0)

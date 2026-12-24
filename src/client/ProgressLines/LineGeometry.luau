@@ -5,8 +5,8 @@ local function vector(components)
 end
 
 local colors={
-	MegaPrestige=Color3.fromRGB(255,48,56),
-	SuperPrestige=Color3.fromRGB(255,188,32),
+	MegaPrestige=Color3.fromRGB(255,69,69),
+	SuperPrestige=Color3.fromRGB(255,190,36),
 	UltraPrestige=Color3.fromRGB(217,77,255)
 }
 

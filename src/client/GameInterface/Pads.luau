@@ -133,7 +133,6 @@ return function()
 			end
 		end
 	end
-	local illuminate
 	local signKeys = {"Prestige","MegaPrestige","SuperPrestige","UltraPrestige"}
 	local previousPass,revision,factors = 0,0
 	local function updateSigns(data,position)
@@ -156,14 +155,7 @@ return function()
 				local amount = balance.reward(info.pad,factors)
 				if amount then
 					info.revision = revision
-					local low=info.pad.lane>=3 and decimal.compare(amount.."000",values[info.pad.award])<0
-					info.gainLabel.Text=caption(amount,info.title)..(low and "  |  Low Gain" or "")
-					if low~=(info.lowGain==true) then
-						info.lowGain=low
-						local enabled=info.lit
-						info.lit=nil
-						illuminate(button,info,enabled,false)
-					end
+					info.gainLabel.Text=caption(amount,info.title)
 				end
 			end
 
@@ -173,10 +165,14 @@ return function()
 	local paletteOff=Color3.fromRGB(44,51,68)
 	local transition=TweenInfo.new(0.24,Enum.EasingStyle.Sine,Enum.EasingDirection.Out)
 	local white=Color3.new(1,1,1)
-	local colors={
-		MegaPrestige=Color3.fromRGB(255,37,43),
-		SuperPrestige=Color3.fromRGB(255,187,24),
+	local capColors={
+		MegaPrestige=Color3.fromRGB(255,32,40),
+		SuperPrestige=Color3.fromRGB(255,218,22),
 		UltraPrestige=Color3.fromRGB(216,60,255)
+	}
+	local inactive={
+		MegaPrestige=Color3.fromRGB(174,55,62),
+		SuperPrestige=Color3.fromRGB(210,179,42)
 	}
 	local accents={
 		MegaPrestige=Color3.fromRGB(255,104,104),
@@ -187,8 +183,8 @@ return function()
 		local shell=part:FindFirstChild("Base")
 		local cap=shell and shell:FindFirstChild("Cap")
 		if not cap then return end
-		local tint=colors[award] or part.Color
-		local surface={cap=cap,parts={},rest={},color=tint,dim=tint:Lerp(paletteOff,0.62),
+		local tint=capColors[award] or part.Color
+		local surface={cap=cap,parts={},rest={},color=tint,dim=inactive[award] or tint:Lerp(paletteOff,0.62),
 			accent=tint:Lerp(white,0.57),muted=tint:Lerp(paletteOff,0.38)}
 		local function add(mesh)
 			local offset=mesh and mesh:GetAttribute("Rest51")
@@ -239,7 +235,7 @@ return function()
 			paint(surface.gems[i],surface.low,false)
 		end
 	end
-	illuminate=function(button,info,enabled,animate)
+	local function illuminate(button,info,enabled,animate)
 		local surface=info.surface
 		if not surface or not surface.cap.Parent then return end
 		if info.lit==enabled and (animate or not info.tween) then return end
@@ -250,7 +246,7 @@ return function()
 		cap.Material=enabled and Enum.Material.Neon or Enum.Material.SmoothPlastic
 		idle(surface,enabled)
 		local color=enabled and surface.color or surface.dim
-		if surface.arcs and enabled then color=color:Lerp(paletteOff,info.lowGain and 0.46 or 0.16) end
+		if surface.arcs and enabled and info.pad.award=="UltraPrestige" then color=color:Lerp(paletteOff,0.16) end
 		surface.home=color
 		if animate and changed and enabled then
 			info.tween=tweens:Create(cap,transition,{Color=color})
@@ -413,10 +409,12 @@ return function()
 	local counts = {S=5,Aura=4,Aura2=3,G1=2,G2=2}
 	local pool,attachment,activeColor = {},nil,nil
 	local occupiedUntil = 0
+	local lifetimes={}
 	local function release()
 		if attachment then attachment:Destroy() end
 		attachment,activeColor,occupiedUntil = nil,nil,0
 		table.clear(pool)
+		table.clear(lifetimes)
 	end
 	local function prepare(root)
 		if attachment and attachment.Parent ~= root then release() end
@@ -431,6 +429,7 @@ return function()
 				emitter.Rate = math.min(emitter.Rate,rates[emitter.Name] or 6)
 				emitter.LightInfluence = 0
 				emitter.LightEmission = math.min(emitter.LightEmission,0.22)
+				lifetimes[emitter]=emitter.Lifetime
 				table.insert(pool,emitter)
 			end
 		end
@@ -447,7 +446,10 @@ return function()
 		if os.clock() < occupiedUntil or activeColor == name then return end
 		if name and not prepare(root) then return end
 		for _,emitter in ipairs(pool) do
-			if name then tint(emitter,name) end
+			if name then
+				emitter.Lifetime=lifetimes[emitter]
+				tint(emitter,name)
+			end
 			emitter.Enabled = name ~= nil
 		end
 		activeColor = name
@@ -455,10 +457,12 @@ return function()
 	local function pulse(root,name)
 		if not colors[name] or not prepare(root) then return end
 		activeColor = nil
-		occupiedUntil = os.clock()+0.36
+		occupiedUntil = os.clock()+0.72
 		for _,emitter in ipairs(pool) do
 			emitter.Enabled = false
 			emitter:Clear()
+			local life=lifetimes[emitter]
+			emitter.Lifetime=NumberRange.new(math.max(0.65,life.Min),math.max(0.85,life.Max))
 			tint(emitter,name)
 			emitter:Emit(counts[emitter.Name] or 1)
 		end
@@ -472,7 +476,7 @@ return function()
 			if item:IsA("ParticleEmitter") and item.Name == "Main" then
 				item.Enabled = false
 				if info.pad.reset then
-					item.Lifetime = NumberRange.new(0.38,0.54)
+					item.Lifetime = NumberRange.new(0.65,0.85)
 					item.LightEmission = 0.58
 					item.ZOffset = 0.15
 				end
@@ -678,9 +682,9 @@ return function()
 			end
 			local tail=state.ending and now-state.ending or 0
 			local span=state.success and 0.42 or 0.19
-			if not part.Parent or tail>=span or elapsed>state.duration+2 then
+			if not info or not part.Parent or tail>=span or elapsed>state.duration+2 then
 				pullBack(state)
-				if surface and surface.arcs then
+				if surface and surface.arcs and surface.cap.Parent then
 					idle(surface,info.lit)
 					surface.cap.Color=surface.home
 				end
@@ -699,8 +703,10 @@ return function()
 					local age=elapsed-state.duration*(0.14+0.20*(i-1))
 					if age>=0 and state.started and not state.left and not state.ending and state.count<i then
 						state.count=i
-						play(lineSound,levels[i],pitches[i])
-						shakeTime,amplitude=now,impulses[i]
+						if age<state.duration*0.2 then
+							play(lineSound,levels[i],pitches[i])
+							shakeTime,amplitude=now,impulses[i]
+						end
 					end
 					if state.success or i<=state.count then
 						local color=white:Lerp(bright,smooth(age/0.105))
@@ -728,11 +734,11 @@ return function()
 	end)
 	event.OnClientEvent:Connect(function(action,part,section,source,deadline)
 		if action=="ArcStart" then
-			if source==player.Character then start(part,section,deadline) end
+			if source and source==player.Character and deadline>workspace:GetServerTimeNow() then start(part,section,deadline) end
 		elseif action=="ArcCancel" then
-			finish(part,false)
+			if source==player.Character then finish(part,false) end
 		elseif action=="MegaBought" then
-			if source and source~=player.Character then return end
+			if not source or source~=player.Character then return end
 			if part and not active[part] then start(part,0.1,workspace:GetServerTimeNow()) end
 			finish(part,true)
 			play(finalSound,1.1,1)
