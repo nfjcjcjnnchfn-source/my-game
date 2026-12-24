@@ -29,6 +29,7 @@ local function bind()
 	release()
 	data = player:FindFirstChild("PlayerData")
 	if data then
+		table.insert(bindings,data:GetAttributeChangedSignal("BeachPinned"):Connect(invalidate))
 		for name in pairs(sources) do
 			local stat = data:FindFirstChild(name)
 			if stat and stat:IsA("NumberValue") then
@@ -64,6 +65,9 @@ local function refresh()
 		for _, route in ipairs(group) do
 			local active = value ~= nil and value ~= false and (route.world ~= "2" or second)
 			local amount = active and value or false
+			if active and route.green and route.world=="2" and data:GetAttribute("BeachPinned")==true then
+				amount=math.max(amount,decimal.number(balance.beachNeed))
+			end
 			if active and name=="SuperPrestige" then
 				if route.reserve~=reserve or not route.limit then
 					route.reserve=reserve

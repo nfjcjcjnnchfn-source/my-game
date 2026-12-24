@@ -4,10 +4,10 @@
     "SerializedOverrides": {
       "BinaryString": ""
     },
+    "ZIndexBehavior": "Sibling",
     "InputSinkEnabled": {
       "Enum": 0
-    },
-    "ZIndexBehavior": "Sibling"
+    }
   },
   "className": "ScreenGui"
 }

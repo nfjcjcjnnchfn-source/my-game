@@ -6,7 +6,7 @@ end
 
 local colors={
 	MegaPrestige=Color3.fromRGB(255,69,69),
-	SuperPrestige=Color3.fromRGB(255,190,36),
+	SuperPrestige=Color3.fromRGB(235,154,26),
 	UltraPrestige=Color3.fromRGB(217,77,255)
 }
 

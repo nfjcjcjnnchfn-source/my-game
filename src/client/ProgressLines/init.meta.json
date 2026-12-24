@@ -3,15 +3,15 @@
     "SerializedOverrides": {
       "BinaryString": ""
     },
+    "ExplorerIconContent": {
+      "Content": "None"
+    },
     "IconTint": {
       "Color3": [
         0.0,
         0.0,
         0.0
       ]
-    },
-    "ExplorerIconContent": {
-      "Content": "None"
     }
   },
   "attributes": {

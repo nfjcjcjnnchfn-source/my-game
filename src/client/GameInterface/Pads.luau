@@ -56,7 +56,8 @@ return function()
 		item.Parent = game:GetService("SoundService")
 		return item
 	end
-	local hum = sound("14810387808", true)
+	local hum = sound("136997066809686", true)
+	script.Destroying:Connect(function() hum:Destroy() end)
 	local pads, nearby = {}, {}
 	local decimal = require(shared:WaitForChild("AscensionDecimal"))
 	local balance = require(shared:WaitForChild("AscensionBalance"))
@@ -172,11 +173,11 @@ return function()
 	}
 	local inactive={
 		MegaPrestige=Color3.fromRGB(174,55,62),
-		SuperPrestige=Color3.fromRGB(210,179,42)
+		SuperPrestige=Color3.fromRGB(184,150,44)
 	}
 	local accents={
 		MegaPrestige=Color3.fromRGB(255,104,104),
-		SuperPrestige=Color3.fromRGB(255,230,107),
+		SuperPrestige=Color3.fromRGB(255,242,125),
 		UltraPrestige=Color3.fromRGB(245,154,255)
 	}
 	local function prepareSurface(part,award)
@@ -184,7 +185,7 @@ return function()
 		local cap=shell and shell:FindFirstChild("Cap")
 		if not cap then return end
 		local tint=capColors[award] or part.Color
-		local surface={cap=cap,parts={},rest={},color=tint,dim=inactive[award] or tint:Lerp(paletteOff,0.62),
+		local surface={cap=cap,solar=award=="SuperPrestige",parts={},rest={},color=tint,dim=inactive[award] or tint:Lerp(paletteOff,0.62),
 			accent=tint:Lerp(white,0.57),muted=tint:Lerp(paletteOff,0.38)}
 		local function add(mesh)
 			local offset=mesh and mesh:GetAttribute("Rest51")
@@ -224,12 +225,13 @@ return function()
 		if mesh.Material~=material then mesh.Material=material end
 		if mesh.Color~=color then mesh.Color=color end
 	end
+	local amber=Color3.fromRGB(160,88,11)
 	local function idle(surface,enabled)
 		if surface.ring then
 			paint(surface.ring,enabled and surface.accent or surface.muted,enabled)
 			return
 		end
-		surface.low=enabled and surface.color:Lerp(paletteOff,0.45) or surface.dim
+		surface.low=surface.solar and amber or (enabled and surface.color:Lerp(paletteOff,0.45) or surface.dim)
 		for i=1,4 do
 			paint(surface.arcs[i],surface.low,false)
 			paint(surface.gems[i],surface.low,false)
@@ -243,7 +245,7 @@ return function()
 		info.lit=enabled
 		if info.tween then info.tween:Cancel() info.tween=nil end
 		local cap=surface.cap
-		cap.Material=enabled and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		cap.Material=enabled and not surface.solar and Enum.Material.Neon or Enum.Material.SmoothPlastic
 		idle(surface,enabled)
 		local color=enabled and surface.color or surface.dim
 		if surface.arcs and enabled and info.pad.award=="UltraPrestige" then color=color:Lerp(paletteOff,0.16) end
@@ -273,7 +275,7 @@ return function()
 		local data=player:GetAttribute("EconomyReady") and player:FindFirstChild("PlayerData")
 		illuminate(part,info,rules.canUse(data,info.pad)==true,false)
 	end
-	local lastData,lastWorld,lastFinal,lastReserve
+	local lastData,lastWorld,lastFinal,lastReserve,lastPin
 	local function refreshLights(data)
 		local world=player:GetAttribute("Portal_"..balance.worldPortal)
 		local final=balance.finalPortal~="" and player:GetAttribute("Portal_"..balance.finalPortal)
@@ -283,6 +285,11 @@ return function()
 			lastReserve=reserve
 			if groups.SuperPrestige then groups.SuperPrestige.dirty=true end
 		end
+		local pinned=data and data:GetAttribute("BeachPinned")==true
+		if lastPin~=pinned then
+			lastPin=pinned
+			if groups.Cash then groups.Cash.dirty=true end
+		end
 		local reset=data~=lastData or world~=lastWorld or final~=lastFinal
 		lastData,lastWorld,lastFinal=data,world,final
 		for name,group in pairs(groups) do
@@ -291,7 +298,7 @@ return function()
 			if reset or group.dirty or group.value~=value then
 				group.value,group.dirty=value,false
 				for button,info in pairs(group.buttons) do
-					local enabled=value~=nil and value~=false and balance.allowed(player,info.pad) and balance.afford(info.pad,value,reserve)
+					local enabled=value~=nil and value~=false and balance.allowed(player,info.pad) and balance.afford(info.pad,value,reserve,pinned)
 					illuminate(button,info,enabled,nearby[button]==info)
 				end
 			end
@@ -335,6 +342,18 @@ return function()
 						end
 					end
 				end
+			end
+			if pad.index==30 and pad.lane==1 and info.gainLabel and not info.priceLabel then
+				local label=Instance.new("TextLabel")
+				label.Name="BeachPrice"
+				label.BackgroundTransparency=1
+				label.FontFace=info.gainLabel.FontFace
+				label.TextScaled=true
+				label.TextColor3=Color3.fromRGB(142,255,134)
+				label.TextStrokeTransparency=0.1
+				label.Text="(Requires "..display(pad.need,true).." Cash)"
+				info.priceLabel,info.costLabel,info.costText=label,label,label.Text
+				label.Parent=gui
 			end
 			layout(info,gui)
 			info.view = motion.capture(gui)
@@ -539,7 +558,7 @@ return function()
 	local pitches={0.85,0.98,1.12,1.28}
 	local highlights={
 		MegaPrestige=Color3.fromRGB(255,212,227),
-		SuperPrestige=Color3.fromRGB(255,249,202),
+		SuperPrestige=Color3.fromRGB(255,251,220),
 		UltraPrestige=Color3.fromRGB(173,255,251)
 	}
 	local shakeTime,amplitude=0,0
@@ -697,7 +716,7 @@ return function()
 				local fade=state.ending and smooth((tail-(state.success and 0.16 or 0))/(span-(state.success and 0.16 or 0))) or 0
 				if state.started then
 					local depth=smooth((elapsed-0.08)/0.18)*(1-fade)
-					surface.cap.Color=surface.home:Lerp(paletteOff,depth*0.32)
+					surface.cap.Color=surface.home:Lerp(paletteOff,depth*(surface.solar and 0.42 or 0.32))
 				end
 				for i=1,4 do
 					local age=elapsed-state.duration*(0.14+0.20*(i-1))

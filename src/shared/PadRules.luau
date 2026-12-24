@@ -39,7 +39,7 @@ function rules.canUse(data,pad)
 	local source = data:FindFirstChild(pad.source)
 	local exact = source and source:GetAttribute("Exact")
 	local ultra=pad.reserve and data:FindFirstChild("UltraPrestige")
-	return balance.afford(pad,exact,ultra and ultra:GetAttribute("Exact"))
+	return balance.afford(pad,exact,ultra and ultra:GetAttribute("Exact"),data:GetAttribute("BeachPinned"))
 end
 function rules.support(character)
 	local root = character and character:FindFirstChild("HumanoidRootPart")

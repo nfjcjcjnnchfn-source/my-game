@@ -46,29 +46,29 @@ balance.tiers = {
 	{{"3.88Sx","1.49Qi"},{"6.02Sx","120Sp"},{"10.3Oc","105Sp"},{"3.96Oc","125Sp"},{"360SxVg","100Sp"}},
 	{{"10.5Sx","7.45Qi"},{"14.2Sx","1Oc"},{"43.6Oc","1.05Oc"},{"5.45Oc","1.25Oc"},{"1.06SpVg","1Oc"}},
 	{{"72.6Sx","37.3Qi"},{"98Sx","10Oc"},{"473Oc","10.5Oc"},{"19.2Oc","12.5Oc"},{"8.02SpVg","10Oc"}},
-	{{"0","100Sx"},{"200Sp","100No"},{"1Dc","105No"},{"40No","105No"},{"33.3SpVg","100Oc"}},
-	{{"64.5Oc","10Sp"},{"77.4Oc","100Dc"},{"1UDc","105Dc"},{"40Dc","105Dc"},{"186SpVg","1No"}},
-	{{"9.03No","1Oc"},{"10.8No","100UDc"},{"1DDc","105UDc"},{"40UDc","105UDc"},{"1.04OcVg","10No"}},
-	{{"1.37Dc","100Oc"},{"1.64Dc","100DDc"},{"1.6TDc","105DDc"},{"64DDc","105DDc"},{"9.33OcVg","100No"}},
-	{{"148Dc","10No"},{"178Dc","100TDc"},{"1QaDc","105TDc"},{"40TDc","105TDc"},{"32.7OcVg","1Dc"}},
-	{{"20UDc","1Dc"},{"24UDc","100QaDc"},{"1QiDc","105QaDc"},{"40QaDc","105QaDc"},{"182OcVg","10Dc"}},
-	{{"2.19DDc","100Dc"},{"2.63DDc","100QiDc"},{"1SxDc","105QiDc"},{"40QiDc","105QiDc"},{"1.03NVg","100Dc"}},
-	{{"1.95TDc","10UDc"},{"2.34TDc","100SxDc"},{"1.7SpDc","105SxDc"},{"68SxDc","105SxDc"},{"9.69NVg","1UDc"}},
-	{{"451TDc","1DDc"},{"541TDc","100SpDc"},{"1OcDc","105SpDc"},{"40SpDc","105SpDc"},{"32NVg","10UDc"}},
-	{{"85.8QaDc","100DDc"},{"103QaDc","100OcDc"},{"1NDc","105OcDc"},{"40OcDc","105OcDc"},{"180NVg","100UDc"}},
-	{{"11.5QiDc","10TDc"},{"13.8QiDc","100NDc"},{"1Vg","105NDc"},{"40NDc","105NDc"},{"1.01Tg","1DDc"}},
-	{{"1.69SxDc","1QaDc"},{"2.03SxDc","100Vg"},{"1UVg","105Vg"},{"40Vg","105Vg"},{"5.62Tg","10DDc"}},
-	{{"400SxDc","100QaDc"},{"480SxDc","100UVg"},{"1.6DVg","105UVg"},{"64UVg","105UVg"},{"50.3Tg","100DDc"}},
-	{{"52.1SpDc","10QiDc"},{"62.5SpDc","100DVg"},{"1TVg","105DVg"},{"40DVg","105DVg"},{"176Tg","1TDc"}},
-	{{"8.03OcDc","1SxDc"},{"9.64OcDc","100TVg"},{"1QaVg","105TVg"},{"40TVg","105TVg"},{"988Tg","10TDc"}},
-	{{"1.24NDc","100SxDc"},{"1.49NDc","100QaVg"},{"1QiVg","105QaVg"},{"40QaVg","105QaVg"},{"5.52UTg","100TDc"}},
-	{{"230NDc","10SpDc"},{"276NDc","100QiVg"},{"1.7SxVg","105QiVg"},{"68QiVg","105QiVg"},{"52.5UTg","1QaDc"}},
-	{{"29.3Vg","1OcDc"},{"35.2Vg","100SxVg"},{"1SpVg","105SxVg"},{"40SxVg","105SxVg"},{"173UTg","10QaDc"}},
-	{{"3.17UVg","100OcDc"},{"3.8UVg","100SpVg"},{"1OcVg","105SpVg"},{"40SpVg","105SpVg"},{"969UTg","100QaDc"}},
-	{{"393UVg","10NDc"},{"472UVg","100OcVg"},{"1.5NVg","105OcVg"},{"60OcVg","105OcVg"},{"8.12DTg","1QiDc"}},
-	{{"36.9DVg","1Vg"},{"44.3DVg","100NVg"},{"1Tg","105NVg"},{"40NVg","105NVg"},{"30.3DTg","10QiDc"}},
-	{{"3.99TVg","100Vg"},{"4.79TVg","100Tg"},{"1UTg","105Tg"},{"40Tg","105Tg"},{"170DTg","100QiDc"}},
-	{{"483TVg","10UVg"},{"580TVg","100UTg"},{"1.4DTg","105UTg"},{"56UTg","105UTg"},{"1.33TTg","1SxDc"}},
+	{{"150Sx","200Qi"},{"225Sx","100Oc"},{"1.25Dc","105No"},{"48No","105No"},{"33.3SpVg","100Oc"}},
+	{{"1Sp","2Sx"},{"1.5Sp","1No"},{"1.25UDc","105Dc"},{"48Dc","105Dc"},{"186SpVg","1No"}},
+	{{"25Sp","100Sx"},{"35Sp","25No"},{"1.25DDc","105UDc"},{"79.2UDc","105UDc"},{"1.04OcVg","10No"}},
+	{{"2Oc","100Sp"},{"2.8Oc","50Dc"},{"2TDc","105DDc"},{"127DDc","105DDc"},{"9.33OcVg","100No"}},
+	{{"6No","100Oc"},{"8.1No","250UDc"},{"1.25QaDc","105TDc"},{"79.2TDc","105TDc"},{"32.7OcVg","1Dc"}},
+	{{"15Dc","100No"},{"20.3Dc","1.5TDc"},{"1.25QiDc","105QaDc"},{"79.2QaDc","105QaDc"},{"182OcVg","10Dc"}},
+	{{"30UDc","100Dc"},{"40.5UDc","5QaDc"},{"1.25SxDc","105QiDc"},{"79.2QiDc","105QiDc"},{"1.03NVg","100Dc"}},
+	{{"60DDc","10UDc"},{"81DDc","25QiDc"},{"2.12SpDc","105SxDc"},{"135SxDc","105SxDc"},{"9.69NVg","1UDc"}},
+	{{"25TDc","1DDc"},{"33.8TDc","39.6SxDc"},{"1.25OcDc","105SpDc"},{"79.2SpDc","105SpDc"},{"32NVg","10UDc"}},
+	{{"9QaDc","100DDc"},{"12.2QaDc","63SpDc"},{"1.25NDc","105OcDc"},{"79.2OcDc","105OcDc"},{"180NVg","100UDc"}},
+	{{"2.1QiDc","10TDc"},{"2.84QiDc","99.5OcDc"},{"1.25Vg","105NDc"},{"79.2NDc","105NDc"},{"1.01Tg","1DDc"}},
+	{{"420QiDc","1QaDc"},{"567QiDc","157NDc"},{"1.25UVg","105Vg"},{"79.2Vg","105Vg"},{"5.62Tg","10DDc"}},
+	{{"79SxDc","100QaDc"},{"107SxDc","250Vg"},{"2DVg","105UVg"},{"127UVg","105UVg"},{"50.3Tg","100DDc"}},
+	{{"14.5SpDc","10QiDc"},{"19.6SpDc","396UVg"},{"1.25TVg","105DVg"},{"79.2DVg","105DVg"},{"176Tg","1TDc"}},
+	{{"2.5OcDc","1SxDc"},{"3.38OcDc","630DVg"},{"1.25QaVg","105TVg"},{"79.2TVg","105TVg"},{"988Tg","10TDc"}},
+	{{"415OcDc","100SxDc"},{"560OcDc","995TVg"},{"1.25QiVg","105QaVg"},{"79.2QaVg","105QaVg"},{"5.52UTg","100TDc"}},
+	{{"66NDc","10SpDc"},{"89.1NDc","1.58QiVg"},{"2.12SxVg","105QiVg"},{"135QiVg","105QiVg"},{"52.5UTg","1QaDc"}},
+	{{"10.4Vg","1OcDc"},{"14Vg","2.5SxVg"},{"1.25SpVg","105SxVg"},{"79.2SxVg","105SxVg"},{"173UTg","10QaDc"}},
+	{{"1.65UVg","100OcDc"},{"2.23UVg","3.96SpVg"},{"1.25OcVg","105SpVg"},{"79.2SpVg","105SpVg"},{"969UTg","100QaDc"}},
+	{{"250UVg","10NDc"},{"338UVg","6.3OcVg"},{"1.87NVg","105OcVg"},{"119OcVg","105OcVg"},{"8.12DTg","1QiDc"}},
+	{{"35DVg","1Vg"},{"47.3DVg","9.95NVg"},{"1.25Tg","105NVg"},{"79.2NVg","105NVg"},{"30.3DTg","10QiDc"}},
+	{{"4.6TVg","100Vg"},{"6.21TVg","15.8Tg"},{"1.25UTg","105Tg"},{"79.2Tg","105Tg"},{"170DTg","100QiDc"}},
+	{{"570TVg","10UVg"},{"770TVg","25UTg"},{"1.75DTg","105UTg"},{"111UTg","105UTg"},{"1.33TTg","1SxDc"}},
 }
 balance.interval=0.15
 balance.hold={[3]=1.20,[4]=1.35,[5]=1.50}
@@ -79,7 +79,7 @@ for lane=1,5 do
 		local item=row[lane]
 		item.need=assert(decimal.parse(item[1]))
 		item.amount=assert(decimal.parse(item[2]))
-		local starter=lane==1 and (i==1 or i==30)
+		local starter=lane==1 and i==1
 		assert((item.need=="0")==starter and item.amount~="0","Invalid reward or price")
 		if last then
 			assert(starter or decimal.compare(item.need,last.need)>0,"Non-increasing price")
@@ -206,7 +206,9 @@ end
 function balance.payout(pad,stats,pass)
 	return balance.reward(pad,balance.boosts(stats,pass))
 end
-function balance.afford(pad,value,reserve)
+balance.beachNeed=balance.tiers[30][1].need
+function balance.afford(pad,value,reserve,pinned)
+	if pinned==true and pad.lane==1 and pad.index==30 and pad.world==2 then return true end
 	if not value or decimal.compare(value,pad.need)<0 then return false end
 	return not pad.reserve or (reserve~=nil and decimal.compare(reserve,pad.reserve)>=0)
 end
