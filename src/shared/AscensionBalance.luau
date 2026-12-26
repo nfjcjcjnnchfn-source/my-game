@@ -154,7 +154,7 @@ local function encode(multiplier,power)
 	return {math.floor(multiplier*10000+0.5),power}
 end
 
-function balance.boosts(stats,pass)
+function balance.boosts(stats,pass,player)
 	local factors=table.clone(balance.passes[pass])
 	local mega=resonance(stats.MegaPrestige)
 	local super=resonance(stats.SuperPrestige)
@@ -188,7 +188,8 @@ function balance.boosts(stats,pass)
 		end
 	end
 	for lane=1,5 do
-		factors[lane]=encode(factors[lane],lane<5 and power or 0)
+		local ocean=player and player:GetAttribute('OceanFactor'..lane) or 1
+		factors[lane]=encode(factors[lane]*ocean,lane<5 and power or 0)
 	end
 	return factors
 end
@@ -203,8 +204,8 @@ function balance.reward(pad,factors)
 	end
 	return value
 end
-function balance.payout(pad,stats,pass)
-	return balance.reward(pad,balance.boosts(stats,pass))
+function balance.payout(pad,stats,pass,player)
+	return balance.reward(pad,balance.boosts(stats,pass,player))
 end
 balance.beachNeed=balance.tiers[30][1].need
 function balance.afford(pad,value,reserve,pinned)

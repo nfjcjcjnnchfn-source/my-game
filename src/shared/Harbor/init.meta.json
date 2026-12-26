@@ -1,0 +1,45 @@
+{
+  "properties": {
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "ExplorerIconContent": {
+      "Content": "None"
+    },
+    "IconTint": {
+      "Color3": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "attributes": {
+    "Berth": {
+      "CFrame": {
+        "position": [
+          194.31999,
+          -4.0,
+          6154.25
+        ],
+        "orientation": [
+          [
+            -1.0,
+            0.0,
+            -8.742278e-8
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            8.742278e-8,
+            0.0,
+            -1.0
+          ]
+        ]
+      }
+    }
+  }
+}

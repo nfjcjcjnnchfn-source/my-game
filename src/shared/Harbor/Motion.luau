@@ -1,7 +1,7 @@
 local Run=game:GetService("RunService")
 local Tween=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
-local V,CF,A=Vector3.new,CFrame.new,CFrame.Angles
+local V=Vector3.new
 local sin,cos,pi=math.sin,math.cos,math.pi
 local up=V(0,1,0)
 local terrain=workspace.Terrain
@@ -12,7 +12,7 @@ end
 local function basis(a,p,s)
     local d=V(cos(a)*cos(p),-sin(p),s*sin(a)*cos(p))
     local u=d:Cross(up).Unit
-    return CF.fromMatrix(Vector3.zero,d,u,d:Cross(u))
+    return CFrame.fromMatrix(Vector3.zero,d,u,d:Cross(u))
 end
 local restA=math.atan(.344)
 local restP=math.atan(.27/math.sqrt(1+.344^2))
@@ -90,20 +90,31 @@ local function effect(folder,pos)
     Tween:Create(edge,TweenInfo.new(.74),{Transparency=1}):Play()
     Debris:AddItem(ring,.8)
 end
-local function bind(boat)
+return function(template,base,level,getTrip)
+    local boat=template:Clone()
     local hull=boat.PrimaryPart
-    local home=boat:GetAttribute("Home")
+    local home=base*CFrame.new(0,0,level==1 and 0 or 1.75)
+    boat:PivotTo(home)
+    boat.Name="PersonalShip"
+    boat.Parent=workspace
     local folder=Instance.new("Folder")
     folder.Name="SkiffSpray"
     folder.Parent=workspace
     local pieces,arms,trails={},{},{}
+    local owned={folder}
+    local function own(obj)
+        table.insert(owned,obj)
+        return obj
+    end
     for _,s in ipairs({-1,1}) do
         local lock=boat:FindFirstChild(s==1 and "OarlockLeft" or "OarlockRight",true)
-        local pivot=home:PointToObjectSpace(lock.Position)
-        arms[s]={pivot=pivot,inv=basis(restA,restP,s):Inverse(),lock=lock}
-        local tr=Instance.new("Trail")
-        tr.Attachment0=mark(hull,V(2.7,-.29,s*1.47))
-        tr.Attachment1=mark(hull,V(3.58,-.29,s*1.87))
+        if lock then
+            local pivot=home:PointToObjectSpace(lock.Position)
+            arms[s]={pivot=pivot,inv=basis(restA,restP,s):Inverse(),lock=lock}
+        end
+        local tr=own(Instance.new("Trail"))
+        tr.Attachment0=own(mark(hull,hull.CFrame:PointToObjectSpace(home:PointToWorldSpace(V(hull.Size.X*.28,.09,s*hull.Size.Z*.33)))))
+        tr.Attachment1=own(mark(hull,hull.CFrame:PointToObjectSpace(home:PointToWorldSpace(V(hull.Size.X*.36,.12,s*hull.Size.Z*.44)))))
         tr.Color=ColorSequence.new(Color3.fromRGB(203,245,248))
         tr.Transparency=NumberSequence.new(.58,1)
         tr.Lifetime=1.05
@@ -114,6 +125,7 @@ local function bind(boat)
     end
     for _,p in ipairs(boat:GetDescendants()) do
         if p:IsA("MeshPart") then
+            p.LocalTransparencyModifier=1
             local side
             for s,arm in pairs(arms) do
                 if p==arm.lock or p:IsDescendantOf(arm.lock) then side=s end
@@ -121,42 +133,17 @@ local function bind(boat)
             table.insert(pieces,{p=p,rest=home:ToObjectSpace(p.CFrame),side=side})
         end
     end
-    local state,epoch="Docked",time()
-    local testing=false
-    local function set(nextState)
-        if nextState=="Depart" or nextState=="Return" or nextState=="Docked" or nextState=="Away" then
-            state,epoch=nextState,time()
-            for _,a in pairs(arms) do a.wet=false end
-            for _,tr in ipairs(trails) do tr:Clear() end
-        end
-    end
-    local event=boat:GetAttributeChangedSignal("Voyage"):Connect(function()
-        testing=false
-        set(boat:GetAttribute("Voyage"))
-    end)
-    set(boat:GetAttribute("Voyage"))
-    local prompt
-    if Run:IsStudio() then
-        local handle=mark(hull,V(0,1,-1.55))
-        prompt=Instance.new("ProximityPrompt")
-        prompt.ActionText="Проверить греблю"
-        prompt.ObjectText="Skiff V3"
-        prompt.MaxActivationDistance=15
-        prompt.RequiresLineOfSight=false
-        prompt.Parent=handle
-        prompt.Triggered:Connect(function()
-            if state=="Docked" then testing=true set("Depart") end
-        end)
-    end
-    local last=0
+    local last=-10
     local hidden=false
     local frame=Run.RenderStepped:Connect(function()
-        local now=time()
-        local t=now-epoch
-        if state=="Depart" and t>=8 then set("Away") t=0
-        elseif testing and state=="Away" and t>=1 then set("Return") t=0
-        elseif state=="Return" and t>=11 then testing=false set("Docked") t=0 end
-        if prompt then prompt.Enabled=state=="Docked" end
+        local now=workspace:GetServerTimeNow()
+        local state,t="Docked",0
+        local trip=getTrip()
+        if trip and now<trip.finish then
+            if now<trip.start+8 then state,t="Depart",math.max(0,now-trip.start)
+            elseif now>=trip.finish-11 then state,t="Return",now-trip.finish+11
+            else state="Away" end
+        end
         if hidden and state=="Away" then return end
         local camera=workspace.CurrentCamera
         if not camera then return end
@@ -166,18 +153,18 @@ local function bind(boat)
         local offset,heading,w,fade=motion(state,t)
         hidden=fade>=1
         local phase=(t-.9)*2*pi/1.4
-        local wave=math.min(terrain.WaterWaveSize,.24)
+        local wave=math.clamp(terrain.WaterWaveSize,.115,.24)/(1+(level-1)*.18)
         local clock=now*math.clamp(terrain.WaterWaveSpeed/7,.4,2)
-        local bob=wave*(.54*sin(1.64*clock)+.23*sin(2.67*clock+.5))-.045*w*sin(phase)
+        local bob=wave*(.73*sin(1.64*clock)+.24*sin(2.67*clock+.5))-.045*w*sin(phase)/level
         local pos=home.Position+offset+V(0,bob,0)
-        local cf=CF(pos)*A(0,heading,0)*A(wave*.21*sin(1.83*clock),0,wave*.14*sin(1.6*clock)+.017*w*sin(phase))
+        local cf=CFrame.new(pos)*CFrame.Angles(0,heading,0)*CFrame.Angles(wave*.26*sin(1.83*clock),0,wave*.17*sin(1.6*clock)+.017*w*sin(phase)/level)
         for _,tr in ipairs(trails) do tr.Enabled=w>.55 and fade<.75 and distance<150 end
         for s,arm in pairs(arms) do
             local a=restA+w*(1.46+.56*cos(phase)-restA)
             local p=restP+w*(.37+.16*sin(phase)-restP)
             local b=basis(a,p,s)
-            local turn=b*A(-s*w*(.25+.56*sin(phase)),0,0)*arm.inv
-            arm.cf=cf*CF(arm.pivot)*turn*CF(-arm.pivot)
+            local turn=b*CFrame.Angles(-s*w*(.25+.56*sin(phase)),0,0)*arm.inv
+            arm.cf=cf*CFrame.new(arm.pivot)*turn*CFrame.new(-arm.pivot)
             local tip=cf:PointToWorldSpace(arm.pivot+b.RightVector*4.35)
             local wet=tip.Y<home.Position.Y
             if wet and not arm.wet and w>.65 and fade<.42 and distance<100 then
@@ -194,18 +181,9 @@ local function bind(boat)
             if fade<1 then item.p.CFrame=(item.side and arms[item.side].cf or cf)*item.rest end
         end
     end)
-    boat.AncestryChanged:Wait()
-    frame:Disconnect()
-    event:Disconnect()
-    folder:Destroy()
-end
-while true do
-    local decor=workspace:FindFirstChild("Decor")
-    local w=decor and decor:FindFirstChild("DecorW2")
-    local pier=w and w:FindFirstChild("SunsetPier")
-    local boat=pier and pier:FindFirstChild("SkiffV3Display",true)
-    if boat and boat.PrimaryPart and boat:GetAttribute("Home") and #boat:GetDescendants()>=15 then
-        bind(boat)
+    return function()
+        frame:Disconnect()
+        folder:Destroy()
+        boat:Destroy()
     end
-    task.wait(.5)
 end

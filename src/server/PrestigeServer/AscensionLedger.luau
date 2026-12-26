@@ -108,7 +108,7 @@ function ledger.press(player,pad)
 	if not entry or not player:GetAttribute("EconomyReady") or not balance.allowed(player,pad) then return false end
 	local stats = entry.values
 	if not balance.afford(pad,stats[pad.source],stats.UltraPrestige,stats.BeachPinned) then return false end
-	local gain = balance.payout(pad,stats,balance.pass(player))
+	local gain = balance.payout(pad,stats,balance.pass(player),player)
 	if not gain or gain == "0" then return false end
 	local total = decimal.add(stats[pad.award],gain)
 	if not total then return false end

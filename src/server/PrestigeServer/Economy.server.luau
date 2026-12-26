@@ -84,7 +84,7 @@ local function step(player,session,now)
 		end
 	elseif now>=session.nextTick then
 		local late=session.running and math.clamp(now-session.nextTick,0,0.075) or 0
-		session.nextTick=now+balance.interval-late
+		session.nextTick=now+balance.interval/(player:GetAttribute('OceanFactor6') or 1)-late
 		active=ledger.press(player,pad)
 		session.running=active
 		if active and pad.cost>0 then event:FireClient(player,"Bought",part) end
