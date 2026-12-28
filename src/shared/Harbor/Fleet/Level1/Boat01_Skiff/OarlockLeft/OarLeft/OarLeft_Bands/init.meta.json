@@ -1,0 +1,66 @@
+{
+  "properties": {
+    "CanTouch": false,
+    "UnscaledVolInertiaDiags": [
+      0.0033524474129080772,
+      0.019289351999759674,
+      0.018508305773139
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "Reflectance": 0.05999999865889549,
+    "CanCollide": false,
+    "UnscaledVolInertiaOffDiags": [
+      0.004641316831111908,
+      -0.005913379602134228,
+      0.0015966127393767238
+    ],
+    "InitialSize": [
+      3.7530345916748047,
+      1.2052621841430664,
+      1.4816811084747314
+    ],
+    "CanQuery": false,
+    "UnscaledVolume": 0.009984875097870827,
+    "Color": {
+      "Color3uint8": [
+        248,
+        177,
+        49
+      ]
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "CFrame": [
+      0.596923828125,
+      1.529831886291504,
+      2.3125,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "Size": [
+      3.7530345916748047,
+      1.2052621841430664,
+      1.4816811084747314
+    ],
+    "PhysicalConfigData": {
+      "SharedString": "Q1NHUEhTCAAAAAIAKLUv/WAgA40cAKQyBAAAAFCQFCQAHAHAAwAAuDHwvwlGGr+8pz2/PwhGGj+4pz0/odgtFC23pT4Ft1BeOlU5talQ3KdmQc/Ci3pt906qRZVvVZ0FSD7ovzh82j5Anzm/2NTkv4h5vT76Sye/rvvrv8c2xT4KOSy/oTvlv3De/D7Hagu/mgTvepUav0nd52qoFb/i79y/sMQLP13XMb9ZE96/KCf1Ph65OL9yF+G/9MHSPjCyNL+uF+S/UKMPP23ENr9RROW/upknv8JM6Cr2Fb9BDu8GiQS/+eXn0DT/vuwJ6bd9Br/sJeG/52gWPxoJEb8AHd6qrCK/KArs9I8Iv1Lj5OSiA7+7zEW/4ewUPoDDu77f+T6/8Nq1PREgl76FR02//cPUPRT3oL5xxz+/VLFZPnjUw75SWlPoX3u+tQtFqatnvgtjR79beAU+3AArvuZ2Mb+0Tko+PPe5vhV/N33ssb74Ly+/mIaHPtc2rL6DgD2/20CPPtoNtr6obFMXLiO+lrNV4q4+vh0cRaBzD748iTG/Bc+cPlTejb7Z1z+/SImkPnS4l76v6UVu3Gi+eWRNlkMzvtMWP5CVH74JnDdoLlW+9DzEvgYNJT1YXm6+fDTTvgDQo7pEvzi+9cvvvljOYjy8eUy+XNbgvh3fYj1MCYG+ss3Uvm/4+j0oF4m+gvP7Bt8Fvj5W325u5L3aBuS4GFa9DnffvjEz3D2Ax8+8tJ6zvgneMj7S7GK+gC64EHp+vuY90L6XTEI+EqF2voLu1L5w3Ww+CfA5vkQQ4fjP5r0GUwC/a2iSvUAW/MC0Nr3MB/CiI3e9ZG7TolIovct4xL7yYl0+CFu/vT5RuDpIJr7P4+Q/L8YLv06hAz9HTOg/I/YVP2km4T/oaBa/hQcRP4Yc3qSsIj9SROUmmCc/QQ7vP3He/L5whwQ/rQnsP9KhD79ejgg/debnPykn9b7ANP8+5O/c59gxPysY5NrCNj8nO+U8edq+MWkLP3EJ6T/5vtK+Pn8GP0rd5z+Ieb2+8qkVP1sT3qi6OD/NPejKoDk/FgXvP8szxb50lRo/VdXk9UsnP+8X4bqzND8z++uTOiw/M6hRECQkAqnEIybRSTxQSkBy2hhASHeH5f8ncdcXHpbaXv3VY6M/z8IeG7NPo33Fgof64/f2UrzD2ae3V9C3ZSflI3syad62Exr3M4vu6j7AW/w46wmJbExUvvmQg4IHswVXuQE="
+    },
+    "InertiaMigrated": false,
+    "MeshContent": "rbxassetid://76634980914026",
+    "UnscaledCofm": [
+      -0.2963975667953491,
+      0.08002738654613495,
+      -0.10196100175380707
+    ]
+  },
+  "className": "MeshPart"
+}

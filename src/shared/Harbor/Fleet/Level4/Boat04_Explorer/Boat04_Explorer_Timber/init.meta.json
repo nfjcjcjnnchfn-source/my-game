@@ -1,0 +1,65 @@
+{
+  "properties": {
+    "CanTouch": false,
+    "UnscaledVolInertiaDiags": [
+      99.54772186279297,
+      330.888671875,
+      298.4114990234375
+    ],
+    "Material": "Wood",
+    "Anchored": true,
+    "UnscaledVolInertiaOffDiags": [
+      16.200082778930664,
+      4.730721684609307e-6,
+      5.8736172832141165e-6
+    ],
+    "CanCollide": false,
+    "InitialSize": [
+      18.360000610351562,
+      4.150601387023926,
+      7.210000038146973
+    ],
+    "CanQuery": false,
+    "UnscaledVolume": 26.047304153442383,
+    "Color": {
+      "Color3uint8": [
+        94,
+        52,
+        39
+      ]
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "CFrame": [
+      0.0,
+      3.870502471923828,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "Size": [
+      18.360000610351562,
+      4.150601387023926,
+      7.210000038146973
+    ],
+    "PhysicalConfigData": {
+      "SharedString": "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"
+    },
+    "InertiaMigrated": false,
+    "MeshContent": "rbxassetid://86331004290116",
+    "UnscaledCofm": [
+      4.669983386993408,
+      -0.9152718782424927,
+      2.988130916037335e-7
+    ]
+  },
+  "className": "MeshPart"
+}

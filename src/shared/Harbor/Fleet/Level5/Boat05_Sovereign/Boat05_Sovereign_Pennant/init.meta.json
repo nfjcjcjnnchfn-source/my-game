@@ -1,0 +1,65 @@
+{
+  "properties": {
+    "CanTouch": false,
+    "UnscaledVolInertiaDiags": [
+      1.9766850471496582,
+      5.221024513244629,
+      7.197113513946533
+    ],
+    "Material": "Fabric",
+    "Anchored": true,
+    "UnscaledVolInertiaOffDiags": [
+      3.0128352642059326,
+      4.89321791974362e-7,
+      -3.209755448096985e-7
+    ],
+    "CanCollide": false,
+    "InitialSize": [
+      9.080001831054688,
+      5.420000076293945,
+      0.0800008773803711
+    ],
+    "CanQuery": false,
+    "UnscaledVolume": 0.5584960579872131,
+    "Color": {
+      "Color3uint8": [
+        228,
+        80,
+        57
+      ]
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "CFrame": [
+      4.0,
+      13.009998321533203,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "Size": [
+      9.080001831054688,
+      5.420000076293945,
+      0.0800008773803711
+    ],
+    "PhysicalConfigData": {
+      "SharedString": "Q1NHUEhTCAAAAAIAKLUv/WDEAkUOAAQSCAAAAEkAAAByAAAACwAAABIA3BxsAwAAAkeRwKRwLcDi1iO9sEeRQKRwLUCA1yM9UW63KLdQ3G7borhddUtRr25pFeXdqqK8r1uUB5DCVUC0uAPALM8jvYgBtL+YziM9T4d7oRfOv0p6StDdIMBKz8D1CEDYSMG/mFCcT0CI67E9Bb7cIMAcvTXARl7lP4XOMWQsXKwEvNYjvd0+Amj2kb+pWh9Ahc4TxyM9HL01gFjlP6vOWtcjPauR4mM/4tbtxiM9hdIE7cZripVKxTXAG0J7PsCQwjXAZGbmP0nPIz1TRpHivyVAhWRm5kQUa+3DNcA1ipU/pc4jvSPPkE+m0g5Z1yM9nCdspXSwhz/b1gJHWtcA17ErbH2yq84jvavOXKjRmXNMiCSFyrBngE5AYzYHINDUHE1aDkL8WMfx1WyOy1eTKZnDcsCoKbxzYS4WgGhp70Png9nT5e3OWqx6gbmg91hpQcbWxy+/5x5J1ofIetUl/DadwmcEeHhcfKb4eZ5ZGuroLHOnb378lDd7BN/zv5ZfSM9kvCXsIvcH4XNB4Z5qsj7ldsPbI36yaUHryb86xNz8hxukM7rXiol4ZgFk1MxUAw=="
+    },
+    "InertiaMigrated": false,
+    "MeshContent": "rbxassetid://137326094320138",
+    "UnscaledCofm": [
+      -0.9799565076828003,
+      0.5488091707229614,
+      9.089814767548887e-8
+    ]
+  },
+  "className": "MeshPart"
+}

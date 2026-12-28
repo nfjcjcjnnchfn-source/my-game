@@ -1,0 +1,22 @@
+{
+  "properties": {
+    "CFrame": [
+      0.100006103515625,
+      -0.48849964141845703,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  },
+  "className": "Attachment"
+}

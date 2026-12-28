@@ -1,0 +1,45 @@
+{
+  "properties": {
+    "WorldPivotData": {
+      "OptionalCFrame": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "orientation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      }
+    },
+    "SlimNormalizationData": {
+      "SharedString": ""
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "ExplorerIconContent": {
+      "Content": "None"
+    }
+  },
+  "attributes": {
+    "BowAxis": "-X",
+    "Level": 2.0,
+    "Rojo_Target_PrimaryPart": "35737c58470ab1af0b3eac2d0000af63"
+  },
+  "className": "Model"
+}

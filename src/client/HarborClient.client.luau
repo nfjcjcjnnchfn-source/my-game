@@ -251,32 +251,91 @@ local function label(p,text,x,y,w,h,color,max,align,font)
     return o
 end
 local left=Enum.TextXAlignment.Left
-local assets={
-    Secondary="82512216793238",GoldenShell="98830286629738",
-    Premium="116397544087521",Card="85027271270072",
-    Primary="70859717201609",Upgrade="76613263971847"
+gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+local tide={
+    Map="135065905434369",
+    Chest="132048584295496",
+    Tick="112874400683217",
+    Unavailable="126664858290001",
+    Target="137234941105280",
+    Shop="135114690862119",
+    Row="97116910468518",
+    Next="75372607325314",
+    Picked="128156225537650",
+    MenuRow="75150596766452",
+    Go="109987074912776",
+    Frame="134161859009119",
+    Disabled="104584924343619",
+    Earned="133795099237707",
+    Cash="119425777129248",
+    Close="125789075180619",
+    Charge="140728011734253",
+    Bonus="87745911390408",
+    Boat="73324193859499",
+    Boost="84799714803758",
+    Blessing="98670000612129",
+    TimerBase="90056777059065",
+    TimerHand="114313724000073",
+    Plate="134488254360844",
+    Voyage="87464635865029",
+    Down="87239432364726",
 }
-for name,id in pairs(assets) do
-    local buttonSlot=name~="GoldenShell" and name~="Card"
-    local old=art:FindFirstChild(name)
-    if old then old:Destroy() end
-    local asset=make(buttonSlot and "ImageButton" or "ImageLabel",art,{Name=name,Image="rbxassetid://"..id,BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit})
-    if name~="GoldenShell" then
-        asset.ScaleType=Enum.ScaleType.Slice
-        asset.SliceCenter=buttonSlot and Rect.new(112,56,700,94) or Rect.new(54,48,970,86)
-        asset.SliceScale=buttonSlot and .33 or .5
-    end
+local surf={Blessing=true,TimerBase=true,TimerHand=true,Target=true,Plate=true,Frame=true,Voyage=true,Bonus=true,Earned=true,Down=true}
+local function texture(key)
+    return "rbxassetid://"..tide[key]
 end
+local function assetName(k)
+    return (surf[k] and "Surf" or "Tide")..k
+end
+local function preloadTide()
+    local provider=game:GetService("ContentProvider")
+    local names={"Frame","Row","Picked","Unavailable","MenuRow","Go","Close","Map","Boat","Boost","Shop","Disabled","Chest","Bonus","Earned","Down","Charge","Cash","TimerBase","TimerHand","Target","Tick","Next","Voyage","Plate","Blessing"}
+    local total=0
+    for j=1,#names,6 do
+        local group={}
+        for i=j,math.min(j+5,#names) do
+            local k=names[i]
+            local o=Instance.new("ImageLabel")
+            o.Name=assetName(k)
+            o.Image=texture(k)
+            table.insert(group,o)
+        end
+        local results={}
+        local function load(items)
+            local ok,err=pcall(function()
+                provider:PreloadAsync(items,function(uri,status)
+                    local id=uri:match("[?&]id=(%d+)") or uri:match("%d+$")
+                    if id then results[id]=status end
+                end)
+            end)
+            if not ok then warn("Tide preload",err) end
+        end
+        load(group)
+        local retry={}
+        local function loaded(o)
+            return results[o.Image:match("%d+$")]==Enum.AssetFetchStatus.Success
+        end
+        for _,o in ipairs(group) do if not loaded(o) then table.insert(retry,o) end end
+        if #retry>0 then task.wait(.35) load(retry) end
+        for _,o in ipairs(group) do
+            if loaded(o) then total=total+1 else warn("Surf 8.2 | CHECK",o.Name,o.Image,tostring(results[o.Image:match("%d+$")] or "no status")) end
+            o:Destroy()
+        end
+    end
+    print("Surf 8.2 | "..total.."/"..#names.." images preloaded")
+end
+task.spawn(preloadTide)
 local function image(p,name,x,y,w,h)
-    local o=art:FindFirstChild(name):Clone()
-    o.Position=UDim2.fromScale(x,y)
-    o.Size=UDim2.fromScale(w,h)
-    o.Visible=true
-    o.BackgroundTransparency=1
-    o.Parent=p
-    return o
+    local key=name:match("^Tide(.+)") or name:match("^Surf(.+)")
+    local uri=key and texture(key) or art:WaitForChild(name).Image
+    return make(key=="Close" and "ImageButton" or "ImageLabel",p,{
+        Name=key and assetName(key) or name,Image=uri,BackgroundTransparency=1,
+        BorderSizePixel=0,ImageTransparency=0,ImageColor3=Color3.new(1,1,1),
+        ScaleType=Enum.ScaleType.Fit,Active=false,Selectable=false,
+        Position=UDim2.fromScale(x,y),Size=UDim2.fromScale(w,h)})
 end
 local playerGui=gui.Parent
+print("Surf 8.2 | Direct images")
 local function ease(o,t,props)
     local tw=Tween:Create(o,TweenInfo.new(t,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),props)
     tw:Play()
@@ -300,10 +359,11 @@ local function warm(list)
 end
 task.spawn(function()
     local seen,first,rest={},{},{}
+    local unused={Map=true,Selected=true,Charge=true,Close=true,Chest=true,Frame=true,Card=true,CardLocked=true,CardSelected=true,Primary=true,Secondary=true,Upgrade=true,Premium=true,Pressed=true,Action=true,Locked=true,Earned=true,Bonus=true,Chevron=true,Badge=true,BadgeGold=true,BadgeViolet=true}
     for _,slot in ipairs(art:GetChildren()) do
-        if (slot:IsA("ImageLabel") or slot:IsA("ImageButton")) and slot.Image~="" and not seen[slot.Image] then
+        if not unused[slot.Name] and (slot:IsA("ImageLabel") or slot:IsA("ImageButton")) and slot.Image~="" and not seen[slot.Image] then
             seen[slot.Image]=true
-            local main=assets[slot.Name] or slot.Name:match("^Boat") or slot.Name=="Frame" or slot.Name=="Close" or slot.Name=="Shop" or slot.Name=="Shell"
+            local main=slot.Name:match("^Route") or slot.Name:match("^Boat") or slot.Name=="Shop" or slot.Name=="Shell" or slot.Name=="GoldenShell"
             table.insert(main and first or rest,slot)
         end
     end
@@ -326,23 +386,6 @@ local function fadeEdges(o)
         NumberSequenceKeypoint.new(1,1)
     })})
 end
-local function gloss(surface)
-    local sheen=box(surface,0,0,1,1,white,10)
-    sheen.BackgroundTransparency=.62
-    local sweep=make("UIGradient",sheen,{Rotation=22,Offset=Vector2.new(-1,0),Transparency=NumberSequence.new({
-        NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.37,1),
-        NumberSequenceKeypoint.new(.48,.2),NumberSequenceKeypoint.new(.55,.05),
-        NumberSequenceKeypoint.new(.56,.72),NumberSequenceKeypoint.new(.62,1),
-        NumberSequenceKeypoint.new(1,1)
-    })})
-    local last=-1
-    return function()
-        if time()-last<.52 then return end
-        last=time()
-        sweep.Offset=Vector2.new(-1,0)
-        ease(sweep,.49,{Offset=Vector2.new(1,0)})
-    end
-end
 local function play(s)
     s:Stop()
     s.TimePosition=0
@@ -351,7 +394,6 @@ end
 local lastHover=-1
 local function bind(o,fn,paint)
     local hot,down=false,false
-    local last=-1
     local function enter()
         if hot or not o.Active then return end
         hot=true
@@ -371,46 +413,179 @@ local function bind(o,fn,paint)
     end)
     o.MouseButton1Up:Connect(function() down=false paint(hot,false) end)
     o.Activated:Connect(function()
-        if not o.Active or time()-last<.06 then return end
-        last=time()
+        if not o.Active then return end
         down=false
         paint(hot,false)
         play(click)
         fn()
     end)
 end
-local lagoon={rgb(89,255,227),rgb(0,172,186),rgb(4,89,126)}
-local ocean={rgb(83,166,242),rgb(33,90,181),rgb(14,47,112)}
-local sunset={rgb(255,225,111),rgb(255,145,47),rgb(175,68,32)}
-local violet={rgb(207,145,255),rgb(139,82,231),rgb(81,41,158)}
-local function button(p,text,x,y,w,h,color,fn,asset)
-    local wrap=box(p,x,y,w,h,ink)
-    wrap.BackgroundTransparency=1
-    local key=asset or (color==card and "Secondary" or color==gold and "Upgrade" or color==red and "Premium" or "Primary")
-    local o=image(wrap,key,.5,.5,1,1)
-    o.AnchorPoint=Vector2.new(.5,.5)
-    o.AutoButtonColor=false
-    local shine
-    if not asset then
-        local function fit()
-            o.SliceScale=math.clamp(wrap.AbsoluteSize.Y/166,.04,1)
-        end
-        fit()
-        wrap:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-        local mask=box(o,.027,.105,.946,.69,white)
-        mask.BackgroundTransparency=1
-        shine=gloss(mask)
+local mint=rgb(66,242,198)
+local soft=rgb(193,215,238)
+local function text(p,str,x,y,w,h,tone,max,align,font)
+    local t=label(p,str,x,y,w,h,tone,max,align,font)
+    local edge=t.UIStroke
+    edge.Transparency=.02
+    local function weight()
+        if not t.TextScaled then return end
+        local px=math.min(max or 24,t.AbsoluteSize.Y*.85, t.TextBounds.Y>0 and t.TextBounds.Y or 48)
+        edge.Thickness=math.clamp(px*(font==heavy and .105 or .085),1.2,4.8)
     end
-    local l=label(o,text,.054,.065,.892,.755,white,24,nil,heavy)
-    l.UIStroke.Thickness=2.7
-    local size=make("UIScale",o,{Scale=1})
-    bind(o,fn,function(hot,down)
-        if hot and not down and shine then shine() end
-        ease(size,down and .048 or .115,{Scale=down and .93 or hot and (w>.6 and 1.035 or 1.078) or 1})
-        ease(o,.085,{Position=UDim2.new(.5,0,.5,down and 2 or hot and -1 or 0),Rotation=asset and hot and 6 or 0,ImageColor3=down and ice or white})
-        ease(l,.09,{TextColor3=hot and rgb(255,249,193) or white})
+    weight()
+    t:GetPropertyChangedSignal("AbsoluteSize"):Connect(weight)
+    t:GetPropertyChangedSignal("TextBounds"):Connect(weight)
+    return t
+end
+local function icon(p,key,x,y,w,h)
+    local o=image(p,key=="Charge" and "TideCharge" or key,x,y,w,h)
+    o.Active=false
+    o.Selectable=false
+    o.ScaleType=Enum.ScaleType.Fit
+    return o
+end
+local function source(key) return key=="Selected" and texture("Tick") or art:WaitForChild(key).Image end
+
+local skins={Plate="Plate",Voyage="Voyage",Frame="Frame",Card="Row",MenuRow="MenuRow",CardLocked="Unavailable",CardSelected="Picked",Earned="Earned",Bonus="Bonus",Primary="Go",Secondary="Boat",Premium="Shop",Upgrade="Boost",Locked="Disabled"}
+local function paint(o,key,hidden)
+    local uri=texture(skins[key])
+    if o.Image~=uri then o.Image=uri end
+    o.ImageTransparency=hidden and 1 or 0
+end
+local function plate(parent,key,x,y,w,h)
+    local o=image(parent,assetName(skins[key]),x,y,w,h)
+    if key=="Frame" then
+        o.ScaleType=Enum.ScaleType.Stretch
+        return o
+    end
+    local ref,inset
+    if key=="Card" or key=="CardLocked" or key=="CardSelected" or key=="Voyage" then
+        ref,inset=104,30
+        o.SliceCenter=Rect.new(30,30,930,74)
+    elseif key=="MenuRow" then
+        ref,inset=160,38
+        o.SliceCenter=Rect.new(38,38,922,122)
+    elseif key=="Earned" or key=="Bonus" then
+        ref,inset=120,36
+        o.SliceCenter=Rect.new(36,36,436,84)
+    elseif key=="Plate" then
+        ref,inset=80,32
+        o.SliceCenter=Rect.new(32,32,440,48)
+    else
+        ref,inset=144,76
+        o.SliceCenter=Rect.new(76,48,404,88)
+    end
+    o.ScaleType=Enum.ScaleType.Slice
+    local function layout()
+        local v=o.AbsoluteSize
+        if v.X>0 and v.Y>0 then
+            o.SliceScale=math.clamp(math.min(v.Y/ref,v.X/(2*inset+4)),.04,1.5)
+        end
+    end
+    layout()
+    o:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+    return o
+end
+local measureButton=game:GetService("TextService")
+local function fitCaption(l,limit)
+    l.TextScaled=false
+    l.TextWrapped=false
+    local function fit()
+        local area=l.AbsoluteSize
+        if area.X<2 or area.Y<2 then return end
+        local width=measureButton:GetTextSize(l.Text,limit,heavy,Vector2.new(8192,512)).X
+        local size=math.floor(math.min(limit,area.Y*.79,limit*(area.X-5)/math.max(1,width)))
+        l.TextSize=math.clamp(size,11,limit)
+        l.UIStroke.Thickness=math.clamp(l.TextSize*.108,1.45,4)
+    end
+    l:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+    l:GetPropertyChangedSignal("Text"):Connect(fit)
+    fit()
+end
+local function button(p,str,x,y,w,h,key,callback,dropdown)
+    local hit=make("TextButton",p,{Name="Hit",Text="",Size=UDim2.fromScale(w,h),Position=UDim2.fromScale(x,y),BackgroundTransparency=1,AutoButtonColor=false})
+    local skin=plate(hit,key,.5,.5,1,1)
+    skin.Active=false
+    skin.Selectable=false
+    skin.AnchorPoint=Vector2.new(.5,.5)
+    local size=make("UIScale",skin,{Scale=1})
+    local cap=dropdown and 37 or 33
+    local l=text(skin,str,.032,.038,.936,.823,white,cap,nil,heavy)
+    fitCaption(l,cap)
+    local arrow=dropdown and icon(skin,"SurfDown",.735,.171,.225,.56)
+    local mark=icon(skin,"Lock",.078,.153,.211,.611)
+    local padlock=icon(skin,"Lock",.754,.211,.156,.48)
+    local tint
+    local current=key
+    local function set(name,caption,symbol)
+        if tint then tint:Cancel() tint=nil end
+        skin.ImageColor3=Color3.new(1,1,1)
+        current=name
+        paint(skin,name)
+        l.Text=caption
+        local flat=name=="Locked"
+        l.TextColor3=flat and soft or white
+        local cost=symbol=="Shell" or symbol=="GoldenShell"
+        padlock.Visible=flat and cost and caption~="At sea"
+        l.Position=UDim2.fromScale(cost and .29 or symbol and .255 or .032,.035)
+        l.Size=UDim2.fromScale(cost and (padlock.Visible and .46 or .628) or symbol and .697 or dropdown and .69 or .936,.823)
+        mark.Visible=symbol~=nil
+        if symbol then mark.Image=source(symbol) end
+        if flat then size.Scale=1 end
+    end
+    set(key,str)
+    bind(hit,callback,function(hot,down)
+        local flat=current=="Locked"
+        if arrow then ease(arrow,.09,{Position=UDim2.fromScale(.735,down and .247 or hot and .206 or .171)}) end
+        ease(size,down and .045 or .107,{Scale=flat and 1 or down and .93 or hot and 1.068 or 1})
+        tint=ease(skin,.08,{ImageColor3=down and not flat and ice or Color3.new(1,1,1)})
     end)
-    return l
+    return set,l
+end
+local hands,spin={},nil
+local function stopHands()
+    if spin then spin:Disconnect() spin=nil end
+    table.clear(hands)
+end
+local function dialAngle(now)
+    local whole=math.floor(now)
+    local f=now-whole
+    local angle=((whole-1)%8)*45
+    if f<.12 then
+        return angle+49.5*(.5-.5*math.cos(math.pi*f/.12))
+    elseif f<.2 then
+        return angle+45+4.5*(1-(f-.12)/.08)^2
+    end
+    return angle+45
+end
+local function dial(p,x,y,w,h,running)
+    local host=box(p,x,y,w,h,ink)
+    host.BackgroundTransparency=1
+    host.Name="ClockSlot"
+    local base=make("ImageLabel",host,{Name="SurfTimerBase",BackgroundTransparency=1,AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Image=texture("TimerBase")})
+    local hand=make("ImageLabel",base,{Name="SurfTimerHand",BackgroundTransparency=1,Size=UDim2.fromScale(1,1),AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Image=texture("TimerHand"),Rotation=45})
+    
+    local function fit()
+        local size=math.floor(math.min(host.AbsoluteSize.X,host.AbsoluteSize.Y)/2)*2
+        base.Size=UDim2.fromOffset(size,size)
+    end
+    host:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+    fit()
+    if running then
+        table.insert(hands,{host,hand})
+        hand.Rotation=dialAngle(workspace:GetServerTimeNow())
+        if not spin then
+            local last
+            spin=Run.RenderStepped:Connect(function()
+                local angle=dialAngle(workspace:GetServerTimeNow())
+                if last==angle then return end
+                last=angle
+                for _,pair in ipairs(hands) do
+                    if pair[1].Visible and pair[2].Parent then pair[2].Rotation=angle end
+                end
+            end)
+        end
+    end
+    return host
 end
 local function clock()
     return math.floor(workspace:GetServerTimeNow())
@@ -421,7 +596,7 @@ local function duration(s)
     return string.format("%02d:%02d",math.floor(s/60),s%60)
 end
 local d,top,temporary=nil,{},false
-local busy=0
+
 local page,station,focus,serial=nil,nil,nil,0
 local toast=box(gui,.5,.08,1,.08,Color3.new(0,0,0))
 toast.Name="HarborNotice"
@@ -522,21 +697,78 @@ local function reward(before,after,msg)
     end)
     return true
 end
-local lastSend=-1
-local function request(op,i)
-    if not page or not d or time()<busy then return end
-    local waitFor=math.max(0,lastSend+.405-time())
-    busy=time()+2.5
-    local rev,id=d.rev,serial
-    local function sendNow()
-        if not page or serial~=id or d.rev~=rev then
-            if d.rev==rev then busy=0 end
-            return
-        end
-        lastSend=time()
-        net:FireServer(op,i or 0,rev)
+local flight,sequence=nil,0
+local queued={}
+local redraw,render,live
+local function project(data,i)
+    local u=C.upgrades[i]
+    local n=data.levels[i]
+    if n>=u[3] then return false,"That's the highest level." end
+    local cost=C.price(i,n)
+    local bonus=i>=5 and math.min(data.paid,cost) or 0
+    local need=cost-bonus-data.shells
+    if need>0 then
+        return false,"You need "..need..(i<5 and " more earned shells." or " more shells.")
     end
-    if waitFor>0 then task.delay(waitFor,sendNow) else sendNow() end
+    data.paid=data.paid-bonus
+    data.shells=data.shells-cost+bonus
+    data.levels[i]=n+1
+    return true
+end
+local function preview()
+    local view=table.clone(d)
+    view.levels=table.clone(d.levels)
+    if flight and flight.op=="Improve" then
+        for _,i in ipairs(flight.arg) do project(view,i) end
+    end
+    for _,i in ipairs(queued) do project(view,i) end
+    return view
+end
+local function transmit(item)
+    if item~=flight then return end
+    item.round=item.round+1
+    local round=item.round
+    net:FireServer(item.op,item.arg,item.rev,item.id)
+    task.delay(8,function()
+        if item~=flight or round~=item.round then return end
+        notify("Still waiting for the dock. Checking your balance…")
+        net:FireServer("Sync")
+        task.delay(4,function()
+            if item==flight and round==item.round then
+                flight=nil
+                queued={}
+                if redraw and page then redraw() end
+                notify("Save not confirmed. Check your balance.")
+                net:FireServer("Sync")
+            end
+        end)
+    end)
+end
+local function submit(op,arg)
+    sequence=sequence+1
+    flight={op=op,arg=arg,rev=d.rev,id=sequence,round=0}
+    transmit(flight)
+end
+local function flush()
+    if flight or #queued==0 then return end
+    local group=queued
+    queued={}
+    submit("Improve",group)
+end
+local function request(op,i)
+    if not page or not d then return end
+    if op=="Upgrade" then
+        if flight and flight.op~="Improve" then notify("Finishing your last order…") return end
+        if #queued>=32 then notify("Saving your upgrades…") return end
+        local ok,msg=project(preview(),i)
+        if not ok then notify(msg) return end
+        table.insert(queued,i)
+        if redraw then redraw() end
+        if #queued==1 and not flight then task.delay(.085,flush) end
+        return
+    end
+    if flight or #queued>0 then notify("Finishing your last order…") return end
+    submit(op,i or 0)
 end
 local backdrop=make("ScreenGui",playerGui,{Name="HarborBackdrop",DisplayOrder=gui.DisplayOrder-1,ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,Enabled=false})
 backdrop.IgnoreGuiInset=true
@@ -549,49 +781,22 @@ local shade=box(gui,0,0,1,1,ink)
 shade.BackgroundTransparency=1
 shade.Visible=false
 shade.Active=false
-local stage=make("CanvasGroup",shade,{Name="Window",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.new(.5,0,.5,14),BackgroundTransparency=1,GroupTransparency=1})
-local panel=image(stage,"Frame",0,0,1,1)
-panel.ScaleType=Enum.ScaleType.Stretch
+local stage=make("Frame",shade,{Name="Window",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.new(.5,0,.5,14),BackgroundTransparency=1,BorderSizePixel=0})
+local panel=plate(stage,"Frame",.004,.005,.992,.99)
 local function resize()
     local v=shade.AbsoluteSize
-    local w=math.floor(math.min(912,v.X*.965,v.Y*1.245)/4)*4
-    if w>0 then stage.Size=UDim2.fromOffset(w,w*.75) end
+    local w=math.floor(math.min(1060,v.X*.975,v.Y*1.56))
+    local h=math.floor(math.min(v.Y*.952,math.max(468,w*.82)))
+    if w>0 and h>0 then stage.Size=UDim2.fromOffset(w,h) end
 end
 shade:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 resize()
-if panel.Image=="" then
-    panel.BackgroundColor3=navy
-    panel.BackgroundTransparency=0
-    round(panel,22)
-    outline(panel,teal,4)
-    local header=box(panel,0,0,1,.213,rgb(8,146,169),19)
-    box(header,0,.6,1,.4,rgb(8,146,169))
-    label(header,"✦",.04,.08,.12,.84,gold,52)
-end
-local titleShade=label(panel,"",.197,.05,.608,.168,rgb(6,67,104),43,nil,heavy)
-titleShade.UIStroke.Thickness=3.25
-local title=label(panel,"",.197,.044,.608,.168,white,43,nil,heavy)
-title.UIStroke.Thickness=3.2
-title.UIStroke.Color=rgb(4,31,65)
-gradient(title,white,rgb(173,245,255))
-title:GetPropertyChangedSignal("Text"):Connect(function() titleShade.Text=title.Text end)
-local subtitle=label(panel,"",.062,.257,.876,.061,ice,21)
-local wallet=box(panel,.083,.259,.834,.069,ink)
-wallet.BackgroundTransparency=1
-local divider=box(wallet,.499,.17,.002,.66,ice)
-divider.BackgroundTransparency=.52
-local function balanceCell(x,icon,caption,tone)
-    local cell=box(wallet,x,0,.46,1,ink)
-    cell.BackgroundTransparency=1
-    image(cell,icon,.02,.04,.14,.92)
-    label(cell,caption,.185,.05,.41,.9,ice,20,left,heavy)
-    return label(cell,"",.59,.05,.38,.9,tone,25,Enum.TextXAlignment.Right,heavy)
-end
-local earned=balanceCell(.013,"Shell","Earned",rgb(255,175,208))
-local bonus=balanceCell(.527,"GoldenShell","Bonus",rgb(255,220,111))
-wallet.Visible=false
-local scroll=make("ScrollingFrame",panel,{Name="Entries",BackgroundTransparency=1,Size=UDim2.fromScale(.884,.464),Position=UDim2.fromScale(.058,.338),BorderSizePixel=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=4,ScrollBarImageColor3=teal,ScrollingDirection=Enum.ScrollingDirection.Y})
-local bar=box(panel,.063,.821,.874,.083,navy)
+local heading=icon(panel,"TideMap",.039,.019,.09,.112)
+local title=text(panel,"",.147,.019,.72,.116,white,48,left,heavy)
+local meta=box(panel,.042,.16,.916,.083,ink)
+meta.BackgroundTransparency=1
+local scroll=make("ScrollingFrame",panel,{Name="Entries",BackgroundTransparency=1,Size=UDim2.fromScale(.93,.625),Position=UDim2.fromScale(.035,.25),BorderSizePixel=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=0,ScrollingDirection=Enum.ScrollingDirection.Y})
+local bar=box(panel,.036,.855,.928,.102,ink)
 bar.BackgroundTransparency=1
 local face
 local blur=make("BlurEffect",game:GetService("Lighting"),{Name="HarborFocus",Size=0,Enabled=false})
@@ -600,7 +805,7 @@ local function modal(show)
     transition=transition+1
     local token=transition
     local function move(o,props)
-        Tween:Create(o,TweenInfo.new(show and .29 or .21,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),props):Play()
+        Tween:Create(o,TweenInfo.new(show and .21 or .155,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),props):Play()
     end
     if show then
         backdrop.Enabled=true
@@ -609,11 +814,11 @@ local function modal(show)
     end
     shade.Active=show
     stage.Interactable=show
-    move(stage,{GroupTransparency=show and 0 or 1,Position=UDim2.new(.5,0,.5,show and 0 or 14)})
+    move(stage,{Position=UDim2.new(.5,0,.5,show and 0 or 14)})
     move(dim,{BackgroundTransparency=show and .54 or 1})
     move(blur,{Size=show and 14 or 0})
     if not show then
-        task.delay(.22,function()
+        task.delay(.16,function()
             if token~=transition then return end
             shade.Visible=false
             backdrop.Enabled=false
@@ -631,13 +836,19 @@ local function silence()
     speechGui:ClearAllChildren()
     speechGui.Adornee=nil
 end
+local lidControl
 local function close()
+    stopHands()
+    if lidControl then lidControl(false) end
     silence()
     page,station,focus=nil,nil,nil
+    live,redraw=nil,nil
     updateTotal()
     if shade.Active then modal(false) end
 end
 script.Destroying:Connect(function()
+    stopHands()
+    if lidControl then lidControl(false,true) end
     silence()
     speechGui:Destroy()
     blur:Destroy()
@@ -673,7 +884,7 @@ local function converse(lines,answers)
         if not visible and anchor==face then close() return end
         if not visible then return end
         local w=math.min(426,v.X-24)
-        local h=math.min(#answers>3 and 202 or 165,v.Y*.55)
+        local h=math.min(#answers>3 and 204 or 167,v.Y-60)
         local dx=w*.5+math.clamp(900/pt.Z,30,85)
         local x=pt.X-dx
         if x<w*.5+10 then x=pt.X+dx end
@@ -714,7 +925,7 @@ local function converse(lines,answers)
             local b=band(.28,.44)
             local l=label(b,"",.085,.05,.83,.9,white,25,nil,heavy)
             if not typeLine(b,l,str) then return end
-            task.wait(math.clamp(#str*.027,.46,1.2))
+            task.wait(math.clamp(#str*.037,.54,2.35))
             if serial~=id then return end
             ease(b,.115,{BackgroundTransparency=1})
             ease(l,.115,{TextTransparency=1,Position=UDim2.fromScale(.085,-.04)})
@@ -769,10 +980,16 @@ local function converse(lines,answers)
         end
     end)
 end
-local closeText=button(panel,"×",.838,.054,.108,.144,red,close,"Close")
-closeText.UITextSizeConstraint.MaxTextSize=42
-closeText.TextColor3=white
-if art.Close.Image~="" then closeText.Visible=false end
+local dismiss=image(panel,"TideClose",.898,.028,.079,.096)
+dismiss.Selectable=true
+dismiss.AutoButtonColor=false
+dismiss.Active=true
+dismiss.AnchorPoint=Vector2.new(.5,.5)
+dismiss.Position=UDim2.fromScale(.927,.076)
+local crossScale=make("UIScale",dismiss,{Scale=1})
+bind(dismiss,close,function(hot,down)
+    ease(crossScale,.1,{Scale=down and .91 or hot and 1.09 or 1})
+end)
 UIS.InputBegan:Connect(function(input,handled)
     if page and (input.KeyCode==Enum.KeyCode.ButtonB or input.KeyCode==Enum.KeyCode.Backspace and not handled) then close() end
 end)
@@ -781,256 +998,449 @@ local function progress()
     if d.trip.finish<=clock() then return "Your crew is back!" end
     return C.routes[d.trip.destination][1].."   "..duration(d.trip.finish-clock())
 end
-local shopLabels={}
-local function row(icon,headline,detail,cta,fn,color)
-    local grouped=page=="Treasury" or page=="Shop"
-    local cards=page=="Shop" and 4 or 3
-    local line=make("Frame",scroll,{Size=UDim2.new(1,-10,0,86),BackgroundColor3=white,BorderSizePixel=0,LayoutOrder=#scroll:GetChildren()})
+local chosen
+local fitters={}
+scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+    for _,fit in ipairs(fitters) do fit() end
+end)
+local function row(index,count,key,minimum)
+    local line=plate(scroll,key or "Card",0,0,1,0)
+    line.LayoutOrder=index
     local function fit()
-        local height=scroll.AbsoluteSize.Y
-        local h=math.floor((height-8*(cards-1)-4)/cards)
-        if grouped then h=math.max(62,h) else h=math.clamp(h,78,102) end
-        line.Size=UDim2.new(1,-10,0,h)
+        local spacing=page=="Treasury" and 12 or 3
+        local h=math.max(minimum or 68,math.floor((scroll.AbsoluteSize.Y-spacing*(count-1)-2)/count))
+        line.Size=UDim2.new(1,0,0,h)
+
     end
     fit()
-    local hook=scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-    line.Destroying:Connect(function() hook:Disconnect() end)
-    line.BackgroundTransparency=1
-    local plate=image(line,"Card",0,0,1,1)
-    plate.SliceScale=.48
-    plate.ImageColor3=rgb(222,236,255)
-    local dock=box(line,.019,.105,.12,.79,ink)
-    dock.BackgroundTransparency=1
-    local badge=image(dock,icon,.5,.5,.93,.92)
-    badge.AnchorPoint=Vector2.new(.5,.5)
-    local x=.152
-    local stop=cta and .682 or .97
-    label(line,headline,x,.065,stop-x,.425,white,25,left,heavy)
-    label(line,detail,x,.49,stop-x,.405,rgb(205,230,254),18,left)
-    if cta then
-        local caption=button(line,cta,.70,.205,.272,.59,color or teal,fn)
-        if page=="Shop" then shopLabels[icon]=caption end
-    end
-    local z=make("UIScale",badge,{Scale=1})
-    local function highlight(active)
-        ease(plate,.12,{ImageColor3=active and white or rgb(222,236,255)})
-        ease(z,.16,{Scale=active and 1.06 or 1})
-    end
-    line.MouseEnter:Connect(function() highlight(true) end)
-    line.MouseLeave:Connect(function() highlight(false) end)
+    table.insert(fitters,fit)
     return line
 end
-local render
-local function tab(i,n,str,action)
-    local w=1/n
-    button(bar,str,(i-1)*w+.01,0,w-.02,1,card,action)
+local function framed(parent,key,border,x,y,w,h)
+    local factor=key=="Boat1" and 1.42 or key=="Boat2" and 1.18 or 1
+    return icon(parent,key,x+w*(1-factor)*.5,y+h*(1-factor)*.5,w*factor,h*factor)
 end
-local function blessing()
-    local colors={rgb(116,255,167),rgb(114,200,255),rgb(255,127,123),rgb(255,216,86),rgb(255,134,220)}
-    local tray=box(panel,.067,.35,.866,.449,rgb(13,49,96),12)
-    tray.Name="Bonuses"
-    local timers={}
-    for i,lane in ipairs(C.lanes) do
-        local r=box(tray,0,(i-1)*.2,1,.2,card)
-        r.BackgroundTransparency=1
-        if i>1 then box(r,.035,0,.93,.018,rgb(40,85,139)) end
-        image(r,"Upgrade"..(i+4),.015,.055,.107,.89)
-        label(r,lane,.136,.12,.406,.76,white,23,left,heavy)
-        timers[i]=label(r,"",.546,.12,.24,.76,ice,17)
-        label(r,"×"..C.blessing[i],.79,.08,.165,.84,colors[i],26,Enum.TextXAlignment.Right,heavy)
-        r.MouseEnter:Connect(function() ease(r,.11,{BackgroundTransparency=.46}) end)
-        r.MouseLeave:Connect(function() ease(r,.11,{BackgroundTransparency=1}) end)
+local function entry(i,n,key,name,info,action,skin,fn)
+    local r=row(i,n,"Card",76)
+    local badge=framed(r,key,nil,.017,.064,.104,.872)
+    local nameLabel=text(r,name,.135,.075,.528,.42,white,33,left,heavy)
+    local detail=text(r,info,.135,.508,.531,.386,soft,26,left)
+    local change,caption=button(r,action,.681,.118,.296,.764,skin,fn)
+    return change,detail,nameLabel,badge,caption
+end
+local function footer(str,back)
+    text(bar,str,0,.04,.675,.91,soft,26,left,heavy)
+    if back then button(bar,"Back",.713,0,.28,.98,"Secondary",back) end
+end
+local function wallet()
+    local function slot(x,skin,pic,caption,col)
+        local bg=plate(meta,skin,x,0,.492,1)
+        icon(bg,pic,.043,.109,.199,.782)
+        local count=text(bg,"",.275,.054,.67,.495,white,46,left,heavy)
+        fitCaption(count,46)
+        local desc=text(bg,caption,.275,.521,.68,.395,col,31,left,heavy)
+        fitCaption(desc,31)
+        return count
     end
-    local track=box(panel,.084,.324,.832,.011,ink,6)
-    track.Name="Meter"
-    local fill=box(track,0,0,0,1,teal,6)
-    box(track,.498,-.4,.004,1.8,gold)
-    ease(fill,.28,{Size=UDim2.fromScale(math.min(1,d.charge/200),1)})
-    tab(1,2,"Close",close)
-    local function active() return d.bless>clock() or d.charge<100 end
-    local action=button(bar,"",.51,0,.48,1,active() and card or teal,function()
-        if d.bless>clock() then notify("Ocean Blessing is already active.")
-        elseif d.charge<100 then notify("Collect voyage rewards to earn charge.")
-        else request("Bless") end
-    end)
-    local running=d.bless>clock()
+    local a=slot(0,"Earned","Shell","Earned Shells",rgb(255,174,216))
+    local b=slot(.508,"Bonus","GoldenShell","Bonus Shells",rgb(255,221,114))
+    return function(v)
+        a.Text=tostring(v.shells)
+        b.Text=tostring(v.paid)
+    end
+end
+local function voyage(trip)
+    local bg=plate(bar,"Voyage",0,0,1,1)
+    icon(bg,"Route"..trip.destination,.018,.05,.099,.9)
+    local lane=C.routes[trip.destination][1]
+    fitCaption(text(bg,lane,.135,.073,.474,.854,white,37,left,heavy),37)
+    dial(bg,.629,.101,.094,.798,true)
+    local remaining=text(bg,"",.737,.064,.237,.872,gold,42,left,heavy)
+    fitCaption(remaining,42)
     return function()
-        local now=clock()
-        if running and d.bless<=now then render("Bless",true) return end
-        subtitle.Text=d.charge.."/200 charge     "..(running and duration(d.bless-now).." left" or "Spend 100 for 30 minutes")
-        action.Text=running and "Active" or d.charge<100 and "Need "..(100-d.charge).." more" or "Activate"
-        for i,t in ipairs(timers) do
-            t.Text=d.boosts[i]>now and "×"..C.routes[i][8].."  "..duration(d.boosts[i]-now) or ""
+        remaining.Text=duration(trip.finish-clock())
+    end
+end
+local function routes()
+    local trip=d.trip
+    local ready=trip and trip.finish<=clock()
+    local boat=d.boat
+    chosen=trip and trip.destination or math.clamp(chosen or boat,1,boat)
+    local boatCard=plate(meta,"Plate",0,0,.492,1)
+    local chanceCard=plate(meta,"Plate",.508,0,.492,1)
+    local large=boat<=2
+    icon(boatCard,"Boat"..boat,.029,large and -.16 or .039,.225,large and 1.32 or .92)
+    fitCaption(text(boatCard,C.boats[boat],.269,.067,.679,.866,white,34,left,heavy),34)
+    icon(chanceCard,"Upgrade4",.061,.082,.17,.836)
+    fitCaption(text(chanceCard,(5+4*d.levels[4]).."% double catch",.242,.055,.715,.89,white,30,left,heavy),30)
+    local update={}
+    local info=text(bar,"",0,.015,.574,.97,soft,24,left)
+    local gained,boost,kind,loot
+    if not trip then
+        info.Visible=false
+        local function stat(x,w,key,caption,color)
+            local pic=key=="Time" and dial(bar,x,.125,.061,.75,false) or icon(bar,key,x,.125,.061,.75)
+            local value=text(bar,"",x+.066,.033,w-.066,.509,color,32,left,heavy)
+            local title=text(bar,caption,x+.066,.515,w-.066,.421,soft,26,left,heavy)
+            return value,title,pic
+        end
+        gained=stat(.003,.163,"TideCharge","Charge",gold)
+        boost,kind,loot=stat(.172,.214,"TideCash","Cash",mint)
+        local durationLabel=stat(.386,.203,"Time","Duration",white)
+        durationLabel.Text="10 min"
+    end
+    if trip and not ready then
+        info.Visible=false
+        live=voyage(trip)
+    end
+    local action
+    if not trip or ready then
+        action=button(bar,"Start expedition",.596,0,.4,1,"Primary",function()
+        if ready then request("Claim")
+        elseif trip then notify("Your crew is still out. "..progress())
+        else request("Send",chosen) end
+        end)
+    end
+    local function selectRoute(i)
+        if i>boat then notify("You need a better boat. Open the chest and choose Shipyard.") return end
+        if trip then notify(progress()) return end
+        chosen=i
+        for _,refresh in ipairs(update) do refresh() end
+        local r=C.routes[i]
+        gained.Text="+"..r[6]
+        boost.Text="×"..r[8]
+        kind.Text=C.lanes[r[7]] or C.lanes[i]
+        local lane=r[7] or i
+        loot.Image=lane==1 and texture("Cash") or source("Upgrade"..(lane+4))
+    end
+    for i,r in ipairs(C.routes) do
+        local locked=i>boat
+        local line=row(i,5,nil,68)
+        framed(line,"Route"..i,"Badge",.015,.05,.103,.9)
+        text(line,r[1],.133,.036,.36,.42,white,31,left,heavy)
+        local seconds=locked and math.floor(r[2]*(1-.06*d.levels[2])+.5) or C.duration(d,i)
+        local stamp=seconds%3600==0 and (seconds/3600).." hr" or seconds%60==0 and (seconds/60).." min" or duration(seconds)
+        dial(line,.131,.466,.045,.431,false)
+        text(line,stamp,.183,.461,.124,.452,soft,29,left,heavy)
+        icon(line,"SurfTarget",.311,.453,.049,.451)
+        text(line,C.chance(d,i).."%",.366,.461,.118,.452,soft,29,left,heavy)
+        local lo,hi=C.range(d,i)
+        icon(line,"Shell",.493,.248,.058,.504)
+        text(line,lo.."–"..hi,.556,.18,.175,.64,rgb(255,198,222),26,left,heavy)
+        local hit=make("TextButton",line,{Text="",BackgroundTransparency=1,AutoButtonColor=false,Size=UDim2.fromScale(1,1)})
+        local chip=plate(hit,"Secondary",.862,.5,.248,.72)
+        chip.AnchorPoint=Vector2.new(.5,.5)
+        chip.Active=false
+        chip.Selectable=false
+
+        local size=make("UIScale",chip,{Scale=1})
+        local badge=icon(chip,locked and "Lock" or "TideTick",.012,.156,.208,.688)
+        local caption=text(chip,"",.2,.08,.77,.84,white,24,nil,heavy)
+        fitCaption(caption,24)
+        update[i]=function()
+            local picked=chosen==i
+            paint(line,locked and "CardLocked" or picked and "CardSelected" or "Card")
+            paint(chip,locked and "Locked" or "Secondary",locked or picked or trip~=nil)
+            badge.Visible=locked or picked
+            caption.Text=locked and ("Boat level "..i) or picked and (trip and (ready and "Back" or "At sea") or "Selected") or trip and "" or "Select"
+            caption.TextColor3=locked and soft or picked and mint or white
+            caption.Position=UDim2.fromScale(badge.Visible and .215 or .03,badge.Visible and .08 or .035)
+            caption.Size=UDim2.fromScale(badge.Visible and .766 or .94,.84)
+            size.Scale=1
+        end
+        update[i]()
+        bind(hit,function() selectRoute(i) end,function(hot,down)
+            if locked or trip or chosen==i then return end
+            ease(size,.1,{Scale=down and .94 or hot and 1.068 or 1})
+        end)
+    end
+    if ready then
+        action("Upgrade","Collect shells")
+        info.Text="Your cargo is ready!"
+    elseif not trip then
+        selectRoute(chosen)
+    end
+end
+local function treasury()
+    local setWallet=wallet()
+    local boat=d.boat
+    local function option(index,pic,border,name,detail,caption,skin,target)
+        local line=row(index,3,"MenuRow",84)
+        framed(line,pic,border,.022,.096,.144,.808)
+        text(line,name,.184,.088,.404,.435,white,36,left,heavy)
+        text(line,detail,.184,.506,.414,.38,soft,27,left,bold)
+        button(line,caption,.603,.154,.369,.692,skin,function() render(target) end,true)
+    end
+    option(1,"Boat"..boat,"Badge",C.boats[boat],"Level "..boat,"My boat","Secondary","Ship")
+    option(2,"Shell","BadgeGold","Income boosts","Earn more in every world","Upgrade","Upgrade","Income")
+    option(3,"Shop","BadgeViolet","Shell shop","Buy bonus shells","Shop","Premium","Shop")
+    if d.trip then
+        if d.trip.finish<=clock() then
+            text(bar,"Your cargo is ready!",0,0,.548,1,white,30,left,heavy)
+            button(bar,"Collect shells",.575,0,.424,.985,"Primary",function() request("Claim") end)
+        else
+            live=voyage(d.trip)
         end
     end
+    redraw=function() setWallet(preview()) end
 end
-local priceCache,pending={},{}
-local function openShop()
-    render("Shop")
+local function upgrades(ship)
+    local setWallet=wallet()
+    local updates={}
+    local nextBoat=ship and d.boat<5
+    local count=ship and (nextBoat and 5 or 4) or 6
+    if nextBoat then
+        local b=d.boat
+        local cost=C.boatCosts[b]
+        local set=entry(1,count,"Boat"..(b+1),C.boats[b+1],"Unlock "..C.routes[b+1][1].."   ×"..C.yields[b+1].." shells","","Primary",function()
+            if d.trip then notify("Collect your cargo before changing boats.")
+            elseif d.shells<cost then notify("You need "..(cost-d.shells).." more earned shells.")
+            else request("Boat",b) end
+        end)
+        table.insert(updates,function(v)
+            set((v.trip or v.shells<cost) and "Locked" or "Primary",v.trip and "At sea" or tostring(cost),"Shell")
+        end)
+    end
+    local names={"Route success","Sailing time","Shell rewards","Double catch"}
+    for i=ship and 1 or 5,ship and 4 or 10 do
+        local u=C.upgrades[i]
+        local set,detail,name=entry(i+(nextBoat and 1 or 0),count,"Upgrade"..i,"","","","Upgrade",function()
+            request("Upgrade",i)
+        end)
+        local line=name.Parent
+        name.Size=UDim2.fromScale(.374,.43)
+        local level=text(line,"",.51,.075,.148,.43,soft,25,nil,heavy)
+        detail.Size=UDim2.fromScale(.12,.386)
+        local arrow=icon(line,"TideNext",.263,.503,.042,.384)
+        local nextValue=text(line,"",.323,.5,.325,.41,mint,25,left,heavy)
+        table.insert(updates,function(v)
+            local n=v.levels[i]
+            local cost=C.price(i,n)
+            local cap=n>=u[3]
+            local function val(k)
+                if i==4 then return (5+k*u[4]).."%" end
+                return (i==2 and "−" or "+")..k*u[4].."%"
+            end
+            name.Text=names[i] or (i==10 and "Income speed" or u[1])
+            level.Text=n.." / "..u[3]
+            detail.Text=n==0 and i~=4 and "0%" or val(n)
+            arrow.Visible=not cap
+            nextValue.Text=cap and "Max level" or val(n+1)
+            local funds=v.shells+(ship and 0 or v.paid)
+            if cap then set("Locked","Max","Selected")
+            else set(funds<cost and "Locked" or "Upgrade",tostring(cost),not ship and v.paid>=cost and "GoldenShell" or "Shell") end
+        end)
+    end
+    footer(ship and "Shipyard upgrades use earned shells." or "Bonus shells are spent first.",function() render("Treasury") end)
+    redraw=function()
+        local v=preview()
+        setWallet(v)
+        for _,fn in ipairs(updates) do fn(v) end
+    end
+end
+local prices,fetching={},{}
+local function shop()
+    text(meta,"Spend bonus shells on permanent income boosts.",0,0,1,1,soft,28,nil,heavy)
+    local captions={}
     for i,pack in ipairs(C.shop) do
         local id=pack[1]
-        if id>0 and not temporary and not priceCache[id] and not pending[id] then
-            pending[id]=true
-            task.spawn(function()
-                local ok,info=pcall(function() return Market:GetProductInfoAsync(id,Enum.InfoType.Product) end)
-                pending[id]=nil
-                if ok and info and info.PriceInRobux then
-                    priceCache[id]=info.PriceInRobux
-                    local l=shopLabels["Pack"..i]
-                    if page=="Shop" and not temporary and l and l.Parent then
-                        l.Text="R$ "..priceCache[id]
+        local on=id>0 and not temporary
+        local _,_,_,_,caption=entry(i,4,"Pack"..i,pack[2].." Bonus Shells",({"A handful","Small pouch","Treasure chest","Royal chest"})[i],on and "Buy" or "Unavailable",on and "Premium" or "Locked",function()
+            if on then Market:PromptProductPurchase(Player,id)
+            else notify("Purchases are off in this session.") end
+        end)
+        if on then
+            captions[id]=caption
+            if not prices[id] and not fetching[id] then
+                fetching[id]=true
+                task.spawn(function()
+                    local ok,data=pcall(function() return Market:GetProductInfoAsync(id,Enum.InfoType.Product) end)
+                    fetching[id]=nil
+                    if ok and data and data.PriceInRobux then
+                        prices[id]=data.PriceInRobux
+                        if page=="Shop" and redraw then redraw() end
                     end
-                end
-            end)
+                end)
+            end
         end
     end
+    redraw=function()
+        for id,l in pairs(captions) do l.Text=prices[id] and "R$ "..prices[id] or "Buy" end
+    end
+    footer("Only earned shells count on the leaderboard.",function() render("Treasury") end)
 end
-local live
+local function blessing()
+    local colors={rgb(112,255,156),rgb(102,205,255),rgb(255,120,111),gold,rgb(255,130,212)}
+    icon(meta,"Charge",0,0,.075,.53)
+    local count=text(meta,"",.082,0,.399,.52,white,31,left,heavy)
+    fitCaption(count,31)
+    local prompt=text(meta,"",.486,0,.505,.52,gold,28,Enum.TextXAlignment.Right,heavy)
+    fitCaption(prompt,28)
+    local rail=box(meta,.008,.54,.984,.088,ink,6)
+    local fill=box(rail,0,0,0,1,mint,6)
+    local function column(str,x,w)
+        local l=text(meta,str,x,.664,w,.335,soft,23,nil,heavy)
+        fitCaption(l,23)
+        return l
+    end
+    column("Currency",.105,.327)
+    column("Trip bonus",.452,.295)
+    local labelRight=column("Blessing",.764,.228)
+    local timers={}
+    for i,lane in ipairs(C.lanes) do
+        local line=row(i,5,nil,68)
+        framed(line,"Upgrade"..(i+4),nil,.014,.052,.097,.892)
+        local name=text(line,lane,.125,.09,.317,.82,white,31,left,heavy)
+        fitCaption(name,31)
+        local timer=dial(line,.456,.258,.05,.484,d.boosts[i]>clock())
+        local factor=text(line,"",.517,.033,.222,.49,mint,26,nil,heavy)
+        local leftText=text(line,"",.517,.503,.222,.438,white,26,nil,heavy)
+        fitCaption(factor,26)
+        fitCaption(leftText,26)
+        local off=text(line,"—",.46,.08,.28,.84,soft,29,nil,heavy)
+        local b=text(line,"×"..C.blessing[i],.762,.069,.222,.862,colors[i],37,nil,heavy)
+        fitCaption(b,37)
+        timers[i]={timer,factor,leftText,off}
+    end
+    local hint=text(bar,"",.003,.015,.565,.96,soft,26,left,heavy)
+    local activeClock=dial(bar,.008,.135,.064,.73,d.bless>clock())
+    local set=button(bar,"",.585,.01,.412,.98,"Primary",function()
+        if d.bless>clock() then notify("All five boosts are already active.")
+        elseif d.charge<100 then notify("Collect your cargo at the pier to earn charge.")
+        else request("Bless") end
+    end)
+    local previous
+    live=function()
+        local now=clock()
+        local leftTime=d.bless-now
+        local active=leftTime>0
+        local enough=d.charge>=100
+        local state=tostring(active).."/"..d.charge
+        if state~=previous then
+            previous=state
+            count.Text=enough and d.charge.." charge stored" or d.charge.." / 100 charge"
+            prompt.Text=active and "All 5 boosts are active" or "All 5 boosts for 30 min"
+            labelRight.Text=active and "Active now" or "If activated"
+            fill.Size=UDim2.fromScale(math.clamp(d.charge/100,0,1),1)
+            activeClock.Visible=active
+            hint.Position=UDim2.fromScale(active and .083 or .003,.015)
+            hint.Size=UDim2.fromScale(active and .48 or .565,.96)
+            if active then
+                set("Locked","Active","Selected")
+            elseif enough then
+                hint.Text="Spend 100 charge to start."
+                set("Primary","Use 100 charge")
+            else
+                hint.Text="Collect your cargo to earn charge."
+                set("Locked","Need "..(100-d.charge).." more charge")
+            end
+        end
+        if active then hint.Text="Time left   "..duration(leftTime) end
+        local ticking=active
+        for i,t in ipairs(timers) do
+            local seconds=d.boosts[i]-now
+            local on=seconds>0
+            t[1].Visible=on
+            t[2].Visible=on
+            t[3].Visible=on
+            t[4].Visible=not on
+            if on then
+                ticking=true
+                t[2].Text="×"..C.routes[i][8]
+                t[3].Text=duration(seconds)
+            end
+        end
+        if not ticking and spin then stopHands() end
+    end
+end
+
 local guides={
-    Help={"How do voyages work?",{"Pick a route, then press Send boat.","Your first trip takes one minute.","The crew keeps sailing offline.","Collect here or at the chest."}},
-    Ships={"How do I get a better boat?",{"Open the chest and choose Shipyard.","Use earned shells to buy a boat.","Each boat unlocks one new route.","Upgrade speed to shorten trips."}},
-    Odds={"Why did my route change?",{"Check the chance before you sail.","A miss takes you one stop back.","You'll still get at least 65% of the target minimum.","Miss twice on that route and the next try is guaranteed."}},
-    Boost={"How do boosts work?",{"Each trip boosts one currency for 10 minutes.","Collect rewards to charge the board.","Spend 100 charge for a 30-minute boost.","It stacks with your voyage bonus."}},
-    Wallet={"What are bonus shells?",{"Earn pink shells on voyages.","Spend them on boats or permanent boosts.","Gold shells only buy permanent boosts.","Only voyage shells count for the leaderboard."}}
+    Help={"Where do I start?",{"See that reef? It's a minute away on your first run.","Pick Coral Reef, then hit Start expedition.","You can head back to the buttons. I'll handle the boat.","Come back for your shells, a 10-minute boost and charge."}},
+    Ships={"Can this boat go farther?",{"The skiff stays close to shore.","Save 60 pink shells for the Sloop.","Open Shipyard at the chest. That gets you to Tropical Island."}},
+    Odds={"What if I miss the island?",{"Say you set out for Lost Island and miss it.","We'll stop at Tropical Island instead.","You still get shells. Even a miss pays at least 65% of the listed minimum.","Miss the same route twice and the third trip lands there."}},
+    Boost={"What's the star for?",{"That's charge for the board behind me.","Spend 100 and all five currencies earn more for half an hour.","The board holds 200. Use some before it fills up."}},
+    Wallet={"Pink or gold shells?",{"Pink ones come back on the boat. Spend them anywhere here.","Gold ones are for income boosts only.","The chest spends gold first, so you can save pink for a boat."}},
+    Time={"Do I have to stay here?",{"Nope. You can even log off.","Your cargo waits until you pick it up.","That's when the ten minutes start."}}
 }
-local farewells={"Goodbye","Never mind","See you later","Maybe next time"}
+local farewells={"See you later","Never mind","I'll be back","Maybe later"}
+local greetings=0
+local function welcome()
+    greetings=greetings%3+1
+    local boat=C.boats[d.boat]
+    local lines={
+        "I've got the "..boat.." ready. Where to?",
+        "Same stretch of water today, or somewhere new?",
+        "Want another run? I've still got the map out."
+    }
+    if d.boat==1 then lines[2]="Back to the reef? I know a good spot." end
+    return lines[greetings]
+end
 local exitChoice=0
 local function chat(which,trip,ready)
     exitChoice=exitChoice%#farewells+1
     local bye={farewells[exitChoice],close}
-    local function option(text,nextPage)
-        return {text,function() render(nextPage) end}
-    end
-    local routes=option("Show me the routes","Routes")
+    local function option(str,target) return {str,function() render(target) end} end
+    local map=option(trip and "Check on my boat" or "Show me the map","Routes")
     if which=="Talk" then
-        local greeting=ready and "Welcome back! Your cargo is ready." or trip and "Your crew is at sea. "..duration(trip.finish-clock()).." left." or d.completed==0 and "Hi! Your first trip takes one minute." or "Hi! Ready to sail again?"
-        converse({greeting},{
-            ready and {"Collect my shells",function() request("Claim") if busy<=time() then close() end end} or routes,
-            option("How do I play?","Guide"),bye
-        })
+        local intro=ready and {"You're just in time. We brought the cargo in."}
+            or trip and {"Still out by "..C.routes[trip.destination][1]..". About "..duration(trip.finish-clock()).." to go."}
+            or d.completed==0 and {"First time out? The reef's a minute from here.","I'll bring the shells back here. You can keep playing."}
+            or {welcome()}
+        converse(intro,{ready and {"Let's see the haul",function() request("Claim") close() end} or map,option("I've got a question","Guide"),bye})
     elseif which=="Guide" then
-        converse({"What would you like to know?"},{
-            option("My first trip","Help"),option("Boats and routes","More"),
-            option("Shells and boosts","Benefits"),option("Back","Talk")
-        })
-    elseif which=="More" or which=="Benefits" then
-        local a,b="Ships","Odds"
-        if which=="Benefits" then a,b="Wallet","Boost" end
+        converse({}, {option("First trip and timing","First"),option("Boats and routes","More"),option("Shells and boosts","Benefits"),option("Back","Talk")})
+    elseif which=="First" or which=="More" or which=="Benefits" then
+        local a,b="Help","Time"
+        if which=="More" then a,b="Ships","Odds" elseif which=="Benefits" then a,b="Wallet","Boost" end
         converse({}, {option(guides[a][1],a),option(guides[b][1],b),option("Back","Guide"),bye})
     else
-        converse(guides[which][2],{routes,option("Ask another question","Guide"),option("Back to captain","Talk"),bye})
+        converse(guides[which][2],{map,option("One more question","Guide"),bye})
     end
 end
+local titles={
+    Routes={"Choose a route","Map"},Treasury={"Shell chest","Chest"},Ship={"Shipyard","Helm"},
+    Shop={"Shell shop","Shop"},Income={"Income boosts","Upgrade5"},Bless={"Ocean Blessing","Blessing"}
+}
 render=function(which,keep)
-    if not d then notify("Loading expeditions…") net:FireServer("Sync") return end
+    if not d then net:FireServer("Sync") return end
+    local trip=d.trip
+    local ready=trip and trip.finish<=clock()
+    local desc=titles[which]
+    if not desc and keep and speechGui.Enabled then return end
+    stopHands()
     page=which
     mult.Visible=false
-    local trip=d.trip
-    local ready=trip and clock()>=trip.finish
-    live=nil
-    if which=="Talk" or which=="Guide" or which=="More" or which=="Benefits" or guides[which] then
-        if keep and speechGui.Enabled then return end
-        chat(which,trip,ready)
-        return
-    end
-    local opening=not shade.Visible or not shade.Active
+    live,redraw=nil,nil
+    if not desc then chat(which,trip,ready) return end
+    local opening=not shade.Active
     silence()
     resize()
     if opening then modal(true) end
-    for _,name in ipairs({"Bonuses","Meter"}) do
-        local old=panel:FindFirstChild(name)
-        if old then old:Destroy() end
-    end
-    scroll.Visible=which~="Bless"
-    wallet.Visible=which=="Treasury" or which=="Income" or which=="Ship"
-    subtitle.Visible=not wallet.Visible
-    earned.Text=tostring(d.shells)
-    bonus.Text=tostring(d.paid)
-    shopLabels={}
+    local walletPage=which=="Treasury" or which=="Shop" or which=="Ship" or which=="Income"
+    local homePage=which=="Treasury"
+    meta.Position=UDim2.fromScale(.032,walletPage and .159 or .148)
+    meta.Size=UDim2.fromScale(.936,walletPage and .143 or which=="Bless" and .147 or .094)
+    scroll.Position=UDim2.fromScale(.031,walletPage and .312 or which=="Bless" and .30 or .245)
+    scroll.Size=UDim2.fromScale(.938,homePage and not trip and .62 or walletPage and .528 or which=="Bless" and .54 or .592)
     local old=scroll.CanvasPosition
-    scroll:ClearAllChildren()
+    meta:ClearAllChildren()
     bar:ClearAllChildren()
-    make("UIPadding",scroll,{PaddingTop=UDim.new(0,2),PaddingLeft=UDim.new(0,3),PaddingBottom=UDim.new(0,2)})
-    make("UIListLayout",scroll,{Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.LayoutOrder})
-    subtitle.Text=d.shells.." earned shells     "..d.paid.." bonus shells"
-    live=nil
-    if which=="Routes" then
-        title.Text=ready and "Crew returned" or trip and "Voyage in progress" or "Choose a route"
-        live=function() subtitle.Text=progress().."    "..C.boats[d.boat].."    "..(5+4*d.levels[4]).."% double catch" end
-        for i,route in ipairs(C.routes) do
-            local lo,hi=C.range(d,i)
-            local available=i<=d.boat
-            local t=duration(C.duration(d,i))
-            local desc=t.."    "..C.chance(d,i).."% chance    "..lo.."–"..hi.." shells"
-            row("Route"..i,route[1],desc,not available and "Need "..C.boats[i] or trip and (ready and "Returned" or "At sea") or "View trip",function()
-                if not available then notify("Open the chest and buy "..C.boats[i].." in Shipyard.")
-                elseif trip then notify(progress())
-                else render("Route"..i) end
-            end,available and not trip and teal or card)
-        end
-        if ready then button(bar,"Collect",.01,0,.48,1,teal,function() request("Claim") end)
-        else tab(1,2,"Captain",function() render("Talk") end) end
-        tab(2,2,"Close",close)
-    elseif which:match("^Route%d$") then
-        local i=tonumber(which:sub(-1))
-        local route=C.routes[i]
-        title.Text=route[1]
-        local lo,hi=C.range(d,i)
-        local chance=C.chance(d,i)
-        subtitle.Text=C.boats[d.boat].."    "..duration(C.duration(d,i)).."    Free voyage"
-        row("Route"..i,chance.."%    "..route[1],lo.."–"..hi.." shells    +"..route[6].."% charge    "..C.lanes[i].." ×"..route[8].." for 10 min")
-        if chance<100 then
-            local prev=C.routes[i-1]
-            row("Route"..(i-1),(100-chance).."%    "..prev[1],"At least "..math.ceil(lo*.65).." shells and the previous route's boost. Two misses guarantee the next attempt here.")
-        end
-        row("Shell","Golden catch    "..(5+d.levels[4]*4).."%","Doubles the shell reward. Only one boat can sail at a time.")
-        tab(1,2,"Back",function() render("Routes") end)
-        button(bar,"Send boat",.51,0,.48,1,teal,function() request("Send",i) end)
-    elseif which=="Treasury" then
-        title.Text="Shell Chest"
-        row("Boat"..d.boat,C.boats[d.boat],"Level "..d.boat.."    Upgrade your boat here","Shipyard",function() render("Ship") end)
-        row("Shell","Income boosts","Spend shells to earn more in all worlds.","Upgrade",function() render("Income") end,gold)
-        row("Shop","Shell shop","Buy bonus shells with Robux.","Shop",openShop,red)
-        local status=label(bar,"",.014,.02,.62,.91,ice,20,left,heavy)
-        live=function() status.Text=progress() end
-        if ready then button(bar,"Collect",.68,.02,.309,.94,gold,function() request("Claim") end)
-        else button(bar,"Close",.68,.02,.309,.94,card,close) end
-    elseif which=="Ship" or which=="Income" then
-        local ship=which=="Ship"
-        title.Text=ship and "Shipyard" or "Permanent boosts"
-        if ship and d.boat<5 then
-            local level=d.boat
-            row("Boat"..(level+1),C.boats[level+1].."    ×"..C.yields[level+1],"Unlock "..C.routes[level+1][1].." with earned shells",C.boatCosts[level].." shells",function() request("Boat",level) end,gold)
-        end
-        for i=ship and 1 or 5,ship and 4 or 10 do
-            local u,n=C.upgrades[i],d.levels[i]
-            local desc=({"Destination chance","Travel time","Shell reward","Double catch chance"})[i] or (i==10 and "Cash & Prestige tick rate" or "All worlds")
-            local value=(i==2 and "−" or "+")..n*u[4].."%"
-            local cap=n>=u[3]
-            row("Upgrade"..i,u[1].."  "..n.."/"..u[3],desc.."  "..value..(cap and "" or "  →  "..(i==2 and "−" or "+")..(n+1)*u[4].."%"),cap and "MAX" or C.price(i,n).." shells",function()
-                if not cap then request("Upgrade",i) end
-            end,cap and card or teal)
-        end
-        tab(1,2,"Chest",function() render("Treasury") end)
-        tab(2,2,"Close",close)
-    elseif which=="Shop" then
-        title.Text="Shell shop"
-        subtitle.Text="Bonus shells buy income boosts only"
-        for i,pack in ipairs(C.shop) do
-            local id=pack[1]
-            local active=id>0 and not temporary
-            row("Pack"..i,pack[2].." bonus shells",({"Pocketful","Shell pouch","Treasure chest","Royal chest"})[i],active and (priceCache[id] and "R$ "..priceCache[id] or "Buy") or "Unavailable",function()
-                if active then Market:PromptProductPurchase(Player,id) end
-            end,active and gold or card)
-        end
-        tab(1,1,"Back to chest",function() render("Treasury") end)
-    elseif which=="Bless" then
-        title.Text="Ocean Blessing"
-        live=blessing()
-    end
+    fitters={}
+    scroll:ClearAllChildren()
+    scroll.CanvasPosition=Vector2.zero
+    make("UIListLayout",scroll,{Padding=UDim.new(0,homePage and 12 or 3),SortOrder=Enum.SortOrder.LayoutOrder})
+    local k=desc[2]
+    heading.Image=(k=="Map" or k=="Chest" or k=="Blessing") and texture(k) or source(k)
+    title.Text=which=="Routes" and trip and (ready and "Cargo ready" or "At sea") or desc[1]
+    if which=="Routes" then routes()
+    elseif which=="Treasury" then treasury()
+    elseif which=="Shop" then shop()
+    elseif which=="Bless" then blessing()
+    else upgrades(which=="Ship") end
+    if redraw then redraw() end
     if live then live() end
-    local revision=serial
-    task.defer(function() if serial==revision then scroll.CanvasPosition=keep and old or Vector2.zero end end)
+    local token=serial
+    if keep then task.defer(function() if token==serial then scroll.CanvasPosition=old end end) end
 end
 local stationParts={}
 local scope
@@ -1041,8 +1451,16 @@ local function open(kind)
     if page then return end
     if not available() then notify("Unlock World 2 on your main profile.") return end
     if not d then net:FireServer("Sync") notify("Loading expeditions…") return end
+    if kind=="Talk" then chosen=nil end
     station=kind
     focus=stationParts[kind]
+    if kind=="Treasury" then
+        if not lidControl then close() return end
+        page="Opening"
+        mult.Visible=false
+        lidControl(true)
+        return
+    end
     render(kind)
 end
 local function attach(site)
@@ -1089,6 +1507,7 @@ local function attach(site)
         return box(o,0,0,1,1,ink)
     end
     local panel1=screen(board,450)
+    icon(panel1,"Charge",.065,.024,.093,.17)
     label(panel1,"OCEAN BLESSING",.06,.06,.88,.15,gold,46,nil,heavy)
     local fleetIcon=image(panel1,"Boat1",.077,.19,.105,.175)
     local level=label(panel1,"",.2,.22,.452,.124,white,34,left,heavy)
@@ -1096,10 +1515,11 @@ local function attach(site)
     local rail=box(panel1,.08,.397,.84,.086,card,12)
     local fill=box(rail,0,0,0,1,white,12)
     gradient(fill,rgb(16,196,254),rgb(106,255,201),0)
-    box(rail,.498,0,.004,1,white)
+    box(rail,.497,-.19,.006,1.38,gold)
     local status=label(panel1,"",.06,.53,.88,.17,white,44,nil,heavy)
     local timer=label(panel1,"",.06,.734,.88,.16,ice,31)
     local panel2=screen(rank,800)
+    icon(panel2,"Anchor",.043,.025,.103,.103)
     label(panel2,"TOP SHELLS",.06,.027,.88,.099,gold,55,nil,heavy)
     label(panel2,"LIFETIME VOYAGE REWARDS",.06,.127,.88,.052,ice,26)
     local names,scores={},{}
@@ -1116,11 +1536,46 @@ local function attach(site)
     anim.Changed:Connect(function(value)
         if lid.Parent then lid:PivotTo(home*CFrame.Angles(math.rad(100*value),0,0)) end
     end)
+    local function moveLid(want,instant)
+        if opened==want and not instant then return end
+        opened=want
+        local previous=tween
+        tween=nil
+        if previous then previous:Cancel() end
+        prompts.Treasury.Enabled=false
+        amount.Enabled=false
+        if instant then
+            anim.Value=0
+            if lid.Parent then lid:PivotTo(home) end
+            return
+        end
+        local target=want and 1 or 0
+        local length=math.max(.08,(want and .42 or .32)*math.abs(target-anim.Value))
+        local motion=Tween:Create(anim,TweenInfo.new(length,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{Value=target})
+        tween=motion
+        motion.Completed:Once(function(state)
+            if motion~=tween then return end
+            tween=nil
+            if state~=Enum.PlaybackState.Completed or not want then return end
+            if page~="Opening" or station~="Treasury" or focus~=body then return end
+            local ch=Player.Character
+            local root=ch and ch:FindFirstChild("HumanoidRootPart")
+            local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+            if not (root and hum and hum.Health>0 and available() and body.Parent and lid.Parent and (root.Position-body.Position).Magnitude<=11.75) then
+                close()
+                return
+            end
+            lid:PivotTo(home*CFrame.Angles(math.rad(100),0,0))
+            render("Treasury")
+        end)
+        motion:Play()
+    end
+    lidControl=moveLid
     local function draw()
         if not d then return end
         balance(d.shells+d.paid)
         level.Text=C.boats[d.boat].."   Lv. "..d.boat
-        fleetIcon.Image=art:FindFirstChild("Boat"..d.boat).Image
+        fleetIcon.Image=art:WaitForChild("Boat"..d.boat).Image
         charge.Text=d.charge.."/200"
         local width=math.clamp(d.charge/200,0,1)
         if fill.Size.X.Scale~=width then ease(fill,.22,{Size=UDim2.fromScale(width,1)}) end
@@ -1143,15 +1598,10 @@ local function attach(site)
         amount.Enabled=page==nil
         panel1.Parent.Enabled=not speechGui.Enabled
         panel2.Parent.Enabled=not speechGui.Enabled
-        local want=station=="Treasury"
-        if want~=opened then
-            opened=want
-            if tween then tween:Cancel() end
-            tween=Tween:Create(anim,TweenInfo.new(.4,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Value=want and 1 or 0})
-            tween:Play()
-        end
     end
     local function clear()
+        if lidControl==moveLid then lidControl=nil end
+        moveLid(false,true)
         close()
         face=nil
         if tween then tween:Cancel() end
@@ -1163,28 +1613,38 @@ local function attach(site)
     return {draw=draw,step=step,clear=clear,site=site,valid=function()return face and face:IsDescendantOf(site) and head:IsDescendantOf(site) and body:IsDescendantOf(site) and board:IsDescendantOf(site) and rank:IsDescendantOf(site) and lid:IsDescendantOf(site) end}
 end
 local lastReady
-net.OnClientEvent:Connect(function(kind,value,msg,temp)
+net.OnClientEvent:Connect(function(kind,value,msg,temp,id,ok)
     if kind=="Top" then top=value if scope then scope.draw() end return end
-    if kind=="Error" then busy=0 notify(value) return end
-    if kind~="State" then return end
-    busy=0
-    local previous=d
-    d=value
-    temporary=temp
-    local claimed=previous and previous.trip and not d.trip and d.completed>previous.completed
-    if claimed and reward(previous,d,msg or "") then
-        if page then close() end
-    elseif msg then notify(msg) end
-    if scope then scope.draw() end
-    if page and previous and previous.rev==d.rev then
-        if page=="Talk" and not speechGui.Enabled then render("Talk") end
+    if kind=="Retry" then
+        local item=flight
+        if item and item.id==value and item.round<14 then task.delay(.18,function() transmit(item) end) end
         return
     end
-    if page then
-        if not previous or previous.trip==nil and d.trip then close()
-        elseif previous.trip and not d.trip then render(station)
-        else render(page,true) end
+    if kind=="Error" then notify(value) return end
+    if kind~="State" then return end
+    local last=d
+    if last and value.rev<last.rev then return end
+    d=value
+    temporary=temp
+    local complete=flight and flight.id==id and flight
+    if complete then
+        flight=nil
+        if complete.op=="Improve" then
+            if ok then flush() else queued={} end
+        end
     end
+    if scope then scope.draw() end
+    if last and last.trip and not d.trip and d.completed>last.completed then
+        if not reward(last,d,msg or "") and msg then notify(msg) end
+        close()
+        return
+    end
+    if msg then notify(msg) end
+    if not page or page=="Opening" then return end
+    if last and not last.trip and d.trip then close() return end
+    if page=="Talk" and not speechGui.Enabled then render("Talk") return end
+    if redraw and (not last or last.boat==d.boat) then redraw() return end
+    if last and last.rev~=d.rev then render(page,true) end
 end)
 local function sync()
     net:FireServer("Sync")
@@ -1228,9 +1688,8 @@ local function tick()
     if d.trip and t>=d.trip.finish and lastReady~=d.trip.finish then
         lastReady=d.trip.finish
         notify("Your crew is back! Collect your shells at the pier.")
-        if page=="Talk" or page=="Treasury" or page=="Routes" then render(page) end
+        if page=="Treasury" or page=="Routes" then render(page) elseif page=="Talk" and speechGui.Adornee==face then render(page) end
     end
-    if page=="Talk" and not speechGui.Enabled and time()>=busy then close() end
     if page and shade.Active and live then live() end
 end
 while task.wait(.16) do

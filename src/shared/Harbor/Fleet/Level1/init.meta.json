@@ -1,0 +1,87 @@
+{
+  "properties": {
+    "WorldPivotData": {
+      "OptionalCFrame": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "orientation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      }
+    },
+    "ModelStreamingMode": "Atomic",
+    "SlimNormalizationData": {
+      "SharedString": ""
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "ExplorerIconContent": {
+      "Content": "None"
+    },
+    "ModelMeshCFrame": [
+      194.3194580078125,
+      4.0,
+      6154.25,
+      -1.0,
+      0.0,
+      8.742277657347586e-8,
+      0.0,
+      1.0,
+      0.0,
+      -8.742277657347586e-8,
+      0.0,
+      -1.0
+    ]
+  },
+  "attributes": {
+    "BowAxis": "-X",
+    "Home": {
+      "CFrame": {
+        "position": [
+          194.31999,
+          -4.0,
+          6154.25
+        ],
+        "orientation": [
+          [
+            -1.0,
+            0.0,
+            -8.742278e-8
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            8.742278e-8,
+            0.0,
+            -1.0
+          ]
+        ]
+      }
+    },
+    "Level": 1.0,
+    "Rojo_Target_PrimaryPart": "35737c58470ab1af0b3eac2d0000af51",
+    "Voyage": "Docked"
+  },
+  "className": "Model"
+}

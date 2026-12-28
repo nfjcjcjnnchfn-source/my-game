@@ -1,0 +1,26 @@
+{
+  "properties": {
+    "BackgroundTransparency": 1.0,
+    "ScaleType": "Fit",
+    "Sink": {
+      "Enum": 0
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "Size": {
+      "UDim2": [
+        [
+          0.0,
+          80
+        ],
+        [
+          0.0,
+          80
+        ]
+      ]
+    },
+    "ImageContent": "rbxassetid://102681175431585"
+  },
+  "className": "ImageLabel"
+}

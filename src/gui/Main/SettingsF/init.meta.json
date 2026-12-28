@@ -3,33 +3,12 @@
     "SerializedOverrides": {
       "BinaryString": ""
     },
+    "BorderSizePixel": 0.0,
     "BorderColor3": [
       0.0,
       0.0,
       0.0
     ],
-    "BackgroundTransparency": 1.0,
-    "Position": {
-      "UDim2": [
-        [
-          0.009883196,
-          0
-        ],
-        [
-          0.3662655,
-          0
-        ]
-      ]
-    },
-    "BorderSizePixel": 0.0,
-    "BackgroundColor3": [
-      1.0,
-      1.0,
-      1.0
-    ],
-    "Sink": {
-      "Enum": 0
-    },
     "Size": {
       "UDim2": [
         [
@@ -38,6 +17,27 @@
         ],
         [
           0.085371114,
+          0
+        ]
+      ]
+    },
+    "BackgroundTransparency": 1.0,
+    "Sink": {
+      "Enum": 0
+    },
+    "BackgroundColor3": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "Position": {
+      "UDim2": [
+        [
+          0.009883196,
+          0
+        ],
+        [
+          0.3662655,
           0
         ]
       ]

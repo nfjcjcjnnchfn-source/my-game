@@ -1,0 +1,60 @@
+{
+  "properties": {
+    "UnscaledVolInertiaDiags": [
+      0.0002298241452081129,
+      0.0006673412281088531,
+      0.0006458990974351764
+    ],
+    "Material": "Wood",
+    "Anchored": true,
+    "UnscaledVolInertiaOffDiags": [
+      0.00012741847604047507,
+      0.00016234054055530578,
+      -0.00004383193299872801
+    ],
+    "CanCollide": false,
+    "InitialSize": [
+      0.6235620975494385,
+      0.3554246425628662,
+      0.4002959728240967
+    ],
+    "CanQuery": false,
+    "Color": {
+      "Color3uint8": [
+        134,
+        66,
+        37
+      ]
+    },
+    "UnscaledVolume": 0.02254302427172661,
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "CFrame": [
+      -1.477874755859375,
+      2.090023994445801,
+      -1.5986328125,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "Size": [
+      0.6235620975494385,
+      0.3554246425628662,
+      0.4002959728240967
+    ],
+    "PhysicalConfigData": {
+      "SharedString": "Q1NHUEhTCAAAAAIAKLUv/WA4AB0IADQNAQAAABQAAAAkRwzww6GfvkH6Nb6Y80y+w6GfPjH6NT6Y80w+qQsuKN8vXVA3xg/MO/JxEDyVwmk+9uuSvXziYD5Jggy+3BsyvpYCaj5B+jW+5O7tvWzZgEKeSL3DoZ8+xhHMu/JxELyVMY8+sBQMPWv7CL5soYDWLj2+lmmPvjmCDD5JZQC7tymbvtbrkj2P4I28bNmAvjH6NT5Cnkg9lcJplTGPvvAUDL1r+wg+tgmbh0KIPWyhgNYuPT6WaY9JZQA7tymbj+CNPD49tgmbh0KIvRYowC6YIR6wzMVyH2mGUeCzeBWE3Ka5ZkUjU5/XUP3W/L3YnICckIieYsmW+Qg="
+    },
+    "InertiaMigrated": false,
+    "MeshContent": "rbxassetid://137709182960089",
+    "CanTouch": false
+  },
+  "className": "MeshPart"
+}

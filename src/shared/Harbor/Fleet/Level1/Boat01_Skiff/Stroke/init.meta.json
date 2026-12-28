@@ -1,0 +1,11 @@
+{
+  "properties": {
+    "AudioContent": "rbxassetid://131085080005617",
+    "RollOffMaxDistance": 55.0,
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "RollOffMinDistance": 8.0
+  },
+  "className": "Sound"
+}

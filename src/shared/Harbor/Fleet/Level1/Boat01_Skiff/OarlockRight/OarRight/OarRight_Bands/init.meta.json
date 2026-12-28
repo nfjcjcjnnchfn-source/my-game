@@ -1,0 +1,66 @@
+{
+  "properties": {
+    "CanTouch": false,
+    "UnscaledVolInertiaDiags": [
+      0.00335244694724679,
+      0.019289351999759674,
+      0.01850830391049385
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "Reflectance": 0.05999999865889549,
+    "CanCollide": false,
+    "UnscaledVolInertiaOffDiags": [
+      0.004641314968466759,
+      0.005913380533456802,
+      -0.0015966122737154365
+    ],
+    "InitialSize": [
+      3.7530345916748047,
+      1.2052617073059082,
+      1.4816813468933105
+    ],
+    "CanQuery": false,
+    "UnscaledVolume": 0.009984875097870827,
+    "Color": {
+      "Color3uint8": [
+        248,
+        177,
+        49
+      ]
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "CFrame": [
+      0.596923828125,
+      1.529831886291504,
+      -2.3125,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "Size": [
+      3.7530345916748047,
+      1.2052617073059082,
+      1.4816813468933105
+    ],
+    "PhysicalConfigData": {
+      "SharedString": "Q1NHUEhTCAAAAAIAKLUv/WAgAwUcAMbwwERQZFIHErcSzrzfgPllaA+CI3CYrFGuXNxIJwB4TbQdlVVaInayh7FGufS+quMPfygukJYJPjqgeUcvuyq4XabbiGyYd7AArgCxAC4CLa08U7oWceimKU9Zn8JuKNPGJ2nYqCo9pIfUWaaa/okFvY/L9bEQlA4CGeNwaeC/G8L+R/nmeoxHb4fd08k4KTRRCn25mI42UvG91Kqm0BSE12emi8Z6uJrlf/yDooe0xPAzPJ5vNwdCE2OwedwPpSFWGDCsLVyscXhOCVBfVfmNmQpVFaxGZJ1jFSxBWxisxyiyidb6cxYzX+Th93nJaNsCoQFg1EJIsIRE27a/Um5I/wJ/ZRBSdTEE4FzJk5zPz6OTRWf4FbGp19UX/iBJeCXjvUCOJVJGRnxC6+ZA59Z/YAHDocupFwlz8haU7DiZPUoPMQLtk2BvTnY0dD4cTmXPABEepL5GteFaX7Beswndx4pqpq75+SutLofR5UkOE5f3UkQJ7mZwngC+ftaZFC1ASR446KiBqrwvnZU+MCy6RoC1AygXTcRF9+6CVi+lNHQBK8x/i2aaiQyDQ4ZRew4cFO6lYkrqlMeD9IgmPX1HWYC3XOdN8R61DpFcN636jDkb+2ogKoM9aDoHJtnOE7rlJdqzD9GT05StzXJLyW0FE3KmV7pR/nAmD2jcpsfFikeZj0+NTWVzlplwUeWmdcG3V0EHunpOzTYmdh8eIvn1GpFm5a3d1hKeSyhw5ggEgvsNxnlWkokMUdqcS06F1B0DX+oQJoLFGG8w9tRFF47EZXqUKfCTR5C8zJozT0EDGV7f0hup9t43Wa8Es6/F+JuotMlmNl805txqlq9jINELSNKEh14+KITDhksD67vhjR/aore13VyIZ0qDugi2sBuMT+zCsH9FdGwdC0H9kJ4xy/zwB4RiV6SuByqzeumm+49yzdZ2dV+frOK9lovfdwDV8to1CnujE+Rjo6x+qea+fhVMyEerphuvFvlPZKXONkeaQnqK5p0drXJvwmp+wR1uMFLQPD0oUEwwY1Y6gKgPMouaueYEK+zOTLxWfpjsUrbwNpFXyZeZCWY7vmWcdz5I56EEfy8/0nzPTYCv0mVhc8R8uzn87XB8JuyLZs1Xwur3f+6a2YFC9y3DeeaDzdeNZpYyE39uDsqM81sBHpkBX//w5RADCm42rF3x1w1a"
+    },
+    "InertiaMigrated": false,
+    "MeshContent": "rbxassetid://80182960754418",
+    "UnscaledCofm": [
+      -0.2963975965976715,
+      0.08002739399671555,
+      0.10196081548929214
+    ]
+  },
+  "className": "MeshPart"
+}

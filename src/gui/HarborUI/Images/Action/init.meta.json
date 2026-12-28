@@ -1,0 +1,28 @@
+{
+  "properties": {
+    "ScaleType": "Slice",
+    "Visible": false,
+    "SliceScale": 0.41999998688697815,
+    "SliceCenter": {
+      "Rect": [
+        [
+          44.0,
+          46.0
+        ],
+        [
+          468.0,
+          96.0
+        ]
+      ]
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "BackgroundTransparency": 1.0,
+    "Sink": {
+      "Enum": 0
+    },
+    "ImageContent": "rbxthumb://type=Asset&id=105718847783523&w=420&h=420"
+  },
+  "className": "ImageLabel"
+}

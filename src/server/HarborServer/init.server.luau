@@ -50,7 +50,7 @@ local function send(p,s,msg)
     if sessions[p]~=s then return end
     if s.data then
         factors(p,s)
-        net:FireClient(p,"State",R.view(s.data),msg,s.memory==true)
+        net:FireClient(p,"State",R.view(s.data),msg,s.memory==true,s.ack,s.applied)
     elseif msg then net:FireClient(p,"Error",msg) end
 end
 local function accept(p,s,d,msg)
@@ -94,7 +94,7 @@ local function join(p)
             if Studio and attempt>=2 then
                 s.memory=true
                 warn("Harbor Studio: temporary session only",value)
-                accept(p,s,R.new(),"Studio • temporary progress")
+                accept(p,s,R.new(),"Studio session. Progress here is temporary.")
                 return
             end
             warn("Harbor read failed",value)
@@ -133,27 +133,66 @@ local function action(p,s,op,i,rev)
     end
     accept(p,s,d,msg)
 end
-net.OnServerEvent:Connect(function(p,op,i,rev)
+local function batch(p,s,items,rev)
+    if not access(p) or not near(p,chest) then return send(p,s,"Stand by the chest to upgrade.") end
+    if rev~=s.data.rev then return send(p,s,"Your balance changed. Check the new price.") end
+    local data=copy(s.data)
+    for j=1,#items do
+        local i=items[j]
+        if type(i)~="number" or i%1~=0 or i<1 or i>10 then return send(p,s,"Check your upgrade.") end
+        local ok,msg=R.apply(data,"Upgrade",i,now())
+        if not ok then return send(p,s,msg) end
+    end
+    data.rev=rev+1
+    data.token=game:GetService("HttpService"):GenerateGUID(false)
+    if not s.memory then
+        local saved=db():UpdateAsync(s.key,function(old)
+            old=valid(old or R.new())
+            if old.rev~=rev then return old end
+            return data
+        end)
+        if saved.token~=data.token then return accept(p,s,saved,"Your balance changed. Check your upgrades.") end
+        data=saved
+    end
+    s.applied=true
+    accept(p,s,data)
+end
+net.OnServerEvent:Connect(function(p,op,i,rev,id)
     local s=sessions[p]
     if not s or type(op)~="string" then return end
     local t=os.clock()
     if op=="Sync" then
-        if t-s.lastRead<1 then return end
+        if s.busy or t-s.lastRead<1 then return end
         s.lastRead=t
         send(p,s)
         net:FireClient(p,"Top",top)
         return
     end
-    if not s.data or s.busy or t-s.lastRequest<.38 then return end
-    if type(i)~="number" or i%1~=0 or i<0 or i>10 or type(rev)~="number" then return end
+    if not s.data or type(rev)~="number" then return end
+    if id~=nil and (type(id)~="number" or id%1~=0 or id<1) then return end
+    if op=="Improve" then
+        if not id or type(i)~="table" or #i<1 or #i>32 then return end
+    elseif type(i)~="number" or i%1~=0 or i<0 or i>10 then return end
+    if s.busy or t-s.lastRequest<.12 then
+        if id and t-(s.lastRetry or -1)>.06 then
+            s.lastRetry=t
+            net:FireClient(p,"Retry",id)
+        end
+        return
+    end
     s.lastRequest=t
     s.busy=true
-    local ok,err=pcall(action,p,s,op,i,rev)
-    s.busy=false
+    s.ack=id
+    s.applied=false
+    local ok,err=pcall(function()
+        if op=="Improve" then batch(p,s,i,rev) else action(p,s,op,i,rev) end
+    end)
     if not ok then
         warn("Harbor transaction",err)
-        send(p,s,"Save could not be confirmed. Check before retrying.")
+        send(p,s,"Couldn't confirm the save. Check your balance before trying again.")
     end
+    s.ack=nil
+    s.busy=false
 end)
 local products={}
 for _,pack in ipairs(C.shop) do
@@ -188,7 +227,7 @@ if next(products) then
                 return old
             end)
             assert(saved and saved.receipts[id])
-            accept(p,s,saved,"Purchase confirmed • "..amount.." bonus shells")
+            accept(p,s,saved,"Added "..amount.." bonus shells")
         end)
         s.busy=false
         if not ok then warn("Harbor receipt",result) return retry end
@@ -215,7 +254,7 @@ local function refresh()
     end
     for p,s in pairs(sessions) do
         users[p.UserId]=p.Name
-        if s.data then push(p.UserId,s.data.earned) end
+        if s.data and not s.memory then push(p.UserId,s.data.earned) end
     end
     for id,value in pairs(pending) do
         local ok=pcall(function()

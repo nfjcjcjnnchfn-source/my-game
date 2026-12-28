@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "BackgroundTransparency": 1.0,
+    "Sink": {
+      "Enum": 0
+    },
+    "Visible": false,
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "Size": {
+      "UDim2": [
+        [
+          1.0,
+          0
+        ],
+        [
+          1.0,
+          0
+        ]
+      ]
+    }
+  },
+  "className": "Frame"
+}
