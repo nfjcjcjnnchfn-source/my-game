@@ -7,7 +7,7 @@ C.routes={
     {"Forgotten Temple",10800,60,800,1200,100,5,1.3}
 }
 C.lanes={"Cash","Prestige","Mega Prestige","Super Prestige","Ultra Prestige"}
-C.boats={"Skiff","Sloop","Trawler","Explorer","Sovereign"}
+C.boats={"Basic Boat","Sailboat","Fishing Boat","Explorer Ship","Royal Ship"}
 C.boatCosts={60,300,1200,4000}
 C.yields={1,1.15,1.35,1.6,2}
 C.blessing={2,1.75,1.5,1.35,1.2}

@@ -17,7 +17,7 @@ return function(rootGui)
 	local anchorPoint  = Vector2.new(0.5, 0.5)
 	local tweenInfo    = TweenInfo.new(moveTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
-	local clickSoundId = "rbxassetid://88442833509532"
+	local clickSoundId = "rbxassetid://127105730240202"
 	local clickVolume   = 1.5
 
 	local updateInterval = 0.1
@@ -70,10 +70,12 @@ return function(rootGui)
 	end
 
 	local function muteOn()
+		player:SetAttribute("ReefMuted",true)
 		local m = require(script.Parent:WaitForChild("Music"))
 		if m then m.pause() end
 	end
 	local function muteOff()
+		player:SetAttribute("ReefMuted",false)
 		local m = require(script.Parent:WaitForChild("Music"))
 		if m then m.resume() end
 	end

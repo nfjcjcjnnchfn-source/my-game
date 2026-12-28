@@ -173,13 +173,17 @@ net.OnServerEvent:Connect(function(p,op,i,rev,id)
     if op=="Improve" then
         if not id or type(i)~="table" or #i<1 or #i>32 then return end
     elseif type(i)~="number" or i%1~=0 or i<0 or i>10 then return end
-    if s.busy or t-s.lastRequest<.12 then
+    -- Allow bursts while retaining a per-player sustained request budget.
+    s.credit=math.min(5,(s.credit or 5)+math.max(0,t-(s.budgetTime or t))/.12)
+    s.budgetTime=t
+    if s.busy or s.credit<1 then
         if id and t-(s.lastRetry or -1)>.06 then
             s.lastRetry=t
             net:FireClient(p,"Retry",id)
         end
         return
     end
+    s.credit=s.credit-1
     s.lastRequest=t
     s.busy=true
     s.ack=id

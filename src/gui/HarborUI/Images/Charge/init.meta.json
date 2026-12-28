@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "BackgroundTransparency": 1.0,
+    "Sink": {
+      "Enum": 0
+    },
+    "Visible": false,
+    "ImageContent": "rbxassetid://81713379497950",
+    "ScaleType": "Fit"
+  },
+  "className": "ImageLabel"
+}

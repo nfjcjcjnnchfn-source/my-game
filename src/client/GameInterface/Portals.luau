@@ -10,7 +10,40 @@ return function(rootGui)
 	local run = game:GetService("RunService")
 	local loading = require(script.Parent:WaitForChild("Loading"))
 	local sound = Instance.new("Sound")
-	sound.SoundId = config.SoundId
+	sound.SoundId = "rbxassetid://4562690876"
+    sound.Volume=.45
+    local pointerSound=Instance.new("Sound")
+    pointerSound.SoundId="rbxassetid://139800881181209"
+    pointerSound.Volume=.22
+    pointerSound.Parent=script
+    local lastPoint=-1
+    local motionTween=game:GetService("TweenService")
+    local function hoverButton(target,visual,ray)
+        local scale=Instance.new("UIScale")
+        scale.Parent=visual
+        local hovering,down=false,false
+        local function update()
+            motionTween:Create(scale,TweenInfo.new(down and .055 or .105,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Scale=down and .92 or hovering and 1.105 or 1}):Play()
+            if ray then motionTween:Create(ray,TweenInfo.new(.095),{Rotation=hovering and 7 or 0}):Play() end
+        end
+        local function enter()
+            if not target.Interactable then return end
+            hovering=true
+            update()
+            if time()-lastPoint>.09 and not player:GetAttribute("ReefMuted") then
+                lastPoint=time()
+                pointerSound:Play()
+            end
+        end
+        local function leave() hovering=false down=false update() end
+        target.MouseEnter:Connect(enter)
+        target.SelectionGained:Connect(enter)
+        target.MouseLeave:Connect(leave)
+        target.SelectionLost:Connect(leave)
+        target.MouseButton1Down:Connect(function() down=true update() end)
+        target.MouseButton1Up:Connect(function() down=false update() end)
+        target:GetPropertyChangedSignal("Interactable"):Connect(function() if not target.Interactable then leave() end end)
+    end
 	sound.Parent = game:GetService("SoundService")
 	local nextClick = 0
 	local sameTarget
@@ -21,7 +54,7 @@ return function(rootGui)
 		remote:FireServer(id)
 	end
 	network:WaitForChild("Arrived").OnClientEvent:Connect(function(target)
-		sound:Play()
+		if not player:GetAttribute("ReefMuted") then sound:Play() end
 		if sameTarget ~= target then loading.show(config.LoadingSeconds) end
 		sameTarget = nil
 	end)
@@ -168,7 +201,7 @@ return function(rootGui)
 				for i,row in ipairs(rows) do
 					place(row,width/2,line*(2.5+i),width,size)
 				end
-				button.Size=UDim2.fromOffset(size*4.8,size*3.84)
+				button.Size=UDim2.fromOffset(size*5.5,size*5.5)
 			end
 			if previousLift~=lift then
 				previousLift=lift
@@ -212,6 +245,7 @@ return function(rootGui)
 		for _, world in ipairs(config.Worlds) do
 			local button = frame:FindFirstChild(world.buttonName, true)
 			if button and button:IsA("GuiButton") then
+                hoverButton(button,button)
 				local lock = world.lockName and frame:FindFirstChild(world.lockName, true)
 				local label = button:FindFirstChildWhichIsA("TextLabel", true)
 				local function refresh()
@@ -345,23 +379,27 @@ return function(rootGui)
 		clone.AlwaysOnTop = true
 		clone.Active = true
 		clone.Enabled = false
-		button.Visible = true
-		button.Active = true
-		button.Interactable = false
-		for _, node in ipairs(clone:GetDescendants()) do
-			if node:IsA("TextLabel") or node:IsA("TextButton") then
-				local text = node.Text:gsub("<.->",""):gsub("%s+",""):lower()
-				if text == "teleport" then
-					node.Text = ""
-					if node:IsA("TextLabel") and not button:IsDescendantOf(node) then node.Visible = false end
-				end
-			end
-		end
-		local parent = button.Parent
-		while parent and parent ~= clone do
-			if parent:IsA("GuiObject") then parent.Visible = true end
-			parent = parent.Parent
-		end
+        -- Rebuild only the local billboard. Original world objects remain intact.
+        clone:ClearAllChildren()
+        button=Instance.new("ImageButton")
+        button.Name="PortalPointer"
+        button.Size=UDim2.fromScale(.88,.88)
+        button.AnchorPoint=Vector2.new(.5,.5)
+        button.Position=UDim2.fromScale(.5,.5)
+        button.BackgroundTransparency=1
+        button.AutoButtonColor=false
+        button.Image="rbxassetid://111242653049471"
+        button.ScaleType=Enum.ScaleType.Fit
+        button.Active=true
+        button.Interactable=false
+        button.Parent=clone
+        local ray=Instance.new("ImageLabel")
+        ray.Size=UDim2.fromScale(1,1)
+        ray.BackgroundTransparency=1
+        ray.Image="rbxassetid://83866544071930"
+        ray.ScaleType=Enum.ScaleType.Fit
+        ray.Parent=button
+        hoverButton(button,button,ray)
 		local paintButton = layer(clone, button)
 		paintButton(0)
 		clone.Parent = gui
@@ -394,6 +432,7 @@ return function(rootGui)
 			end
 			local allowed=usable()
 			local heading,lift,hint,opacity,inside=advancePortal(range,allowed,dt)
+            if opacity>0 then button.Position=UDim2.fromScale(.5,.5+math.sin(now*3.8)*.021) end
 			near=inside
 			local visible=heading>0 and updateBoard(lift,hint,clone)
 			if not visible and state.preview.Enabled then state.preview.Enabled=false end

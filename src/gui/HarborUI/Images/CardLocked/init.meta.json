@@ -1,0 +1,28 @@
+{
+  "properties": {
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "Sink": {
+      "Enum": 0
+    },
+    "SliceCenter": {
+      "Rect": [
+        [
+          32.0,
+          32.0
+        ],
+        [
+          928.0,
+          112.0
+        ]
+      ]
+    },
+    "Visible": false,
+    "ImageContent": "rbxassetid://104265304552462",
+    "ScaleType": "Slice",
+    "BackgroundTransparency": 1.0,
+    "SliceScale": 0.6100000143051147
+  },
+  "className": "ImageLabel"
+}
