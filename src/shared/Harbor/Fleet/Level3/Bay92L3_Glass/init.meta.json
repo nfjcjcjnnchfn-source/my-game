@@ -1,0 +1,67 @@
+{
+  "properties": {
+    "InitialSize": [
+      7.291269302368164,
+      3.36076021194458,
+      5.657750129699707
+    ],
+    "CastShadow": false,
+    "CanTouch": false,
+    "CanQuery": false,
+    "UnscaledCofm": [
+      -0.7442158460617065,
+      0.8999237418174744,
+      4.2446356474101776e-7
+    ],
+    "Size": [
+      7.29126501083374,
+      3.3607583045959473,
+      5.6577467918396
+    ],
+    "UnscaledVolume": 0.4757668972015381,
+    "CFrame": [
+      0.4637448489665985,
+      1.996474027633667,
+      0.0,
+      -1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "CanCollide": false,
+    "PhysicalConfigData": {
+      "SharedString": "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"
+    },
+    "Reflectance": 0.07999999821186066,
+    "UnscaledVolInertiaDiags": [
+      1.6063663959503174,
+      2.2455480098724365,
+      1.5980498790740967
+    ],
+    "Anchored": true,
+    "UnscaledVolInertiaOffDiags": [
+      0.14012111723423004,
+      2.328449433264268e-8,
+      4.68592560309844e-8
+    ],
+    "MeshContent": "rbxassetid://82484771457873",
+    "Color": {
+      "Color3uint8": [
+        39,
+        185,
+        229
+      ]
+    },
+    "InertiaMigrated": false,
+    "Material": "Glass",
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  },
+  "className": "MeshPart"
+}

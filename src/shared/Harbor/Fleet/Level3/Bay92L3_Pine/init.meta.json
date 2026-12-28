@@ -1,0 +1,65 @@
+{
+  "properties": {
+    "InitialSize": [
+      12.97439956665039,
+      1.0467504262924194,
+      5.406000137329102
+    ],
+    "CanTouch": false,
+    "CanQuery": false,
+    "UnscaledCofm": [
+      -0.5647252798080444,
+      -0.04815112426877022,
+      8.968553544264068e-8
+    ],
+    "Size": [
+      12.97439193725586,
+      1.0467498302459717,
+      5.405996799468994
+    ],
+    "UnscaledVolume": 44.12890625,
+    "CFrame": [
+      -0.2703016698360443,
+      2.040480375289917,
+      0.0,
+      -1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "CanCollide": false,
+    "PhysicalConfigData": {
+      "SharedString": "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"
+    },
+    "UnscaledVolInertiaDiags": [
+      67.27534484863281,
+      482.7265625,
+      422.2755126953125
+    ],
+    "Anchored": true,
+    "UnscaledVolInertiaOffDiags": [
+      -1.6148762702941895,
+      1.506218794133929e-8,
+      0.000010338470929127652
+    ],
+    "MeshContent": "rbxassetid://99884127224950",
+    "Color": {
+      "Color3uint8": [
+        242,
+        175,
+        87
+      ]
+    },
+    "InertiaMigrated": false,
+    "Material": "WoodPlanks",
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  },
+  "className": "MeshPart"
+}

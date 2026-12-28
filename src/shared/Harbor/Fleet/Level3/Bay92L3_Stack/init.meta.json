@@ -1,0 +1,60 @@
+{
+  "properties": {
+    "InitialSize": [
+      0.8899078369140625,
+      1.894749641418457,
+      0.8899075388908386
+    ],
+    "CanTouch": false,
+    "CanQuery": false,
+    "UnscaledCofm": [
+      -3.2216468071055715e-7,
+      1.8201558543115863e-15,
+      -8.426853526088962e-8
+    ],
+    "Size": [
+      0.8899073004722595,
+      1.894748568534851,
+      0.8899070024490356
+    ],
+    "UnscaledVolume": 1.1301355361938477,
+    "CFrame": [
+      2.067000150680542,
+      4.922375679016113,
+      0.0,
+      -1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "CanCollide": false,
+    "PhysicalConfigData": {
+      "SharedString": "Q1NHUEhTCAAAAAIAKLUv/WA4AGUFAEQGAQAAABQAAAAkRwzwLLrjvieHcr8nLLrjPieHcj8n4KwCKLeu67YvAAAAo09Re27NvgxMkD3qec2eT1G+Pz8/gQajfgajPr8PTJC9PqNPUT4+gG7NPj4suuM+vYEGoz6+PT8/PyaooFgQYlC4G9AoIDE7gA4FXGP/0OHJv6+4Hn+E28jLH6nxtGv+xW4/QrzkDx7QAYNgm8P9elOH8WRnqI+Dax9YwjeTIAE="
+    },
+    "UnscaledVolInertiaDiags": [
+      0.3917960524559021,
+      0.10738005489110947,
+      0.3917961120605469
+    ],
+    "Anchored": true,
+    "MeshContent": "rbxassetid://137913742722445",
+    "Color": {
+      "Color3uint8": [
+        39,
+        49,
+        72
+      ]
+    },
+    "InertiaMigrated": false,
+    "Material": "Metal",
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  },
+  "className": "MeshPart"
+}

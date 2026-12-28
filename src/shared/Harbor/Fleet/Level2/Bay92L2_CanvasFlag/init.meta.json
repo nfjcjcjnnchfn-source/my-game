@@ -1,0 +1,65 @@
+{
+  "properties": {
+    "InitialSize": [
+      1.4519999027252197,
+      0.7919998168945312,
+      0.2090001106262207
+    ],
+    "CanTouch": false,
+    "CanQuery": false,
+    "UnscaledCofm": [
+      0.10087108612060547,
+      0.025654874742031097,
+      -0.0030429677572101355
+    ],
+    "Size": [
+      1.4519994258880615,
+      0.7919995188713074,
+      0.20900003612041473
+    ],
+    "UnscaledVolume": 0.06331828981637955,
+    "CFrame": [
+      0.011001583188772202,
+      7.864987373352051,
+      -0.06591794639825821,
+      -1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "CanCollide": false,
+    "PhysicalConfigData": {
+      "SharedString": "Q1NHUEhTCAAAAAIAKLUv/WBQAxUWAFQhBwAAAFSMEiARAQAAJPADAAAi2zm/Cb7KviAE1r161jk/gMDKPrT91T0UXq1SaqtKKaL8/Fmi+MvUcNd10p5wT6CK4nXdRd03q3dVAQAk27k+pme+PqB6Zj0RB5W+ANapvB5qZj3wU6O+QCThvOnvqD7f+9W9mNiYvnFuoT3OzIk8AAAVOIDF8TojfvuUvrtxZj34uam8e9bYR06+yD5tvC4Mgz7R6r4+eMeQO+yIkjwq8n89Zq2mPe26HT6fu4y+J2W+PmJZ4Tx+Joc+BfHO574+ErWmPZzejzuFS76+QDw9vBoE1vgLgz43PHCePLwE5n89nQ3hvDO1lr5sCsK9+DA8PbwQyaq8jMyxvnVCUr0OQNI8ANACuN5Q0Ji+VnMzuDXuOqjUSb0+38+9OGALvYJjyL2Srpa+7Q/CvWYqbbxZU06+ysinvih+3L0w6YW8OXncvehNcLxDesXYUuG8FiW/vR57HATWvVqss70TUVACq7z6b8i9k632vBOUzr3qSgu9Z9sCzEm9I7m7vQr2qL5RSzS9gP/VuGM9vNhkxb1XfcW+FYPcvRNM4bwOivC+Y6pQvh2juqa+2piCvOynUL7ANcY65QCmQI0EOtCSmr0euru9rP7VvY9NpL4mini8vbRzcLx3/6W+T69QviadnL0gZ8Q6d42avZXIsb5+N1K9xELSPCiM8L7FXuG8c/3VI8Ve4bxqqCGVgKimAlWQSqbNgFBAYuRiQNxM4DAcQrigMSzkAl/1B0t8tOKcPyYTjq9LiXE8npp9RriPZE0oY8ABDOem4rni0AKYE/sidbvZ4xvf+55rvNie/0WWOcjCBj28/NnjxTHtP3V14Z3vfNF+2Zv9OYRPjjPFnTbRcXzp0O7fl/VLbUTdXuScA6u9z18HXGAF2otyeNh3ns4vvbj/9YoQc1RjiWTzTBiOOgE="
+    },
+    "UnscaledVolInertiaDiags": [
+      0.002634436124935746,
+      0.008481284603476524,
+      0.010870447382330894
+    ],
+    "Anchored": true,
+    "UnscaledVolInertiaOffDiags": [
+      -0.00014356370957102627,
+      -0.00012718360812868923,
+      -0.00005440513996290974
+    ],
+    "MeshContent": "rbxassetid://74391555933765",
+    "Color": {
+      "Color3uint8": [
+        255,
+        52,
+        72
+      ]
+    },
+    "InertiaMigrated": false,
+    "Material": "Fabric",
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  },
+  "className": "MeshPart"
+}

@@ -1,0 +1,65 @@
+{
+  "properties": {
+    "InitialSize": [
+      15.271202087402344,
+      5.512500762939453,
+      6.36299991607666
+    ],
+    "CanTouch": false,
+    "CanQuery": false,
+    "UnscaledCofm": [
+      -0.46991220116615295,
+      -1.1226760149002075,
+      3.476526089229992e-8
+    ],
+    "Size": [
+      15.271194458007812,
+      5.512497901916504,
+      6.362997055053711
+    ],
+    "UnscaledVolume": 110.26138305664062,
+    "CFrame": [
+      -0.3181494176387787,
+      2.488478422164917,
+      0.0,
+      -0.9999999403953552,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.9999999403953552
+    ],
+    "CanCollide": false,
+    "PhysicalConfigData": {
+      "SharedString": "Q1NHUEhTCAAAAAIAKLUv/WBABa0bAIQkCQAAAHzUJESfAQAANNAFAADYVvTAaWYwwLOdS8BAaGYwQEA+q6ooSVUp5dyivL62KKifhfK67JTib7HFb6pdirvqUiivi56qVEsppVqtFhN+WVp/eWppZkSswGa03VrewNFNJPNhoJBLOctlMEAeBP4/PDUY195bdO4E8sAyJ4i/ESYTQHwE+77I0drAJF8wwH1zBEDYVnTA0YRAv25GRMmgFECQhsbAdikev7oxNED7qMTAccuTv1BoMkBLB7LAxmIwwDKKIEAuUSz945+/vBVCUNJdv3jLQ0DNFAT+v9mwS7k+TMbA83ctxmrmIl/AZ2b0wGTn+r5QyvrAvBvAwyEiwPDCRACANOSMXPBLObEwYgWgSb/SRktAxG5Avy1FRECqm0vAO49Iw7kDTaO/6kNJQFTKScCHkkacxF2/iM5DJtyfv2UYQrJULEUsNSGTw7/gPkXGo1e/4wtLQBmjNyW4MkBwS7mM8M1DwLRZRUTA9Z9Jv4SOSMAenxhCwPtMo7+kkkbA0EZLZXpVLMDEuDINLDUuQ0nA0D41QO29oL+VfkDAgPfLPq6aSb8iQTdAXVlCv51yQsCOM6ZAhsqTv7tAHsCl+KdAwxIev7fOH8DjTthAvL3AvqVWv79AcE69dr/TvdtBSzdao7+f2CPIPkKVScBkGyFAEmIwwLQ9LcAHk5R1bQ7AP6a/yIeqv1cP1kCfk3u/0Wy9v9PN8UCLHEC/XDLRvT09QD0iNcAgyaM+rGk1QHye2P6Cu709Pz9AQEBAQD9AQECAvqihLYJoZCZJQUEqGQ6gLBipqTpQ2imUwjGPMKTgLc6DXcMQrvG47Yz9zuj/UudX2vjjPJn8vcya4yTObvhdUZgv+DHdH4dXuWg56ieskqrYI3y4hntOl90ienYoXDR56Zzgn+SF2O4n6oEAZhxHQSPkOM90QzarLMAyvjSc4ymm96XnZumuoD5pb0ZE7ZEZKkBFJvMcL219ZIT+6xY1/6CwbBA0n2j6ZC/CYh8rnMpsLjdcWNcty8xzAJccaVnr//Cu8HV2CKOaxZxcUDsEsa74gCb4i7iFHNIqq8gpfhEsR3xdnIOFMCOPCSe4Q7q9ngtUz++3b1d7hm3SgKz+hwbOsy66u5dfj19tjJkbaUfsKxfkqtDTF9U3vHGnw1YG5IG/W0rwQQELCg=="
+    },
+    "UnscaledVolInertiaDiags": [
+      432.6261291503906,
+      2344.61962890625,
+      2153.002197265625
+    ],
+    "Anchored": true,
+    "UnscaledVolInertiaOffDiags": [
+      100.23825073242188,
+      0.000011501962944748811,
+      0.00003501594255794771
+    ],
+    "MeshContent": "rbxassetid://137601491449688",
+    "Color": {
+      "Color3uint8": [
+        45,
+        131,
+        255
+      ]
+    },
+    "InertiaMigrated": false,
+    "Material": "SmoothPlastic",
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  },
+  "className": "MeshPart"
+}

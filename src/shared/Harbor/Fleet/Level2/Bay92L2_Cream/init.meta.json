@@ -1,0 +1,65 @@
+{
+  "properties": {
+    "InitialSize": [
+      10.559999465942383,
+      0.5430337190628052,
+      4.400000095367432
+    ],
+    "CanTouch": false,
+    "CanQuery": false,
+    "UnscaledCofm": [
+      -0.26648545265197754,
+      -0.08331749588251114,
+      -4.6504677442271714e-8
+    ],
+    "Size": [
+      10.559995651245117,
+      0.5430335402488708,
+      4.399998664855957
+    ],
+    "UnscaledVolume": 5.20172119140625,
+    "CFrame": [
+      -0.22000114619731903,
+      0.9425197839736938,
+      0.0,
+      -1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "CanCollide": false,
+    "PhysicalConfigData": {
+      "SharedString": "Q1NHUEhTCAAAAAIAKLUv/WD0AVURAOQcBAAAADgAAABgAAAAEgAAACAAvBigAgAAwvWowEIEi75SzAzAwvWoQEIEiz5RzAxAq6oKCt76bFXc1WpRuVt6UlhoqUKvfbcKAAAAAG9H7L0qNQxAerjDvaSCDMBAn88MwLCjCkCQRYnAWGsxvAYp+T/C9ajA2MNXPTGGzSDlv7/AAIAHuhkAi743tAlCBEAQTArATtwHQNashsBnTFG+ICf0P6yzpcC4yR2+r2XJv78ZAMAAYIc52GTsvRY/DMBUB40+Q6TDvVLMDMB83oc+KgSLvjP7CVvBCcBswvc/NUiFvvHFA8BIav0/c8CmvUh2BsDB9ShA0MRZvTLJ+b8RkAy5onG+uyDzvzQ7CL7c/fbHNQi+2P32P+iicb63IPOAxVm9Lsn5P6Jw/T+Xtaa9R3YGQAjpjD6dpMO9UcwQkAxAWsEJQKHI9z9NSIW+8MUDQAzAhz4y+wkyZey9FT8MQOhtpUDk6pw8SmWOPXaGkT00lpVA03rfPQBGhD/0c5JAhN7fvYiugT/LWGhA7PQwvDP63D/8+ShAfJpZvXrH+b/BTpK9lS2Pvb81a2NApUxRvhKg2AwmCL5q8fYQp3G+eBTzCpq/v7cG3b+FUoS/LijALCCxOiASE1Xqtw2aLHeQ2dym3UGVxGS8aPm/8xO0H9kZD1tiF0YxgYNxaOSH+ZlvncUBTFRsqZ7jV9mBxBr2bhu+o0V4Pf0gO4nDe9gHInBKBJiAwEwY"
+    },
+    "UnscaledVolInertiaDiags": [
+      7.856482982635498,
+      57.704078674316406,
+      49.919586181640625
+    ],
+    "Anchored": true,
+    "UnscaledVolInertiaOffDiags": [
+      -0.400831013917923,
+      -5.219393415245577e-7,
+      1.2542876675070147e-6
+    ],
+    "MeshContent": "rbxassetid://128400892339286",
+    "Color": {
+      "Color3uint8": [
+        255,
+        240,
+        197
+      ]
+    },
+    "InertiaMigrated": false,
+    "Material": "SmoothPlastic",
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  },
+  "className": "MeshPart"
+}

@@ -1,0 +1,65 @@
+{
+  "properties": {
+    "InitialSize": [
+      10.665599822998047,
+      1.8898003101348877,
+      4.443999767303467
+    ],
+    "CanTouch": false,
+    "CanQuery": false,
+    "UnscaledCofm": [
+      -0.2756670415401459,
+      -0.2028094381093979,
+      -1.5540959452664538e-7
+    ],
+    "Size": [
+      10.665596008300781,
+      1.8897995948791504,
+      4.443998336791992
+    ],
+    "UnscaledVolume": 33.0751953125,
+    "CFrame": [
+      -0.22219841182231903,
+      0.7579037547111511,
+      0.0,
+      -1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "CanCollide": false,
+    "PhysicalConfigData": {
+      "SharedString": "Q1NHUEhTCAAAAAIAKLUv/WAoAl0QAAQaAgAAADwAAABwAAAAJAAAAEQA3hzQAgAATKaqwPrkcb8/NQ7ATKaqQPrkcT8/NQ5ALaooUPFZZxVQXrdnVKmWUkq1Wi2e8LK0711qORrzDMByB7Y93KkKwAAAAABeHdw+kvgNso0M09pxvwMJ/b/65D9AQEymqsD+UyM/vJ7Pv7SgisAUeww/e7P7vxk4DsCfDQzAbleJwHjNMT4cM/m/5J94wNPacb9oL+C/skkAuZb5v0DPmPH+uD/65D/65D9AQD9MpqrArz8/gAepwKDacj41kM3T2r8/Pwgr/T+1o9I9yXAGwPhzjj6VNNw+PzUOwHL5/z+vPuY+A84HwPEeaEABrjE+NA3dv2KgakBYgQw/Hjnfv8sWl0BmmTc/GaKFvy3jk70AAAAAlTTcPhr119i1Pb+QDMDIx4s+xMkMwM8J4T/a2HG/yfzxv0mIT0BJ8sa/sdmFgDNuv9OElUDVTpY+/0uEvwPhqEAPd+k+ChuSvT09QEAfA9rYv7DHZD7mZv365D8cSpfl9YK9PT8/QED65D/PCeE/yfzxQD8/P0A2KOAsEJGxAyCOmkAiH48sa3T/Z1+L4u7GtY3jsLPJjr5/sQkUQCQMH3I8feAfvC5L+tvFaPb2yG5N1nY0mZzmE8n2BRynSbN9unFsqMJo9lvJU2M+XXL/zDvMaGOk+lbtueYERHCdEAY="
+    },
+    "UnscaledVolInertiaDiags": [
+      51.53066635131836,
+      344.7486267089844,
+      302.02996826171875
+    ],
+    "Anchored": true,
+    "UnscaledVolInertiaOffDiags": [
+      -1.8931798934936523,
+      -1.2171713024144992e-6,
+      6.672151812381344e-6
+    ],
+    "MeshContent": "rbxassetid://76705224486109",
+    "Color": {
+      "Color3uint8": [
+        6,
+        199,
+        198
+      ]
+    },
+    "InertiaMigrated": false,
+    "Material": "SmoothPlastic",
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  },
+  "className": "MeshPart"
+}

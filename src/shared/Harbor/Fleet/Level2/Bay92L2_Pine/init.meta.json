@@ -1,0 +1,65 @@
+{
+  "properties": {
+    "InitialSize": [
+      10.771200180053711,
+      0.6365337371826172,
+      4.48799991607666
+    ],
+    "CanTouch": false,
+    "CanQuery": false,
+    "UnscaledCofm": [
+      -0.03187120705842972,
+      -0.09534162282943726,
+      5.232373467833895e-8
+    ],
+    "Size": [
+      10.771196365356445,
+      0.6365334987640381,
+      4.4879984855651855
+    ],
+    "UnscaledVolume": 12.179336547851562,
+    "CFrame": [
+      -0.22440330684185028,
+      1.6052697896957397,
+      0.0,
+      -1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "CanCollide": false,
+    "PhysicalConfigData": {
+      "SharedString": "Q1NHUEhTCAAAAAIAKLUv/WDQBPUZAHQgCwAAAHO6EBxpAQAAMGQFAADWVqzA4POivk6PD8BAPkCeilooWFUo/hbK+7psFT2L6SyF3+XVKu8tys8WxIW3Jyo/6+QRq1Depfz1cm8oWyzAJRGVvjJwCsC6o3BAhBSVNQWMwPwZQr40Kv6/P7QuBPD+6Ly4qdEAyb/Av1SRvr0/QpwPwKjLhr5taQ1Az/KivmxgDw1SD0DWVizApKtwvo9oCoGpwMfRn8CRE5XAwECDAYK+IK7+v+riSD/PPAFAVfaXvlwfCcBADq92DN2PPv/IhrxVQMjfv8BP8qLAwGb3bECiLgS+ADBMuSBBgUBIco29NAPeSL5koE5AtHAkthpCvl5y4e3+gb5Yxv5F2Ujs3cROKge+NJeYQHD5eT0ZA4djKAe+tefEEFeNvcRVnkDLHQs+ouxEvn7suy4ThD2qbV/Anbhwy5ZAVwdRPezRi0CPNSa8AACAM0RZjb2050S/jyGVQK4XKz3F4kS/qhNRPQlszL41gYJAyD5+1Cx1Ptxplb3aeCCEPbXodBx6PYTMlkCQ+gAvUT0L6ygLPsZFMD/raKrcPzAZQgL/gevXUEw5s9UUBCw/KnMkql88QGbQNzw2Oik/tudEP3zH4lJZ4J04k/clPW+tVufogOwuUT1i6PCdQF7UBT6BSY29PuXEpOxEfiwaA4dcpeu7Db4dCz6k7EQ/gMOokbVyagJJQVLIsBmgKqApmgdwnClQsQHcvDyjsiK+hGnpS/keYlcolXyMdBz+sLjBCw/PU/k8qjL0Pdb1QlPdPXmBSJb4+sqZEi7Ey7F/vHeH/BssOOEgVWvMjymcMKjjS1F4dqS34u/97sqcF9bT4rEXsYRH07LgBe4l6H68a3Im4a9qIUS7Q+XjTjuD3OcvvYXfFP8zGXUs3NWPptPkfUn7tgi+Y9OuBsfHz3mPbo7a/C9nKCmaJyPiC8KCuVZ46ax/4c1R8GKxnselMjdmcafelfa4dDW+LPpK1AM1ZP3bffr7AH264ALd87L1+Ktk1AXOx5v8iz1vosQoXmIs8POovnchmc6bs+eJuTULNFS6v6fkcWxSvBwsAjEZfO2wuVOMg/Y9wUac4uKXEvksFPei"
+    },
+    "UnscaledVolInertiaDiags": [
+      12.602081298828125,
+      89.88314819335938,
+      77.67375946044922
+    ],
+    "Anchored": true,
+    "UnscaledVolInertiaOffDiags": [
+      -1.1043380498886108,
+      1.9491010050387558e-7,
+      1.912547759275185e-6
+    ],
+    "MeshContent": "rbxassetid://89410517626433",
+    "Color": {
+      "Color3uint8": [
+        242,
+        175,
+        87
+      ]
+    },
+    "InertiaMigrated": false,
+    "Material": "WoodPlanks",
+    "SerializedOverrides": {
+      "BinaryString": ""
+    }
+  },
+  "className": "MeshPart"
+}
