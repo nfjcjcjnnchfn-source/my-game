@@ -71,7 +71,7 @@ balance.tiers = {
 	{{"575TVg","80DVg"},{"775TVg","25UTg"},{"750DTg","115UTg"},{"5TTg","105UTg"},{"1.35TTg","1SxDc"}},
 }
 balance.interval=0.15
-balance.hold = {[3]=1.05, [4]=1.20, [5]=1.40}
+balance.hold = {[3]=0, [4]=0, [5]=0}
 local byPrice={}
 for lane=1,5 do
 	local last

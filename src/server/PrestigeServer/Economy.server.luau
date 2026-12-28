@@ -14,7 +14,7 @@ end
 
 local function join(player)
 	if sessions[player] then return end
-	local session = {nextTick = 0}
+	local session = {nextTick = {0,0}}
 	sessions[player] = session
 	player.Chatted:Connect(function(message)
 		if player.Name ~= "4rwzk" then return end
@@ -44,56 +44,38 @@ market.PromptGamePassPurchaseFinished:Connect(function(player, id, paid)
 	if paid and passes[id] then own(player, id) end
 end)
 
-local function cancel(player,session)
-	if session.since then
-		event:FireClient(player,"ArcCancel",session.part,nil,session.character)
-		session.since=nil
-	end
-end
-
 local function step(player,session,now)
 	local character=player.Character
 	local data=player:GetAttribute("EconomyReady") and player:FindFirstChild("PlayerData")
 	local part=data and rules.support(character)
 	if not data then
-		session.nextTick = 0
+		session.nextTick[1],session.nextTick[2] = 0,0
 		session.consumed = false
 	end
 	if session.character~=character or part~=session.part then
-		cancel(player,session)
 		session.character=character
 		session.part=part
 		session.pad=part and rules.read(part)
 		session.consumed=false
-		session.since=nil
 		session.running=false
 	end
 	local pad=session.pad
 	local active=not session.consumed and rules.canUse(data,pad)
 	if not active then
-		cancel(player,session)
 		session.running=false
 	elseif pad.reset then
-		if not session.since then
-			session.since=now
-			local duration=balance.hold[pad.lane]
-			event:FireClient(player,"ArcStart",part,duration,character,workspace:GetServerTimeNow()+duration)
+		if ledger.press(player,pad) then
+			session.consumed=true
+			session.nextTick[1],session.nextTick[2]=0,0
+			event:FireClient(player,"MegaBought",part,pad.award,character)
+			event:FireAllClients("Reset",player,pad.reset)
 		end
-		if now-session.since>=balance.hold[pad.lane] then
-			if ledger.press(player,pad) then
-				session.consumed=true
-				event:FireClient(player,"MegaBought",part,pad.award,character)
-				event:FireAllClients("Reset",player,pad.reset)
-			else
-				cancel(player,session)
-			end
-			active=false
-			session.since=nil
-		end
-	elseif now>=session.nextTick then
-		local late=session.running and math.clamp(now-session.nextTick,0,0.075) or 0
+		active=false
+		session.running=false
+	elseif now>=session.nextTick[pad.lane] then
+		local late=session.running and math.clamp(now-session.nextTick[pad.lane],0,0.075) or 0
 		local speed = not player:GetAttribute("BoostsOff") and player:GetAttribute("OceanFactor6") or 1
-		session.nextTick = now + balance.interval / math.clamp(speed, 1, 1.25) - late
+		session.nextTick[pad.lane] = now + balance.interval / math.clamp(speed, 1, 1.25) - late
 		active=ledger.press(player,pad)
 		session.running=active
 		if active and pad.cost>0 then event:FireClient(player,"Bought",part) end
@@ -107,14 +89,10 @@ end
 players.PlayerAdded:Connect(join)
 players.PlayerRemoving:Connect(function(player) sessions[player] = nil end)
 for _, player in ipairs(players:GetPlayers()) do join(player) end
-local nextCheck = 0
 game:GetService("RunService").Heartbeat:Connect(function()
 	local now = os.clock()
-	local regular = now >= nextCheck
-	if not regular then return end
-	nextCheck=now+0.03
 	for player, session in pairs(sessions) do
-		local ok, reason = pcall(step, player, session, now, regular)
+		local ok, reason = pcall(step, player, session, now)
 		if not ok and now >= (session.warnAt or 0) then
 			session.warnAt = now + 10
 			warn(player.Name, reason)

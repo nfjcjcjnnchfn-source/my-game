@@ -179,7 +179,7 @@ return function()
 			entry.size=size
 			for _,row in pairs(entry.rows) do row.label.TextSize=size end
 		end
-		local enabled = far < 1
+		local enabled = far < 1 and not players.LocalPlayer:GetAttribute("HarborTalking")
 		if entry.gui.Enabled ~= enabled then entry.gui.Enabled = enabled end
 		if not enabled then return end
 		local delta = entry.height - point.Y

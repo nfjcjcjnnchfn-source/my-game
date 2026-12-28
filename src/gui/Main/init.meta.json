@@ -1,10 +1,10 @@
 {
   "properties": {
     "ResetOnSpawn": false,
-    "ZIndexBehavior": "Sibling",
     "SerializedOverrides": {
       "BinaryString": ""
     },
+    "ZIndexBehavior": "Sibling",
     "InputSinkEnabled": {
       "Enum": 0
     }

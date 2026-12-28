@@ -44,7 +44,7 @@ function R.apply(d,action,i,t,roll)
         d.charge=math.min(200,d.charge+C.routes[n][6])
         d.boosts[n]=math.max(d.boosts[n],t)+600
         d.trip=nil
-        return true,(trip.rare and "Golden catch!  " or "")..C.routes[n][1].."   +"..trip.amount.." shells   •   "..C.lanes[n].." ×"..C.routes[n][8].." for 10 min"
+        return true,(trip.rare and "Golden catch!  " or "")..C.routes[n][1].."   +"..trip.amount.." shells    "..C.lanes[n].." ×"..C.routes[n][8].." for 10 min"
     elseif action=="Bless" then
         if d.charge<100 or d.bless>t then return false,"Blessing unavailable." end
         d.charge=d.charge-100
