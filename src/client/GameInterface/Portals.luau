@@ -388,7 +388,7 @@ return function(rootGui)
         button.Position=UDim2.fromScale(.5,.5)
         button.BackgroundTransparency=1
         button.AutoButtonColor=false
-        button.Image="rbxassetid://111242653049471"
+        button.Image="rbxassetid://98880412820200"
         button.ScaleType=Enum.ScaleType.Fit
         button.Active=true
         button.Interactable=false
@@ -396,7 +396,7 @@ return function(rootGui)
         local ray=Instance.new("ImageLabel")
         ray.Size=UDim2.fromScale(1,1)
         ray.BackgroundTransparency=1
-        ray.Image="rbxassetid://83866544071930"
+        ray.Image="rbxassetid://95284981024773"
         ray.ScaleType=Enum.ScaleType.Fit
         ray.Parent=button
         hoverButton(button,button,ray)

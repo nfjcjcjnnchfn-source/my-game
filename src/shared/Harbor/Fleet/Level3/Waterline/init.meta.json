@@ -1,0 +1,21 @@
+{
+  "properties": {
+    "Size": [
+      12.720000267028809,
+      0.10000000149011612,
+      5.300000190734863
+    ],
+    "CanQuery": false,
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "CanCollide": false,
+    "Anchored": true,
+    "CanTouch": false,
+    "Transparency": 1.0
+  },
+  "attributes": {
+    "Rojo_Id": "19fae672adc5b5d10b43fdb900003fef"
+  },
+  "className": "Part"
+}

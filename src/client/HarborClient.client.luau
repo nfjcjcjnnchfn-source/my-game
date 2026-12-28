@@ -107,7 +107,7 @@ end
 return function(template,base,level,getTrip)
     local boat=template:Clone()
     local hull=boat.PrimaryPart
-    local home=base*CFrame.new(0,0,level==1 and 0 or 1.75)
+    local home=base*CFrame.new(0,0,level==1 and 0 or 1.75+math.max(0,hull.Size.Z-4.4)*.5)
     boat:PivotTo(home)
     boat.Name="PersonalShip"
     local born=workspace:GetServerTimeNow()
@@ -256,68 +256,73 @@ end
 local left=Enum.TextXAlignment.Left
 gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 local tide={
-    Active="111543835864360",
-    BasicBoat="136328867274761",
-    Blessing="124726321850242",
-    BlessingFrame="94495185915557",
-    Board="107764559259494",
-    BoardHeader="93790616479376",
-    Boat="126248746470569",
-    Bonus="90893452693802",
-    Boost="115006158802269",
-    Bronze="74209097953981",
-    Cancel="105297058639131",
-    Cash="115373415889143",
-    Charge="129721495349836",
-    ChargeFill="100801826776119",
-    ChargeTrack="107431846402380",
-    Chest="121561525852752",
-    Close="109085685982556",
-    Clover="139821442250975",
-    Coral="139643733081109",
-    Dialogue="140568227878850",
-    Disabled="107868930532372",
-    Divider="70789136757293",
-    Down="112607493198999",
-    Earned="72843782902016",
-    Focus="136379721496959",
-    Frame="134455512040078",
-    Go="89576631379733",
-    Gold="80796906823454",
-    GoldenShell="114967188176890",
-    Island="119770900800487",
-    Lagoon="113464239875821",
-    Lock="122820088813727",
-    Map="91080401672293",
-    MenuRow="121033358412441",
-    Next="76153584571154",
-    Ocean="94745727989446",
-    Picked="110576200400983",
-    Plate="129205963142065",
-    Pointer="111242653049471",
-    RankBronze="127763057849784",
-    RankGold="139939393202537",
-    RankRow="96839129108962",
-    RankSilver="80670119154361",
-    Rays="83866544071930",
-    Route1="71266335206845",
-    Route2="130663520984261",
-    Route3="115321820460158",
-    Route4="79508348208886",
-    Route5="81380037680600",
-    Row="110174971681070",
-    Shell="137135445322209",
-    Shop="74458477197176",
-    Silver="103611196012671",
-    Speed="114876622829993",
-    Target="94333226621765",
-    Temple="75902394218575",
-    Tick="109265025483483",
-    TimerBase="124083411801354",
-    TimerHand="82390210099234",
-    Unavailable="103588965726284",
-    Voyage="128998078115763",
- }
+    Active="72007674298165",
+    BasicBoat="97754841022500",
+    Blessing="129881454990037",
+    BlessingFrame="125474199241179",
+    Board="118175940617049",
+    BoardHeader="123428835411964",
+    Boat="111280968515319",
+    Boat2="137255401277437",
+    Boat3="126062072693011",
+    Boat4="78418621542048",
+    Boat5="88000482500735",
+    Bonus="116008603991570",
+    Boost="101465637181915",
+    Bronze="94193518077917",
+    Cancel="117547810685800",
+    Cash="107806639420756",
+    Charge="133915846735023",
+    ChargeFill="119789299055901",
+    ChargeTrack="96807192758401",
+    Chest="90972310536384",
+    Close="86249272712479",
+    Clover="95800099363871",
+    Coral="126954873928487",
+    Dialogue="115043093450215",
+    Disabled="72806467842891",
+    Divider="101922221375672",
+    Down="87683735196096",
+    Earned="114737659006214",
+    Focus="99406451821352",
+    Frame="104752833665038",
+    Go="102803038736585",
+    Gold="84329299013681",
+    GoldenShell="92429496889382",
+    Income="113572164883851",
+    Island="140620742861956",
+    Lagoon="137467651035064",
+    Lock="138598348999211",
+    Map="130064940504659",
+    MenuRow="76768357816090",
+    Next="112887718788740",
+    Ocean="95996028650841",
+    Picked="105077590957386",
+    Plate="126494520332800",
+    Pointer="98880412820200",
+    RankBronze="123160029561428",
+    RankGold="101543522437579",
+    RankRow="127472276666768",
+    RankSilver="94820298247746",
+    Rays="95284981024773",
+    Route1="109587592858257",
+    Route2="87361686887843",
+    Route3="130201880243340",
+    Route4="89020987362307",
+    Route5="82545905870917",
+    Row="86364776718726",
+    Shell="73094229975806",
+    Shop="95165549026694",
+    Silver="99290393855880",
+    Speed="97346917699237",
+    Target="82158218706514",
+    Temple="88601303279415",
+    Tick="78213840128775",
+    TimerBase="85112296259212",
+    TimerHand="136971942174133",
+    Unavailable="109663007078442",
+    Voyage="100889405700418",
+}
 local alias={Boat1="BasicBoat",Upgrade1="Target",Upgrade4="Clover",Upgrade5="Cash",Upgrade10="Speed",Selected="Tick"}
 local function compact(v)
     if v<1000 then return (tostring(math.floor(v*10+.5)/10):gsub("%.0$","")) end
@@ -331,41 +336,6 @@ local function priceTag(n)
     if n<1000 or n%100~=0 then return tostring(n) end
     return compact(n)
 end
-local sheet="105650260930755"
-local cells={
-    Frame={8,6,496,407},
-    BlessingFrame={520,6,496,407},
-    Row={8,421,496,54},
-    Picked={520,421,496,54},
-    Unavailable={8,481,496,54},
-    MenuRow={520,481,496,54},
-    Plate={8,541,496,54},
-    Active={520,541,496,54},
-    Voyage={8,601,496,54},
-    Bonus={520,601,496,54},
-    Earned={8,661,496,54},
-    RankRow={520,661,496,54},
-    RankGold={8,721,496,54},
-    RankSilver={520,721,496,54},
-    RankBronze={8,781,496,54},
-    BoardHeader={520,781,496,54},
-    Go={6,842,268,82},
-    Boat={282,842,268,82},
-    Boost={558,842,268,82},
-    Shop={6,934,268,82},
-    Disabled={282,934,268,82},
-    Cancel={558,934,268,82},
-    Down={842,841,80,60},
-    Income={866,902,116,116},
- }
-local function crop(o,k)
-    local cell=cells[k]
-    if not cell then return end
-    o.ImageRectOffset=Vector2.new(cell[1],cell[2])
-    o.ImageRectSize=Vector2.new(cell[3],cell[4])
-end
-tide.Income=sheet
-for k in pairs(cells) do tide[k]=sheet end
 local function texture(key)
     return "rbxassetid://"..tide[key]
 end
@@ -376,7 +346,12 @@ local function preloadTide()
     local provider=game:GetService("ContentProvider")
     local names={}
     local seen={} for k,id in pairs(tide) do if not seen[id] then seen[id]=true table.insert(names,k) end end
-    table.sort(names)
+    local order={Frame=1,Dialogue=2,Focus=3,Divider=4,Row=5,Close=6,Go=7,Boat=8,Picked=9,Unavailable=10,MenuRow=11,Plate=12}
+    table.sort(names,function(a,b)
+        local i,j=order[a] or 99,order[b] or 99
+        if i==j then return a<b end
+        return i<j
+    end)
     local total=0
     for j=1,#names,6 do
         local group={}
@@ -395,7 +370,7 @@ local function preloadTide()
                     if id then results[id]=status end
                 end)
             end)
-            if not ok then warn("Reef 9.1 preload",err) end
+            if not ok then warn("Reef 9.3 preload",err) end
         end
         load(group)
         local retry={}
@@ -405,11 +380,11 @@ local function preloadTide()
         for _,o in ipairs(group) do if not loaded(o) then table.insert(retry,o) end end
         if #retry>0 then task.wait(.35) load(retry) end
         for _,o in ipairs(group) do
-            if loaded(o) then total=total+1 else warn("Reef 9.1 | CHECK",o.Name,o.Image,tostring(results[o.Image:match("%d+$")] or "no status")) end
+            if loaded(o) then total=total+1 else warn("Reef 9.3 | CHECK",o.Name,o.Image,tostring(results[o.Image:match("%d+$")] or "no status")) end
             o:Destroy()
         end
     end
-    print("Reef 9.1 | "..total.."/"..#names.." images preloaded")
+    print("Reef 9.3 | "..total.."/"..#names.." images preloaded")
 end
 task.spawn(preloadTide)
 local function image(p,name,x,y,w,h)
@@ -421,11 +396,10 @@ local function image(p,name,x,y,w,h)
         BorderSizePixel=0,ImageTransparency=0,ImageColor3=Color3.new(1,1,1),
         ScaleType=Enum.ScaleType.Fit,Active=false,Selectable=false,
         Position=UDim2.fromScale(x,y),Size=UDim2.fromScale(w,h)})
-    crop(pic,key)
     return pic
 end
 local playerGui=gui.Parent
-print("Reef 9.1 | Direct images")
+print("Reef 9.3 | Direct images")
 local function ease(o,t,props)
     local tw=Tween:Create(o,TweenInfo.new(t,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),props)
     tw:Play()
@@ -468,7 +442,7 @@ task.spawn(function()
     end
 end)
 task.spawn(function()
-    local sounds={typing,hover,click}
+    local sounds={click,hover,typing}
     for _,soundEffect in pairs(fx) do table.insert(sounds,soundEffect) end
     warm(sounds)
 end)
@@ -497,7 +471,7 @@ local function play(s)
 end
 local voices={click}
 for n=2,5 do
-    voices[n]=sound("ReefTap"..n,"127105730240202",.23)
+    voices[n]=sound("ReefTap"..n,"127105730240202",.38)
 end
 local voice=0
 local function tap()
@@ -570,7 +544,6 @@ end
 
 local skins={Active="Active",Plate="Plate",Voyage="Voyage",Frame="Frame",Card="Row",MenuRow="MenuRow",CardLocked="Unavailable",CardSelected="Picked",Earned="Earned",Bonus="Bonus",Primary="Go",Secondary="Boat",Premium="Shop",Upgrade="Boost",Locked="Disabled"}
 local function paint(o,key,hidden)
-    crop(o,skins[key])
     local uri=texture(skins[key])
     if o.Image~=uri then o.Image=uri end
     o.ImageTransparency=hidden and 1 or 0
@@ -843,6 +816,7 @@ local function preview()
     for _,i in ipairs(queued) do project(view,i) end
     return view
 end
+local dispatch
 local function transmit(item)
     if item~=flight then return end
     item.round=item.round+1
@@ -854,6 +828,7 @@ local function transmit(item)
         net:FireServer("Sync")
         task.delay(4,function()
             if item==flight and round==item.round then
+                dispatch.finish(item,true)
                 flight=nil
                 queued={}
                 if redraw and page then redraw() end
@@ -866,6 +841,7 @@ end
 local function submit(op,arg)
     sequence=sequence+1
     flight={op=op,arg=arg,rev=d.rev,id=sequence,round=0}
+    if op=="Send" then dispatch.start(flight) end
     transmit(flight)
 end
 local function flush()
@@ -929,6 +905,7 @@ local function modal(show)
         Tween:Create(o,TweenInfo.new(show and .21 or .155,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),props):Play()
     end
     if show then
+        stage.Visible=true
         backdrop.Enabled=true
         blur.Enabled=true
         shade.Visible=true
@@ -947,6 +924,100 @@ local function modal(show)
         end)
     end
 end
+-- Independent of the teleport controller. A pending Send owns this layer.
+dispatch=(function()
+    local layer=make("ScreenGui",playerGui,{
+        Name="HarborDispatch",DisplayOrder=gui.DisplayOrder+10,ResetOnSpawn=false,
+        Enabled=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+    layer.IgnoreGuiInset=true
+    layer.ScreenInsets=Enum.ScreenInsets.None
+    layer.ClipToDeviceSafeArea=false
+    local cover=make("TextButton",layer,{
+        Name="Scrim",Text="",AutoButtonColor=false,Selectable=false,Active=true,
+        AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(2,2),
+        BackgroundColor3=rgb(17,23,37),BackgroundTransparency=.5,BorderSizePixel=0})
+    local spin=make("ImageLabel",layer,{
+        Name="Compass",BackgroundTransparency=1,BorderSizePixel=0,AnchorPoint=Vector2.new(.5,1),
+        Position=UDim2.new(.5,0,.5,-4),Size=UDim2.fromOffset(68,68),Image="rbxassetid://17119858971"})
+    local caption=label(layer,"Loading",0,0,1,1,white,34,nil,heavy)
+    caption.AnchorPoint=Vector2.new(.5,0)
+    caption.Position=UDim2.new(.5,0,.5,7)
+    caption.Size=UDim2.new(.94,0,0,46)
+    caption.UIStroke.Color=rgb(16,14,25)
+    caption.UIStroke.Transparency=0
+    local owner,link,epoch=nil,nil,0
+    local function fit()
+        local size=layer.AbsoluteSize
+        local side=math.clamp(math.floor(math.min(size.X,size.Y)*.088+.5),48,90)
+        spin.Size=UDim2.fromOffset(side,side)
+    end
+    layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+    task.spawn(function() warm({spin}) end)
+    local function finish(item,restore)
+        if not owner or (item and item~=owner) then return end
+        owner=nil
+        if link then link:Disconnect() link=nil end
+        epoch=epoch+1
+        local token=epoch
+        if restore and page=="Routes" and shade.Active then
+            stage.Visible=true
+            stage.Interactable=true
+            backdrop.Enabled=true
+            blur.Enabled=true
+        end
+        cover.Active=false
+        cover.Interactable=false
+        ease(cover,.14,{BackgroundTransparency=1})
+        ease(spin,.14,{ImageTransparency=1})
+        ease(caption,.14,{TextTransparency=1})
+        ease(caption.UIStroke,.14,{Transparency=1})
+        task.delay(.15,function()
+            if token==epoch and layer.Parent then layer.Enabled=false end
+        end)
+    end
+    local function start(item)
+        if owner then return end
+        epoch=epoch+1
+        owner=item
+        stage.Visible=false
+        stage.Interactable=false
+        backdrop.Enabled=false
+        blur.Enabled=false
+        layer.Enabled=true
+        cover.Active=true
+        cover.Interactable=true
+        fit()
+        spin.Rotation=0
+        caption.Text="Loading"
+        local elapsed,step=0,0
+        cover.BackgroundTransparency=.5
+        spin.ImageTransparency=0
+        caption.TextTransparency=0
+        caption.UIStroke.Transparency=0
+        -- Supersede any unfinished fade from a previous request.
+        ease(cover,.06,{BackgroundTransparency=.5})
+        ease(spin,.06,{ImageTransparency=0})
+        ease(caption,.06,{TextTransparency=0})
+        ease(caption.UIStroke,.06,{Transparency=0})
+        link=Run.RenderStepped:Connect(function(dt)
+            if owner~=item then return end
+            elapsed=elapsed+dt
+            spin.Rotation=(elapsed*288)%360
+            local n=math.floor(elapsed*4)
+            if n~=step then
+                step=n
+                caption.Text=(elapsed>=8 and "Checking expedition" or "Loading")..string.rep(".",n%4)
+            end
+        end)
+    end
+    script.Destroying:Connect(function()
+        epoch=epoch+1
+        owner=nil
+        if link then link:Disconnect() end
+        layer:Destroy()
+    end)
+    return {start=start,finish=finish}
+end)()
 local speechGui=make("BillboardGui",playerGui,{Name="CaptainDialogue",Active=true,Enabled=false,AlwaysOnTop=true,LightInfluence=0,ClipsDescendants=false,MaxDistance=90,Size=UDim2.fromOffset(390,164),ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
 local follow
 local function silence()
@@ -959,6 +1030,7 @@ local function silence()
 end
 local lidControl
 local function close()
+    dispatch.finish(nil,false)
     stopHands()
     if lidControl then lidControl(false) end
     silence()
@@ -976,23 +1048,10 @@ script.Destroying:Connect(function()
     backdrop:Destroy()
 end)
 Player.CharacterRemoving:Connect(close)
-local function capsule(root,y,h,color,alpha)
-    local o=box(root,0,y,1,h,color)
-    o.BackgroundTransparency=alpha
-    make("UICorner",o,{CornerRadius=UDim.new(.5,0)})
-    make("UIGradient",o,{Transparency=NumberSequence.new({
-        NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.14,.22),
-        NumberSequenceKeypoint.new(.35,.015),NumberSequenceKeypoint.new(.5,0),
-        NumberSequenceKeypoint.new(.65,.015),NumberSequenceKeypoint.new(.86,.22),
-        NumberSequenceKeypoint.new(1,1)})})
-    return o
-end
 local function band(y,h)
     local o=image(speechGui,"Dialogue",0,y,1,h)
     o.ImageTransparency=1
-    o.ScaleType=Enum.ScaleType.Slice
-    o.SliceCenter=Rect.new(126,88,642,296)
-    o.SliceScale=.24
+    o.ScaleType=Enum.ScaleType.Stretch
     return o
 end
 local function converse(lines,answers)
@@ -1012,8 +1071,8 @@ local function converse(lines,answers)
         local pt,visible=cam:WorldToViewportPoint(anchor.Position)
         if not visible and anchor==face then close() return end
         if not visible then return end
-        local w=math.min(482,v.X-24)
-        local h=math.min(math.max(160,#answers*62),v.Y-60)
+        local w=math.floor(math.min(540,v.X-24))
+        local h=math.floor(math.min(math.max(166,#answers*78-8),v.Y-60))
         local dx=w*.5+math.clamp(900/pt.Z,30,85)
         local x=pt.X-dx
         if x<w*.5+10 then x=pt.X+dx end
@@ -1029,12 +1088,14 @@ local function converse(lines,answers)
         speechGui.SizeOffset=Vector2.new((x-pt.X)/w,(pt.Y-y)/h)
     end
     follow=Run.RenderStepped:Connect(position)
+    position()
+    if id~=serial then return end
     local function typeLine(bg,l,str,expected)
         local token=expected or id
         if serial~=token then return false end
         l.Text=str
         l.MaxVisibleGraphemes=0
-        if bg.Name~="ReefFocus" then ease(bg,.1,{ImageTransparency=0}) end
+        ease(bg,.1,{ImageTransparency=0})
         local n=utf8.len(str)
         local start=time()
         play(typing)
@@ -1052,7 +1113,9 @@ local function converse(lines,answers)
         for _,str in ipairs(lines) do
             if id~=serial then return end
             local b=band(.28,.44)
-            local l=label(b,"",.085,.05,.83,.9,white,25,nil,heavy)
+            local l=label(b,"",.085,.05,.83,.9,white,34,nil,heavy)
+            l.UIStroke.Transparency=0
+            l.UIStroke.Thickness=3.5
             if not typeLine(b,l,str) then return end
             task.wait(math.clamp(#str*.037,.54,2.35))
             if serial~=id then return end
@@ -1064,36 +1127,49 @@ local function converse(lines,answers)
             b:Destroy()
         end
         local count=#answers
-        local active,buttons=1,{}
-        local function choose(j)
-            active=j
-            for n,paintChoice in pairs(buttons) do paintChoice(n==j) end
+        if count==0 then return end
+        local background=make("Frame",speechGui,{Name="Choices",BackgroundTransparency=1,
+            BorderSizePixel=0,Size=UDim2.fromScale(1,1)})
+        local rows={}
+        local function align()
+            local size=speechGui.AbsoluteSize
+            local width,height=math.floor(size.X+.5),math.floor(size.Y+.5)
+            if width<10 or height<10 then return end
+            local gap=math.min(8,math.floor(height/count*.12))
+            local rowH=math.floor((height-gap*(count-1))/count)
+            local top=math.floor((height-count*rowH-gap*(count-1))*.5)
+            local maxSize=math.clamp(math.floor(rowH*.55),16,38)
+            for n,row in ipairs(rows) do
+                row.box.Position=UDim2.fromOffset(0,top+(n-1)*(rowH+gap))
+                row.box.Size=UDim2.fromOffset(width,rowH)
+                local w=measureButton:GetTextSize(row.text.Text,40,heavy,Vector2.new(4096,256)).X
+                local px=math.clamp(math.floor((width*.85-10)*40/math.max(w,1)),12,maxSize)
+                row.text.TextSize=px
+                row.text.UIStroke.Thickness=math.clamp(px*.115,2,4.5)
+            end
         end
         for i,a in ipairs(answers) do
             if serial~=id then return end
-            local b=capsule(speechGui,0,0,Color3.new(0,0,0),.19)
-            b.Position=UDim2.new(0,0,(i-1)/count,4)
-            b.Size=UDim2.new(1,0,1/count,-8)
-            local glow=capsule(b,0,1,rgb(0,195,176),i==active and .56 or 1)
-            if i>1 then
-                local line=capsule(speechGui,0,0,rgb(164,253,247),.19)
-                line.Size=UDim2.new(.88,0,0,2)
-                line.Position=UDim2.new(.06,0,(i-1)/count,-1)
-            end
-            local hit=make("TextButton",b,{Name="Reply"..i,BackgroundTransparency=1,Text="",AutoButtonColor=false,Active=false,Selectable=false,Size=UDim2.fromScale(.86,1),Position=UDim2.fromScale(.07,0)})
-            local color=i==active and rgb(126,255,231) or white
-            local l=label(hit,"",.5,.5,.95,.82,color,23,nil,heavy)
+            local b=make("ImageLabel",background,{Name="Option"..i,Image=texture("Dialogue"),
+                BackgroundTransparency=1,BorderSizePixel=0,ScaleType=Enum.ScaleType.Stretch,
+                Position=UDim2.fromScale(0,(i-1)/count),Size=UDim2.fromScale(1,1/count)})
+            local glow=image(b,"Focus",0,0,1,1)
+            glow.ScaleType=Enum.ScaleType.Stretch
+            glow.ImageTransparency=1
+            local hit=make("TextButton",b,{Name="Reply"..i,BackgroundTransparency=1,
+                Text="",AutoButtonColor=false,Active=true,Selectable=true,
+                Size=UDim2.fromScale(1,1),Position=UDim2.fromScale(0,0)})
+            local l=label(hit,a[1],.5,.5,.93,.94,white,38,nil,heavy)
             l.AnchorPoint=Vector2.new(.5,.5)
+            l.TextScaled=false
+            l.TextWrapped=false
+            l.TextSize=32
+            l.UITextSizeConstraint.MaxTextSize=44
+            l.UIStroke.Color=rgb(12,10,20)
+            l.UIStroke.Transparency=0
+            l.UIStroke.Thickness=3.8
+            rows[i]={box=b,text=l}
             local scale=make("UIScale",l,{Scale=1})
-            l.Text=a[1]
-            scale.Scale=i==active and 1.05 or 1
-            buttons[i]=function(selected)
-                ease(glow,.15,{BackgroundTransparency=selected and .56 or 1})
-                ease(scale,.15,{Scale=selected and 1.05 or 1})
-                ease(l,.15,{TextColor3=selected and mint or white})
-            end
-            hit.Active=true
-            hit.Selectable=true
             bind(hit,function()
                 if id~=serial then return end
                 silence()
@@ -1109,7 +1185,9 @@ local function converse(lines,answers)
                 position()
                 if token~=serial then return end
                 local reply=band(.31,.38)
-                local words=label(reply,a[1],.07,.05,.86,.9,rgb(128,255,224),24,nil,heavy)
+                local words=label(reply,a[1],.07,.05,.86,.9,rgb(128,255,224),34,nil,heavy)
+                words.UIStroke.Transparency=0
+                words.UIStroke.Thickness=3.5
                 task.spawn(function()
                     if not typeLine(reply,words,a[1],token) then return end
                     ease(reply,.09,{ImageTransparency=1})
@@ -1121,11 +1199,15 @@ local function converse(lines,answers)
                     a[2]()
                 end)
             end,function(hot,down)
-                if hot then choose(i) end
-                if down then ease(scale,.055,{Scale=.96})
-                elseif i==active then ease(scale,.15,{Scale=1.05}) end
+                if serial~=id then return end
+                local on=hot or down
+                ease(glow,.15,{ImageTransparency=on and .28 or 1})
+                ease(scale,down and .055 or .15,{Scale=down and .97 or on and 1.05 or 1})
+                ease(l,.15,{TextColor3=on and mint or white})
             end)
         end
+        background:GetPropertyChangedSignal("AbsoluteSize"):Connect(align)
+        align()
     end)
 end
 local dismiss=image(panel,"TideClose",.898,.028,.079,.096)
@@ -1433,7 +1515,8 @@ local function blessing()
     fitCaption(count,31)
     local prompt=text(meta,"",.486,0,.505,.45,gold,28,Enum.TextXAlignment.Right,heavy)
     fitCaption(prompt,28)
-    local rail=box(meta,.008,.513,.984,.139,rgb(101,49,37))
+    local rail=image(meta,"ChargeTrack",.008,.513,.984,.139)
+    rail.ScaleType=Enum.ScaleType.Stretch
     make("UICorner",rail,{CornerRadius=UDim.new(.5,0)})
     local inset=make("Frame",rail,{Size=UDim2.new(1,-4,1,-4),Position=UDim2.fromOffset(2,2),BackgroundTransparency=1})
     local fill=box(inset,0,0,0,1,rgb(14,212,151))
@@ -1591,12 +1674,10 @@ render=function(which,keep)
     scroll:ClearAllChildren()
     scroll.CanvasPosition=Vector2.zero
     make("UIListLayout",scroll,{Padding=UDim.new(0,7),SortOrder=Enum.SortOrder.LayoutOrder})
-    crop(panel,which=="Bless" and "BlessingFrame" or "Frame")
     panel.Image=texture(which=="Bless" and "BlessingFrame" or "Frame")
     local k=desc[2]
     heading.Image=(k=="Map" or k=="Chest" or k=="Blessing") and texture(k) or source(k)
     heading.ImageRectOffset=Vector2.new(0,0) heading.ImageRectSize=Vector2.new(0,0)
-    crop(heading,k=="Income" and k or "")
     title.Text=which=="Routes" and trip and (ready and "Cargo ready" or "At sea") or desc[1]
     if which=="Routes" then routes()
     elseif which=="Treasury" then treasury()
@@ -1684,8 +1765,10 @@ local function attach(site)
     local charge=label(panel1,"",.66,.22,.26,.124,gold,34,Enum.TextXAlignment.Right,heavy)
     local rail=box(panel1,.08,.397,.84,.086,rgb(47,22,25),12)
     local fill=box(rail,0,0,0,1,white,12)
-    gradient(fill,rgb(16,196,254),rgb(106,255,201),0)
-    box(rail,.497,-.19,.006,1.38,gold)
+    local strip=image(fill,"ChargeFill",0,0,1,1)
+    strip.ScaleType=Enum.ScaleType.Stretch
+    fill.BackgroundTransparency=1
+
     local status=label(panel1,"",.06,.53,.88,.17,white,44,nil,heavy)
     local timer=label(panel1,"",.06,.734,.88,.16,ice,31)
     local panel2=screen(rank,800)
@@ -1814,13 +1897,23 @@ net.OnClientEvent:Connect(function(kind,value,msg,temp,id,ok)
         if item and item.id==value and item.round<14 then task.delay(.065,function() transmit(item) end) end
         return
     end
-    if kind=="Error" then play(fx.Error) notify(value) return end
+    if kind=="Error" then
+        if flight and flight.op=="Send" then
+            dispatch.finish(flight,true)
+            flight=nil
+        end
+        play(fx.Error) notify(value) return
+    end
     if kind~="State" then return end
     local last=d
     if last and value.rev<last.rev then return end
     d=value
     temporary=temp
     local complete=flight and flight.id==id and flight
+    if flight and flight.op=="Send" and (complete or d.trip) then
+        dispatch.finish(flight,not d.trip)
+        if not complete then flight=nil end
+    end
     if last and d.paid>last.paid and msg and msg:find("Added ",1,true) then play(fx.Purchase) end
     if complete then
         if complete.op=="Improve" then play(ok and fx.Upgrade or fx.Error)

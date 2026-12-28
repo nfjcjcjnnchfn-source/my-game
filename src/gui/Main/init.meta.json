@@ -6,8 +6,8 @@
     "InputSinkEnabled": {
       "Enum": 0
     },
-    "ZIndexBehavior": "Sibling",
-    "ResetOnSpawn": false
+    "ResetOnSpawn": false,
+    "ZIndexBehavior": "Sibling"
   },
   "className": "ScreenGui"
 }
