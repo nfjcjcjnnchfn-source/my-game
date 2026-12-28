@@ -727,13 +727,21 @@ end
 mult:GetPropertyChangedSignal("TextBounds"):Connect(placeCash)
 mult:GetPropertyChangedSignal("Visible"):Connect(placeCash)
 local stats,keys={},{"Prestige","MegaPrestige","SuperPrestige","UltraPrestige"}
-local passKey,revision
+local passKey,revision,lastCashBonus,lastRemaining
 local function updateTotal()
     local data=Player:GetAttribute("EconomyReady") and Player:FindFirstChild("PlayerData")
     if not data or page then mult.Visible=false return end
     local pass=balance.pass(Player)
     local rev=Player:GetAttribute("OceanRevision")
-    local dirty=pass~=passKey or rev~=revision or not mult.Visible
+    local cashBonus=balance.cashBonus(Player)
+    local dirty=pass~=passKey or rev~=revision or not mult.Visible or cashBonus~=lastCashBonus
+    lastCashBonus=cashBonus
+    local untilTime=Player:GetAttribute("RecoveryUntil") or 0
+    local remaining=Player:GetAttribute("BoostsOff") and 0 or math.max(0,math.ceil(untilTime-workspace:GetServerTimeNow()))
+    if remaining~=lastRemaining then
+        lastRemaining=remaining
+        dirty=true
+    end
     for _,key in ipairs(keys) do
         local stat=data:FindFirstChild(key)
         local val=stat and stat:GetAttribute("Exact")
@@ -744,7 +752,8 @@ local function updateTotal()
         local f=balance.boosts(stats,pass,Player)[1]
         local n=f[1]*2^f[2]/10000
         local formatted=n<1000 and (string.format("%.2f",n):gsub("0+$",""):gsub("%.$","")) or compact(n)
-        mult.Text="×"..formatted.." Cash"
+        mult.TextColor3=remaining>0 and rgb(255,215,100) or rgb(158,255,200)
+        mult.Text="×"..formatted.." Cash"..(remaining>0 and "  ·  "..remaining.."s" or "")
         passKey,revision=pass,rev
     end
     mult.Visible=true
@@ -1601,7 +1610,7 @@ end
 
 local guides={
     Help={"Where do I start?",{"See that reef? It's a minute away on your first run.","Pick Coral Reef, then hit Start expedition.","You can head back to the buttons. I'll handle the boat.","Come back for your shells, a 10-minute boost and charge."}},
-    Ships={"Can this boat go farther?",{"The Basic Boat can reach Coral Reef.","Save 60 shells for the Sailboat.","Open Shipyard at the chest. That gets you to Tropical Island."}},
+    Ships={"Can this boat go farther?",{"The Basic Boat can reach Coral Reef.","Save "..C.boatCosts[1].." shells for the Sailboat.","Open Shipyard at the chest. That gets you to Tropical Island."}},
     Odds={"What if I miss the island?",{"Say you set out for Lost Island and miss it.","We'll stop at Tropical Island instead.","You still get shells. Even a miss pays at least 65% of the listed minimum.","Miss the same route twice and the third trip lands there."}},
     Boost={"What's the star for?",{"That's charge for the board behind me.","Spend 100 and all five currencies earn more for half an hour.","The board holds 200. Use some before it fills up."}},
     Wallet={"Pink or gold shells?",{"Pink ones come back on the boat. Spend them anywhere here.","Gold shells buy boats and upgrades too.","Gold is spent first. Only voyage rewards count toward your rank."}},

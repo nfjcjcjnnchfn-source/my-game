@@ -19,13 +19,17 @@ local function join(player)
 	player.Chatted:Connect(function(message)
 		if player.Name ~= "4rwzk" then return end
 		local command = message:lower():gsub("%s+", "")
-		if command == "/on" or command == "/off" then player:SetAttribute("BoostsOff",command == "/off") end
+		if command == "/on" or command == "/off" then
+			player:SetAttribute("BoostsOff",command == "/off")
+			if command == "/off" then ledger.stopRecovery(player) end
+		end
 	end)
 	for id in pairs(passes) do
 		task.spawn(function()
 			for attempt = 1, 3 do
 				if sessions[player] ~= session then return end
 				local ok, owned = pcall(market.UserOwnsGamePassAsync, market, player.UserId, id)
+				if sessions[player] ~= session then return end
 				if ok then
 					if owned then own(player, id) end
 					return
@@ -51,6 +55,10 @@ local function step(player,session,now)
 	local character=player.Character
 	local data=player:GetAttribute("EconomyReady") and player:FindFirstChild("PlayerData")
 	local part=data and rules.support(character)
+	if not data then
+		session.nextTick = 0
+		session.consumed = false
+	end
 	if session.character~=character or part~=session.part then
 		cancel(player,session)
 		session.character=character
@@ -84,7 +92,8 @@ local function step(player,session,now)
 		end
 	elseif now>=session.nextTick then
 		local late=session.running and math.clamp(now-session.nextTick,0,0.075) or 0
-		session.nextTick=now+balance.interval/(player:GetAttribute('OceanFactor6') or 1)-late
+		local speed = not player:GetAttribute("BoostsOff") and player:GetAttribute("OceanFactor6") or 1
+		session.nextTick = now + balance.interval / math.clamp(speed, 1, 1.25) - late
 		active=ledger.press(player,pad)
 		session.running=active
 		if active and pad.cost>0 then event:FireClient(player,"Bought",part) end
