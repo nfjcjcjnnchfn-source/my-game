@@ -1,24 +1,5 @@
 {
   "properties": {
-    "Sink": {
-      "Enum": 1
-    },
-    "BorderSizePixel": 0.0,
-    "ZIndex": 3.0,
-    "Text": "",
-    "TextSize": 14.0,
-    "Position": {
-      "UDim2": [
-        [
-          6.7516766e-8,
-          0
-        ],
-        [
-          0.1,
-          0
-        ]
-      ]
-    },
     "TextColor3": [
       0.0,
       0.0,
@@ -29,15 +10,15 @@
       0.9254902601242065,
       0.5607843399047852
     ],
-    "SerializedOverrides": {
-      "BinaryString": ""
-    },
+    "ZIndex": 3.0,
+    "TextSize": 14.0,
     "FontFace": {
       "family": "rbxasset://fonts/families/SourceSansPro.json",
       "weight": "Regular",
       "style": "Normal",
       "cachedFaceId": "rbxasset://fonts/SourceSansPro-Regular.ttf"
     },
+    "Text": "",
     "Size": {
       "UDim2": [
         [
@@ -46,6 +27,25 @@
         ],
         [
           0.74153817,
+          0
+        ]
+      ]
+    },
+    "BorderSizePixel": 0.0,
+    "Sink": {
+      "Enum": 1
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
+    "Position": {
+      "UDim2": [
+        [
+          6.7516766e-8,
+          0
+        ],
+        [
+          0.1,
           0
         ]
       ]

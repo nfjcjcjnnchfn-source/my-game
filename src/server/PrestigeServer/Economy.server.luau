@@ -23,14 +23,22 @@ local function join(player)
 	end)
 	for id in pairs(passes) do
 		task.spawn(function()
-			for attempt = 1, 3 do
+			local attempt=0
+			while sessions[player]==session do
+				attempt=attempt+1
 				if sessions[player] ~= session then return end
 				local ok, owned = pcall(market.UserOwnsGamePassAsync, market, player.UserId, id)
 				if ok then
-					if owned then own(player, id) end
+					if sessions[player]~=session then return end
+                    if owned then own(player,id)
+                    elseif id~=1898720210 and player:GetAttribute("HasGamepass_"..id)==nil then
+                        player:SetAttribute("HasGamepass_"..id,false)
+                    end
 					return
 				end
-				task.wait(attempt * 2)
+				if attempt>=3 and id==1898720210 then return end
+                if player:GetAttribute("HasGamepass_"..id) then return end
+                task.wait(math.min(60,2^math.min(attempt,6)))
 			end
 		end)
 	end

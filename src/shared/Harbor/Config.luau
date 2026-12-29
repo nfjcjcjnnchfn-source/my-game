@@ -7,7 +7,7 @@ C.routes={
     {"Forgotten Temple",10800,60,800,1200,100,5,1.3}
 }
 C.lanes={"Cash","Prestige","Mega Prestige","Super Prestige","Ultra Prestige"}
-C.boats={"Skiff","Sloop","Trawler","Explorer","Sovereign"}
+C.boats={"Basic Boat","Sailboat","Fishing Boat","Explorer Ship","Royal Ship"}
 C.boatCosts={60,300,1200,4000}
 C.yields={1,1.15,1.35,1.6,2}
 C.blessing={2,1.75,1.5,1.35,1.2}
@@ -43,5 +43,13 @@ function C.factors(d,now)
     end
     f[6]=1+d.levels[10]*.02
     return f
+end
+-- Extra yields add to a single base reward, only for voyages.
+function C.shellFactor(p)
+    if p:GetAttribute("PassesPaused") or p:GetAttribute("BoostsOff") then return 1 end
+    local two=p:GetAttribute("HasGamepass_1898474288")
+    local five=p:GetAttribute("HasGamepass_1899980196")
+    if two==nil or five==nil then return nil end
+    return 1+(two and 1 or 0)+(five and 4 or 0)
 end
 return C

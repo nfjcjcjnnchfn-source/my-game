@@ -5,7 +5,123 @@ return function()
 	local config = require(shared:WaitForChild("GameConfig"))
 	local template = shared:WaitForChild("Stats")
 	local animate = require(script.Parent:WaitForChild("Gradients"))
-	local entries = {}
+	    -- Local rendering for every nearby character. Only the total is replicated.
+    local function dock(v,pad)
+        local x,y,z=v.X,v.Y,v.Z
+        if x<102.9-pad or x>205+pad or z<6158-pad or z>6203+pad or y< -4 or y>41 then return false end
+        if x>=183.8-pad and x<=204.4+pad and z>=6158.4-pad and z<=6193.2+pad then return y<13 end
+        if x>=156-pad and x<=185+pad and math.abs(z-6175.8)<=5.7+pad then return y<13 end
+        local floorY
+        if x<=147.7+pad and math.abs(z-6197.8)<=5.2+pad then
+            floorY=28-math.clamp(x-103.3,0,12.1)*.66-math.clamp(x-125.4,0,12.2)*.66
+        elseif math.abs(x-142.6)<=5.2+pad and z>=6170.7-pad and z<=6193.2+pad then
+            floorY=12-math.clamp(6192.8-z,0,12)*.66
+        elseif x>=147.3-pad and x<=157+pad and math.abs(z-6175.8)<=5.2+pad then
+            floorY=4-math.clamp(x-147.5,0,9)*.65
+        end
+        return floorY~=nil and y>=floorY-1.5 and y<=floorY+13
+    end
+    local function showShell(e,total)
+        local b=e.shell
+        if not b then
+            b=Instance.new("BillboardGui")
+            b.Name="PierBalance"
+            b.Adornee=e.head
+            b.Enabled=false
+            b.Size=UDim2.fromOffset(290,64)
+            b.StudsOffsetWorldSpace=Vector3.new(0,2.6,0)
+            b.LightInfluence=0
+            b.MaxDistance=65
+            b.AlwaysOnTop=true
+            local row=Instance.new("UIListLayout")
+            row.FillDirection=Enum.FillDirection.Horizontal
+            row.VerticalAlignment=Enum.VerticalAlignment.Center
+            row.HorizontalAlignment=Enum.HorizontalAlignment.Center
+            row.SortOrder=Enum.SortOrder.LayoutOrder
+            row.Padding=UDim.new(0,5)
+            row.Parent=b
+            local badge=Instance.new("ImageLabel")
+            badge.BackgroundTransparency=1
+            badge.Size=UDim2.fromOffset(50,50)
+            badge.Image="rbxassetid://73094229975806"
+            badge.ScaleType=Enum.ScaleType.Fit
+            badge.Parent=b
+            local text=Instance.new("TextLabel")
+            text.BackgroundTransparency=1
+            text.LayoutOrder=2
+            text.Font=Enum.Font.FredokaOne
+            text.TextColor3=Color3.fromRGB(255,183,211)
+            text.TextSize=42
+            text.AutoLocalize=false
+            local outline=Instance.new("UIStroke")
+            outline.Color=Color3.fromRGB(62,23,57)
+            outline.Thickness=4
+            outline.ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual
+            outline.Parent=text
+            text.Parent=b
+            e.pic,e.edge=badge,outline
+            e.number=text
+            e.shell=b
+            b.Parent=e.root
+        end
+        if e.balance~=total then
+            e.balance=total
+            local n=total
+            local unit=0
+            while n>=999.95 and unit<5 do n=n/1000 unit=unit+1 end
+            local str=unit==0 and tostring(n) or (string.format("%.1f",n):gsub("%.0$",""))..({"K","M","B","T","Qa"})[unit]
+            local width=game:GetService("TextService"):GetTextSize(str,42,Enum.Font.FredokaOne,Vector2.new(1024,64)).X
+            e.shellWidth=width
+            e.shellSize=nil
+            e.number.Text=str
+        end
+        if not b.Enabled then b.Enabled=true end
+    end
+    local function zone(e,point,range,dt)
+        e.nextZone=(e.nextZone or 0)-dt
+        if e.nextZone<=0 then
+            e.nextZone=.05
+            e.atDock=dock(point,e.atDock and .65 or 0)
+        end
+        local wanted=e.atDock and e.total~=nil and range<65
+        local v=math.clamp((e.pierFade or 0)+(wanted and 1 or -1)*dt/.31,0,1)
+        e.pierFade=v
+        local fade=math.min(1,v/.53)
+        local alpha=math.clamp((v-.43)/.57,0,1)
+        if alpha>0 and e.total~=nil then
+            local nextTotal=e.total
+            if not e.shell or not e.shell.Enabled then e.currentShell=nextTotal end
+            if e.currentShell~=nextTotal then
+                local diff=nextTotal-e.currentShell
+                e.currentShell=math.abs(diff)<.6 and nextTotal or e.currentShell+diff*(1-math.exp(-19*dt))
+            end
+            showShell(e,math.floor(e.currentShell+.5))
+            local strength=alpha*alpha*(3-2*alpha)
+            local zoom=math.clamp(26/math.max(1,range),.66,1)
+            local opacity=strength*math.clamp((65-range)/8,0,1)
+            if e.opacity~=opacity then
+                e.opacity=opacity
+                e.number.TextTransparency=1-opacity
+                e.pic.ImageTransparency=1-opacity
+                e.edge.Transparency=1-opacity
+            end
+            local size=math.floor(42*zoom*(.88+.12*strength)+.5)
+            if size~=e.shellSize then
+                e.shellSize=size
+                e.number.TextSize=size
+                e.edge.Thickness=size*.095
+                local side=math.floor(size*1.19+.5)
+                e.pic.Size=UDim2.fromOffset(side,side)
+                e.number.Size=UDim2.fromOffset(math.min(226,e.shellWidth*size/42+10),62)
+            end
+            if e.lift~=strength then
+                e.lift=strength
+                e.shell.StudsOffsetWorldSpace=Vector3.new(0,2.27+.33*strength,0)
+            end
+        elseif e.shell and e.shell.Enabled then e.shell.Enabled=false end
+        return fade*fade*(3-2*fade)
+    end
+    local entries = {}
 	local visible = {}
 	local motion = require(script.Parent:WaitForChild("BillboardMotion"))
 	local function compact(raw)
@@ -25,7 +141,8 @@ return function()
 		entries[player] = nil
 		visible[entry] = nil
 		for _, link in ipairs(entry.links) do link:Disconnect() end
-		entry.gui:Destroy()
+		if entry.shell then entry.shell:Destroy() end
+        entry.gui:Destroy()
 	end
 
 	local function bind(player, root, head, data)
@@ -45,7 +162,11 @@ return function()
 		local function listen(signal, fn)
 			table.insert(entry.links, signal:Connect(fn))
 		end
-		local function scale()
+		entry.total=player:GetAttribute("PierShellTotal")
+        listen(player:GetAttributeChangedSignal("PierShellTotal"),function()
+            entry.total=player:GetAttribute("PierShellTotal")
+        end)
+        local function scale()
 			local lift = 0.5 * (root.Size.Y + head.Size.Y)
 			entry.offset = original + Vector3.new(0, lift, 0)
 			gui.StudsOffsetWorldSpace = entry.offset
@@ -139,6 +260,7 @@ return function()
 				elseif entry then
 					visible[entry] = nil
 					entry.gui.Enabled = false
+                    if entry.shell then entry.shell.Enabled=false end
 				end
 			elseif entry then
 				remove(player)
@@ -172,7 +294,7 @@ return function()
 		cover=cover+(hide-cover)*(1-math.exp(-18*dt))
 		if math.abs(hide-cover)<0.002 then cover=hide end
 		entry.cover=cover
-		fade=1-(1-fade)*(1-cover)
+		fade=1-(1-fade)*(1-cover)*(1-zone(entry,point,range,dt))
 		local bounds=entry.gui.AbsoluteSize
 		local size=math.max(1,math.floor(math.min(bounds.X/15.5,bounds.Y*0.115)))
 		if entry.size~=size then

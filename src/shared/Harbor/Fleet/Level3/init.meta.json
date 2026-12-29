@@ -1,45 +1,19 @@
 {
   "properties": {
-    "SlimNormalizationData": {
-      "SharedString": ""
-    },
     "ExplorerIconContent": {
       "Content": "None"
     },
-    "WorldPivotData": {
-      "OptionalCFrame": {
-        "position": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "orientation": [
-          [
-            1.0,
-            0.0,
-            0.0
-          ],
-          [
-            0.0,
-            1.0,
-            0.0
-          ],
-          [
-            0.0,
-            0.0,
-            1.0
-          ]
-        ]
-      }
-    },
     "SerializedOverrides": {
       "BinaryString": ""
+    },
+    "SlimNormalizationData": {
+      "SharedString": ""
     }
   },
   "attributes": {
-    "BowAxis": "-X",
-    "Level": 3.0,
-    "Rojo_Target_PrimaryPart": "35737c58470ab1af0b3eac2d0000af6d"
+    "Bay92": true,
+    "Pier22": true,
+    "Rojo_Target_PrimaryPart": "518f2a945890bd120b45655c00001302"
   },
   "className": "Model"
 }
