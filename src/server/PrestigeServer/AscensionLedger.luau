@@ -5,37 +5,6 @@ local balance = require(shared:WaitForChild("AscensionBalance"))
 local ledger = {}
 local sessions = {}
 
-local function clearRecovery(player, entry)
-	entry.limit = nil
-	player:SetAttribute("RecoveryUntil", nil)
-	player:SetAttribute("RecoveryCash", nil)
-end
-
-function ledger.stopRecovery(player)
-	local entry = sessions[player]
-	if entry then clearRecovery(player, entry) end
-end
-
-local function restart(player, entry, lane)
-	local boost = balance.recovery[lane]
-	local peak = entry.cycle
-	entry.cycle = "0"
-	clearRecovery(player, entry)
-	if not boost or not peak or peak == "0" or player:GetAttribute("BoostsOff") then return end
-	local limit = decimal.scale(peak, 5, -1)
-	if not limit or limit == "0" then return end
-	entry.limit = limit
-	player:SetAttribute("RecoveryCash", boost.factor)
-	player:SetAttribute("RecoveryUntil", workspace:GetServerTimeNow() + boost.seconds)
-end
-
-local function trackCash(player, entry, cash)
-	if decimal.compare(cash, entry.cycle) > 0 then entry.cycle = cash end
-	if entry.limit and (decimal.compare(cash, entry.limit) >= 0 or balance.cashBonus(player) <= 1.1) then
-		clearRecovery(player, entry)
-	end
-end
-
 local function pin(folder,values,saved)
 	local state=saved==true or decimal.compare(values.Cash,balance.beachNeed)>=0
 	values.BeachPinned=state
@@ -60,8 +29,7 @@ function ledger.open(player,values)
 		stat.Parent = folder
 		stats[name] = stat
 	end
-	sessions[player] = {folder=folder,stats=stats,values=values,cycle=values.Cash}
-	clearRecovery(player, sessions[player])
+	sessions[player] = {folder=folder,stats=stats,values=values}
 	folder.Parent = player
 end
 
@@ -71,7 +39,6 @@ function ledger.snapshot(player)
 end
 
 function ledger.close(player)
-	if sessions[player] then clearRecovery(player, sessions[player]) end
 	sessions[player] = nil
 end
 
@@ -115,8 +82,6 @@ function ledger.replace(player,values)
 	entry.values.CashPeak = peak
 	entry.folder:SetAttribute("CashPeak",peak)
 	assert(commit(entry,updates,true,values.BeachPinned),"Invalid ledger update")
-	clearRecovery(player, entry)
-	entry.cycle = updates.Cash
 end
 
 function ledger.grant(player,name,amount)
@@ -124,7 +89,6 @@ function ledger.grant(player,name,amount)
 	if not entry or not player:GetAttribute("EconomyReady") or not entry.stats[name] or not decimal.valid(amount) then return false end
 	local total = decimal.add(entry.values[name],amount)
 	if not total or not commit(entry,{[name]=total}) then return false end
-	if name == "Cash" then trackCash(player, entry, total) end
 	checkPortal(player,entry)
 	return true
 end
@@ -136,10 +100,7 @@ function ledger.reset(player)
 	entry.folder:SetAttribute("CashPeak","0")
 	local changes = {}
 	for _,name in ipairs(config.Currencies) do changes[name] = "0" end
-	if not commit(entry,changes,true) then return false end
-	clearRecovery(player, entry)
-	entry.cycle = "0"
-	return true
+	return commit(entry,changes,true)
 end
 
 function ledger.press(player,pad)
@@ -160,11 +121,6 @@ function ledger.press(player,pad)
 		for _,name in ipairs(pad.reset) do updates[name] = "0" end
 	end
 	if not commit(entry,updates,pad.reset~=nil) then return false end
-	if pad.reset then
-		restart(player, entry, pad.lane)
-	elseif pad.lane == 1 then
-		trackCash(player, entry, total)
-	end
 	checkPortal(player,entry)
 	return true
 end

@@ -1,5 +1,6 @@
 {
   "properties": {
+    "BackgroundTransparency": 1.0,
     "BorderSizePixel": 0.0,
     "Position": {
       "UDim2": [
@@ -18,18 +19,17 @@
       1.0,
       1.0
     ],
-    "SerializedOverrides": {
-      "BinaryString": ""
-    },
-    "BackgroundTransparency": 1.0,
-    "Sink": {
-      "Enum": 0
-    },
     "BorderColor3": [
       0.0,
       0.0,
       0.0
     ],
+    "Sink": {
+      "Enum": 0
+    },
+    "SerializedOverrides": {
+      "BinaryString": ""
+    },
     "Size": {
       "UDim2": [
         [

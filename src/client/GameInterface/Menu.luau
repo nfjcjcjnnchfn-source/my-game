@@ -372,9 +372,9 @@ return function(rootGui)
 		{ frame = "G1", passId = gamepassId, teleport = true,
 			label = "Remote Teleport", color = Color3.fromRGB(56, 126, 255) },
 		{ frame = "G2", passId = 1898474288,
-			label = "Cash ×2 + boosts",          color = Color3.fromRGB(255, 191, 0) },
+			label = "Cash ×1.35 + boosts",          color = Color3.fromRGB(255, 191, 0) },
 		{ frame = "G3", passId = 1899980196,
-			label = "Cash ×5 + boosts",          color = Color3.fromRGB(235, 95, 205) },
+			label = "Cash ×1.85 + boosts",          color = Color3.fromRGB(235, 95, 205) },
 		{ frame = "G4", passId = 1899806275,
 			label = "+25 Speed",       color = Color3.fromRGB(109, 193, 119) },
 	}
@@ -439,8 +439,7 @@ return function(rootGui)
 		local config = require(game:GetService("ReplicatedStorage"):WaitForChild("AscensionBalance"))
 		local id = card.passId == 1898474288 and 2 or 5
 		local other = id == 2 and 1899980196 or 1898474288
-		local second = cardByPass[other]
-		if player:GetAttribute("HasGamepass_"..other) or (second and second.owns) then id = 6 end
+		if player:GetAttribute("HasGamepass_"..other) then id = 10 end
 		local factors = config.passes[id]
 		if mainGui:FindFirstChild("BoostPreview") then return end
 		local frame = Instance.new("Frame")
@@ -448,7 +447,7 @@ return function(rootGui)
 		frame.AnchorPoint = Vector2.new(0.5,0.5)
 		frame.Position = UDim2.fromScale(0.5,0.5)
 		frame.Size = UDim2.fromScale(0.78,0.68)
-		frame.BackgroundColor3 = Color3.fromRGB(51,35,50)
+		frame.BackgroundColor3 = Color3.fromRGB(25,33,57)
 		frame.ZIndex = 200
 		frame.Active = true
 		local size = Instance.new("UISizeConstraint")
@@ -474,7 +473,7 @@ return function(rootGui)
 			return item
 		end
 		text("TextLabel","Currency multipliers",0.05,0.06,0.9,0.11)
-		text("TextLabel",id == 6 and "Both passes together" or "Pass bonuses after purchase",0.08,0.21,0.84,0.07)
+		text("TextLabel","Final bonuses after purchase",0.08,0.21,0.84,0.07)
 		text("TextLabel",("Cash ×%g    Prestige ×%g\nMega ×%g    Super ×%g    Ultra ×%g"):format(table.unpack(factors)),0.05,0.31,0.9,0.25)
 		text("TextLabel","Completion time depends on how you play.",0.06,0.6,0.88,0.065)
 		for index,name in ipairs({"Cancel","Continue"}) do
@@ -484,7 +483,7 @@ return function(rootGui)
 			decorate(item)
 			item.Activated:Connect(function()
 				frame:Destroy()
-				if index == 2 and not card.owns and not player:GetAttribute("PassesPaused") then buy() end
+				if index == 2 and not card.owns then buy() end
 			end)
 		end
 		frame.Parent = mainGui
@@ -582,24 +581,10 @@ return function(rootGui)
 			if item.owns and item.buyLabel then item.buyLabel.Text = paused and "Paused" or "Owned" end
 		end
 	end
-	for _, id in ipairs({1898474288,1899980196}) do
-		local attribute = "HasGamepass_"..id
-		local function syncOwned()
-			local card = cardByPass[id]
-			if card and player:GetAttribute(attribute) then setCardOwned(card) end
-		end
-		player:GetAttributeChangedSignal(attribute):Connect(syncOwned)
-		syncOwned()
-	end
 	player:GetAttributeChangedSignal(passAttr):Connect(syncPasses)
 	player:GetAttributeChangedSignal("PassesPaused"):Connect(syncPasses)
 	syncPasses()
-	local guided = false
-	game:GetService("ReplicatedStorage"):WaitForChild("ButtonEvent").OnClientEvent:Connect(function(action,text,award)
-		if action == "MegaBought" and award == "UltraPrestige" and not guided then
-			guided = true
-			showNotification("Rebuild Mega and Super in World 1 for faster Cash.",true)
-		end
+	game:GetService("ReplicatedStorage"):WaitForChild("ButtonEvent").OnClientEvent:Connect(function(action,text)
 		if action == "ProfileNotice" then showNotification(text,true) end
 	end)
 

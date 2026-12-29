@@ -6,13 +6,12 @@ local H=game:GetService("ReplicatedStorage"):WaitForChild("Harbor")
 local net=H:WaitForChild("Channel")
 local C=require(H.Config)
 local R=require(script.Rules)
-local effects=require(H:WaitForChild("TemporaryBoosts"))
 local pier=workspace.Decor.DecorW2.SunsetPier.Expeditions
 local captain=pier["4rwzk"].HumanoidRootPart
 local chest=pier.Treasury.Treasury
 local board=pier.ExpeditionBoard.ExpeditionBoard.ExpeditionBoard_UI
 local rng=Random.new()
-local sessions,top={},{}
+local sessions,top,pending,users={},{},{},{}
 local prefix=Studio and "HarborStudio_v1" or "HarborLive_v1"
 local store,rank
 local function db()
@@ -23,10 +22,6 @@ local function ranks()
     if not rank then rank=DS:GetOrderedDataStore(prefix.."_Rank") end
     return rank
 end
-local record=require(script:WaitForChild("LeaderboardService"))(ranks,prefix.."_Top2",function(rows)
-    top=rows
-    net:FireAllClients("Top",rows)
-end)
 local function valid(d)
     assert(type(d)=="table" and d.version==1 and type(d.rev)=="number" and #d.levels==10 and d.shells>=0 and d.paid>=0 and d.boat>=1 and d.boat<=5 and type(d.receipts)=="table","Invalid harbor data")
     return d
@@ -42,21 +37,14 @@ local function near(p,obj)
     return root and hum and hum.Health>0 and (root.Position-obj.Position).Magnitude<19
 end
 local function factors(p,s)
-    local list,bonuses,deadlines=effects.resolve(p,s.data,now())
-    local changed=false
-    for i=1,6 do
-        if not s.totals or s.totals[i]~=list[i] then
-            p:SetAttribute("OceanFactor"..i,list[i])
-            changed=true
-        end
-        if i<=5 and (not s.timed or s.timed[i]~=bonuses[i] or s.deadlines[i]~=deadlines[i]) then
-            p:SetAttribute("TimedFactor"..i,bonuses[i])
-            p:SetAttribute("TimedEnd"..i,deadlines[i])
-            changed=true
-        end
+    local unlocked=s.data and access(p) and not p:GetAttribute("BoostsOff")
+    local list=unlocked and C.factors(s.data,now()) or {1,1,1,1,1,1}
+    local key=table.concat(list,",")
+    if s.last~=key then
+        s.last=key
+        for i,v in ipairs(list) do p:SetAttribute("OceanFactor"..i,v) end
+        p:SetAttribute("OceanRevision",(p:GetAttribute("OceanRevision") or 0)+1)
     end
-    s.totals,s.timed,s.deadlines=list,bonuses,deadlines
-    if changed then p:SetAttribute("OceanRevision",(p:GetAttribute("OceanRevision") or 0)+1) end
 end
 local function send(p,s,msg)
     if sessions[p]~=s then return end
@@ -71,7 +59,7 @@ local function accept(p,s,d,msg)
     local before=s.data and s.data.earned or -1
     s.data=d
     if not s.memory and d.earned>0 and d.earned>before then
-        record(p,d.earned)
+        pending[p.UserId]=math.max(pending[p.UserId] or 0,d.earned)
     end
     send(p,s,msg)
 end
@@ -79,7 +67,7 @@ local function join(p)
     if sessions[p] then return end
     local s={key="p"..p.UserId,lastRequest=-10,lastRead=-10}
     sessions[p]=s
-    for _,attr in ipairs({"ProfileMode","EconomyReady","Portal_ToWorld2","BoostsOff","PotionRevision"}) do
+    for _,attr in ipairs({"ProfileMode","EconomyReady","Portal_ToWorld2","BoostsOff"}) do
         p:GetAttributeChangedSignal(attr):Connect(function()
             if sessions[p]==s then factors(p,s) end
         end)
@@ -143,7 +131,6 @@ local function action(p,s,op,i,rev)
         if saved.token~=d.token then return accept(p,s,saved,"Data refreshed. Check your progress.") end
         d=saved
     end
-    s.applied=true
     accept(p,s,d,msg)
 end
 local function batch(p,s,items,rev)
@@ -186,17 +173,13 @@ net.OnServerEvent:Connect(function(p,op,i,rev,id)
     if op=="Improve" then
         if not id or type(i)~="table" or #i<1 or #i>32 then return end
     elseif type(i)~="number" or i%1~=0 or i<0 or i>10 then return end
-    -- Allow bursts while retaining a per-player sustained request budget.
-    s.credit=math.min(5,(s.credit or 5)+math.max(0,t-(s.budgetTime or t))/.12)
-    s.budgetTime=t
-    if s.busy or s.credit<1 then
+    if s.busy or t-s.lastRequest<.12 then
         if id and t-(s.lastRetry or -1)>.06 then
             s.lastRetry=t
             net:FireClient(p,"Retry",id)
         end
         return
     end
-    s.credit=s.credit-1
     s.lastRequest=t
     s.busy=true
     s.ack=id
@@ -227,7 +210,7 @@ if next(products) then
         if not amount or not p then return retry end
         local deadline=os.clock()+15
         while p.Parent==Players and (not s or not s.data or s.busy) and os.clock()<deadline do
-            task.wait(.05)
+            task.wait(.2)
             s=sessions[p]
         end
         if not s or not s.data or s.memory or s.busy or sessions[p]~=s then return retry end
@@ -256,6 +239,48 @@ Players.PlayerRemoving:Connect(function(p) sessions[p]=nil end)
 for _,p in ipairs(Players:GetPlayers()) do join(p) end
 task.spawn(function()
     while task.wait(1) do
-        for p,s in pairs(sessions) do if s.data or s.timed then factors(p,s) end end
+        for p,s in pairs(sessions) do if s.data then factors(p,s) end end
+    end
+end)
+local function refresh()
+    local list={}
+    local seen={}
+    local function push(id,v)
+        if v<=0 then return end
+        if seen[id] then seen[id].score=math.max(v,seen[id].score) return end
+        local row={id=id,score=v}
+        seen[id]=row
+        table.insert(list,row)
+    end
+    for p,s in pairs(sessions) do
+        users[p.UserId]=p.Name
+        if s.data and not s.memory then push(p.UserId,s.data.earned) end
+    end
+    for id,value in pairs(pending) do
+        local ok=pcall(function()
+            ranks():UpdateAsync(tostring(id),function(old) return math.max(old or 0,value) end)
+        end)
+        if ok and pending[id]==value then pending[id]=nil end
+    end
+    pcall(function()
+        for _,row in ipairs(ranks():GetSortedAsync(false,8):GetCurrentPage()) do push(tonumber(row.key),row.value) end
+    end)
+    table.sort(list,function(a,b) return a.score>b.score end)
+    while #list>8 do table.remove(list) end
+    for _,row in ipairs(list) do
+        if not users[row.id] then pcall(function() users[row.id]=Players:GetNameFromUserIdAsync(row.id) end) end
+        row.name=users[row.id] or tostring(row.id)
+    end
+    top=list
+    net:FireAllClients("Top",list)
+end
+task.spawn(function()
+    task.wait(6)
+    while true do
+        if next(sessions) then
+            local ok,err=pcall(refresh)
+            if not ok then warn("Harbor ranks",err) end
+        end
+        task.wait(65)
     end
 end)

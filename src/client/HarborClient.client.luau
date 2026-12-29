@@ -6,7 +6,10 @@ local Market=game:GetService("MarketplaceService")
 local UIS=game:GetService("UserInputService")
 local H=Shared:WaitForChild("Harbor")
 local net=H:WaitForChild("Channel")
-local C=require(H:WaitForChild("Config"))
+local C=table.clone(require(H:WaitForChild("Config")))
+if C.boats[1]=="Skiff" then
+    C.boats={"Basic Boat","Sailboat","Fishing Boat","Explorer Ship","Royal Ship"}
+end
 local animate=(function()
 local Run=game:GetService("RunService")
 local Tween=game:GetService("TweenService")
@@ -256,7 +259,7 @@ end
 local left=Enum.TextXAlignment.Left
 gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 local tide={
-    Robux="84195024018096",
+    Robux="78643996321687",
     Active="72007674298165",
     BasicBoat="97754841022500",
     Blessing="129881454990037",
@@ -346,8 +349,8 @@ end
 local function preloadTide()
     local provider=game:GetService("ContentProvider")
     local names={}
-    local seen={} for k,id in pairs(tide) do if not seen[id] then seen[id]=true table.insert(names,k) end end
-    local order={Frame=1,Dialogue=2,Focus=3,Divider=4,Row=5,Close=6,Go=7,Boat=8,Picked=9,Unavailable=10,MenuRow=11,Plate=12}
+    local seen={} for k,id in pairs(tide) do if k~="Dialogue" and k~="Focus" and not seen[id] then seen[id]=true table.insert(names,k) end end
+    local order={Robux=1,Divider=2,Frame=3,Close=4,Row=5,Shop=6,Go=7,Boat=8,Picked=9,Unavailable=10,MenuRow=11,Plate=12}
     table.sort(names,function(a,b)
         local i,j=order[a] or 99,order[b] or 99
         if i==j then return a<b end
@@ -371,7 +374,7 @@ local function preloadTide()
                     if id then results[id]=status end
                 end)
             end)
-            if not ok then warn("Reef 9.3 preload",err) end
+            if not ok then warn("Pier 2.1 preload",err) end
         end
         load(group)
         local retry={}
@@ -381,11 +384,11 @@ local function preloadTide()
         for _,o in ipairs(group) do if not loaded(o) then table.insert(retry,o) end end
         if #retry>0 then task.wait(.35) load(retry) end
         for _,o in ipairs(group) do
-            if loaded(o) then total=total+1 else warn("Reef 9.3 | CHECK",o.Name,o.Image,tostring(results[o.Image:match("%d+$")] or "no status")) end
+            if loaded(o) then total=total+1 else warn("Pier 2.1.1 | CHECK",o.Name,o.Image,tostring(results[o.Image:match("%d+$")] or "no status")) end
             o:Destroy()
         end
     end
-    print("Reef 9.3 | "..total.."/"..#names.." images preloaded")
+    print("Pier 2.1.1 | "..total.."/"..#names.." images preloaded")
 end
 task.spawn(preloadTide)
 local function image(p,name,x,y,w,h)
@@ -400,7 +403,6 @@ local function image(p,name,x,y,w,h)
     return pic
 end
 local playerGui=gui.Parent
-local adoptPrompt=require(H:WaitForChild("PromptController"))(script,playerGui,make)
 local function ease(o,t,props)
     local tw=Tween:Create(o,TweenInfo.new(t,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),props)
     tw:Play()
@@ -431,7 +433,7 @@ task.spawn(function()
     for _,slot in ipairs(art:GetChildren()) do
         if not unused[slot.Name] and not alias[slot.Name] and (slot.Name=="Shop" or not tide[slot.Name]) and (slot:IsA("ImageLabel") or slot:IsA("ImageButton")) and slot.Image~="" and not seen[slot.Image] then
             seen[slot.Image]=true
-            local main=slot.Name:match("^Route") or slot.Name:match("^Boat") or slot.Name=="Shop" or slot.Name=="Shell" or slot.Name=="GoldenShell"
+            local main=slot.Name:match("^Pack") or slot.Name:match("^Route") or slot.Name:match("^Boat") or slot.Name=="Shop" or slot.Name=="Shell" or slot.Name=="GoldenShell"
             table.insert(main and first or rest,slot)
         end
     end
@@ -443,12 +445,13 @@ task.spawn(function()
     end
 end)
 task.spawn(function()
-    local sounds={click,hover,typing}
-    for _,soundEffect in pairs(fx) do table.insert(sounds,soundEffect) end
-    warm(sounds)
-end)
-task.spawn(function()
-    warm({"rbxassetid://121225696818751","rbxassetid://136431409229764","rbxassetid://84195024018096"})
+    local sounds={click,hover,typing,fx.Select,fx.Purchase}
+    task.spawn(warm,sounds)
+    local rest={}
+    for _,soundEffect in pairs(fx) do
+        if soundEffect~=fx.Select and soundEffect~=fx.Purchase then table.insert(rest,soundEffect) end
+    end
+    warm(rest)
 end)
 local function gradient(o,a,b,angle)
     return make("UIGradient",o,{Color=ColorSequence.new(a,b),Rotation=angle or 90})
@@ -467,7 +470,63 @@ Player:GetAttributeChangedSignal("ReefMuted"):Connect(function()
         typing:Stop() click:Stop() hover:Stop()
     end
 end)
-local play=require(H:WaitForChild("AudioController"))(Player,gui,fx,click)
+local play=(function()
+-- Bundled AudioController
+return function(player,owner,effects,click)
+    local pools={}
+    local last,chain=-1,0
+    local function register(sample,count,rich)
+        local list={sample}
+        for i=2,count do
+            local copy=sample:Clone()
+            copy.Name=sample.Name..i
+            copy.Parent=sample.Parent
+            list[i]=copy
+        end
+        pools[sample]={list=list,next=1,rich=rich,volume=sample.Volume}
+    end
+    register(click,5,false)
+    for _,sample in ipairs({effects.Upgrade,effects.Boat,effects.Purchase}) do register(sample,8,true) end
+    local link=player:GetAttributeChangedSignal("ReefMuted"):Connect(function()
+        if player:GetAttribute("ReefMuted") then
+            for _,pool in pairs(pools) do
+                for _,s in ipairs(pool.list) do s:Stop() end
+            end
+        end
+    end)
+    owner.Destroying:Connect(function() link:Disconnect() end)
+    return function(sample)
+        if player:GetAttribute("ReefMuted") then return end
+        local pool=pools[sample]
+        if not pool then
+            sample:Stop()
+            sample.TimePosition=0
+            sample:Play()
+            return
+        end
+        local list=pool.list
+        local index,active=nil,0
+        for n=0,#list-1 do
+            local i=(pool.next+n-1)%#list+1
+            if list[i].IsPlaying then active=active+1 elseif not index then index=i end
+        end
+        index=index or pool.next
+        pool.next=index%#list+1
+        local sound=list[index]
+        if sound.IsPlaying then sound:Stop() end
+        if pool.rich then
+            local now=time()
+            chain=math.clamp(chain-math.max(0,now-last-.42)*12+1,0,5)
+            last=now
+            sound.PlaybackSpeed=1+.035*chain
+        end
+        sound.Volume=pool.volume/math.sqrt(1+active*.55)
+        sound.TimePosition=0
+        sound:Play()
+    end
+end
+
+end)()(Player,gui,fx,click)
 local function tap()
     play(click)
 end
@@ -700,7 +759,220 @@ local function notify(text)
         task.delay(.33,function() if id==note then toast.Visible=false end end)
     end)
 end
-local harborView=require(H:WaitForChild("HarborView"))
+local harborView=(function()
+-- Bundled HarborView
+local tween = game:GetService("TweenService")
+local input = game:GetService("UserInputService")
+local measure = game:GetService("TextService")
+local view = {}
+local plum = Color3.fromRGB(51,27,41)
+local coin = "rbxassetid://78643996321687"
+local function create(class,parent,props)
+	local item=Instance.new(class)
+	for key,value in pairs(props) do item[key]=value end
+	item.Parent=parent
+	return item
+end
+local function edge(parent,thickness,context)
+	return create("UIStroke",parent,{Color=plum,Thickness=thickness,LineJoinMode=Enum.LineJoinMode.Round,
+		ApplyStrokeMode=context and Enum.ApplyStrokeMode.Contextual or Enum.ApplyStrokeMode.Border})
+end
+local function smooth(item,seconds,values)
+	local move=tween:Create(item,TweenInfo.new(seconds,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),values)
+	move:Play()
+	return move
+end
+
+function view.price(caption)
+	local skin=caption.Parent
+	local badge=create("ImageLabel",skin,{Name="Robux",AnchorPoint=Vector2.new(.5,.5),BackgroundTransparency=1,Image=coin,ImageColor3=Color3.new(1,1,1),ScaleType=Enum.ScaleType.Fit,Visible=false,Active=false,ZIndex=caption.ZIndex})
+	local number=create("TextLabel",skin,{Name="Price",BackgroundTransparency=1,Text="",TextColor3=Color3.new(1,1,1),Font=Enum.Font.FredokaOne,AnchorPoint=Vector2.new(0,.5),Visible=false,TextWrapped=false,AutoLocalize=false,ZIndex=caption.ZIndex})
+	local stroke=edge(number,3,true)
+    local ratio
+    local function layout()
+        if not ratio then return end
+        local w,h=skin.AbsoluteSize.X,skin.AbsoluteSize.Y
+        if w<2 or h<2 then return end
+        local font=math.max(1,math.floor(math.min(34,h*.61,w*.85/(ratio+1.29))))
+        local side,gap,width=math.floor(font*1.1+.5),math.max(3,math.floor(font*.17)),math.ceil(ratio*font)
+        local x=(w-width-side-gap)/2
+        badge.Size=UDim2.fromScale(side/w,side/h)
+        badge.Position=UDim2.fromScale((x+side*.5)/w,.46)
+        badge.Visible=true
+        number.TextSize=font
+        stroke.Thickness=math.clamp(font*.106+.65,1.25,4.5)
+        number.Position=UDim2.fromScale((x+side+gap)/w,.46)
+        number.Size=UDim2.fromScale((width+3)/w,.9)
+        number.Visible=true
+        caption.Visible=false
+    end
+    skin:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+    return function(price)
+        if not price or number.Text==tostring(price) then return end
+        number.Text=tostring(price)
+        ratio=measure:GetTextSize(number.Text,100,number.Font,Vector2.new(4096,256)).X/100
+        layout()
+    end
+end
+
+function view.charge(parent)
+	local rail=create("Frame",parent,{Name="ChargeTrack",BorderSizePixel=0,Position=UDim2.new(.008,3,.513,0),Size=UDim2.new(.984,-6,.139,0),BackgroundColor3=Color3.fromRGB(88,49,53),ClipsDescendants=true})
+	create("UISizeConstraint",rail,{MinSize=Vector2.new(0,8)})
+	local function rounded(item)
+		create("UICorner",item,{CornerRadius=UDim.new(.5,0)})
+	end
+	rounded(rail)
+	edge(rail,2)
+	local mask=create("Frame",rail,{Name="Inset",BackgroundTransparency=1,Position=UDim2.fromOffset(2,2),Size=UDim2.new(1,-4,1,-4),ClipsDescendants=true})
+	local fill=create("Frame",mask,{Name="Charge",BorderSizePixel=0,Size=UDim2.fromScale(0,1),BackgroundColor3=Color3.fromRGB(21,211,163),Visible=false})
+	rounded(fill)
+	local rim=edge(fill,1)
+	rim.Color=Color3.fromRGB(12,91,80)
+	local shine=create("UIGradient",fill,{Rotation=18,Color=ColorSequence.new({
+		ColorSequenceKeypoint.new(0,Color3.fromRGB(11,201,151)),
+		ColorSequenceKeypoint.new(.42,Color3.fromRGB(11,201,151)),
+		ColorSequenceKeypoint.new(.48,Color3.fromRGB(103,246,201)),
+		ColorSequenceKeypoint.new(.53,Color3.fromRGB(197,255,225)),
+		ColorSequenceKeypoint.new(.59,Color3.fromRGB(11,201,151)),
+		ColorSequenceKeypoint.new(1,Color3.fromRGB(11,201,151))
+	}),Offset=Vector2.new(-1,0)})
+	fill.BackgroundColor3=Color3.new(1,1,1)
+	local progress=create("NumberValue",rail,{Name="Fraction",Value=0})
+	local motion,sweep,enabled,goal
+	local function draw()
+		local width,height=mask.AbsoluteSize.X,mask.AbsoluteSize.Y
+		local amount=math.clamp(progress.Value,0,1)
+		local span=width*amount
+		fill.Visible=span>=1 and height>=1
+		if not fill.Visible then return end
+		local diameter=math.min(height,span)
+		fill.Size=UDim2.fromScale(amount,diameter/height)
+		fill.Position=UDim2.fromScale(0,(1-diameter/height)*.5)
+		rim.Enabled=span>=height
+	end
+	local function animate(on)
+		if enabled==on then return end
+		enabled=on
+		if sweep then sweep:Cancel() sweep=nil end
+		shine.Offset=Vector2.new(-1,0)
+		if on then
+			sweep=tween:Create(shine,TweenInfo.new(.92,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,false,2.4),{Offset=Vector2.new(1,0)})
+			sweep:Play()
+		end
+	end
+	mask:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw)
+	progress.Changed:Connect(draw)
+	rail.Destroying:Connect(function()
+		if motion then motion:Cancel() end
+		animate(false)
+	end)
+	return function(amount)
+		if amount==nil then animate(false) return end
+		local nextGoal=math.clamp(amount/100,0,1)
+		animate(nextGoal>0)
+		if goal==nextGoal then return end
+		goal=nextGoal
+		if motion then motion:Cancel() end
+		motion=smooth(progress,.38,{Value=goal})
+	end
+end
+
+local function timer(seconds)
+	if seconds>=3600 then return string.format("%d:%02d:%02d",math.floor(seconds/3600),math.floor(seconds/60)%60,seconds%60) end
+	return string.format("%02d:%02d",math.floor(seconds/60),seconds%60)
+end
+
+function view.mount(gui,player,source)
+	local host=create("Frame",gui,{Name="TemporaryBoosts",AnchorPoint=Vector2.new(1,1),BackgroundTransparency=1,Size=UDim2.new(1,-24,0,56),ZIndex=4,Visible=false})
+	local colors={Color3.fromRGB(133,255,176),Color3.fromRGB(122,207,255),Color3.fromRGB(255,142,129),Color3.fromRGB(255,221,89),Color3.fromRGB(255,142,222)}
+	local rows={}
+	local function add(i)
+		local group=create("CanvasGroup",host,{Name="Bonus"..i,BackgroundTransparency=1,AnchorPoint=Vector2.new(1,1),GroupTransparency=1,Visible=false})
+		local pic=create("ImageLabel",group,{Name="Currency",BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,Image=source("Upgrade"..(i+4))})
+		local function label(name,color)
+			local node=create("TextLabel",group,{Name=name,Font=Enum.Font.FredokaOne,TextColor3=color,Text="",BackgroundTransparency=1,AutoLocalize=false,TextScaled=true,TextWrapped=false})
+			local stroke=edge(node,2,true)
+			return node,stroke
+		end
+		local value,border=label("Multiplier",colors[i])
+		local time,left=label("Time",Color3.fromRGB(255,243,211))
+		rows[i]={group=group,pic=pic,value=value,time=time,border=border,left=left}
+		return rows[i]
+	end
+	local function layout()
+		local count=0
+		for _,row in pairs(rows) do if row.on then count=count+1 end end
+		if count==0 then return end
+		local width=math.min(114,math.floor(host.AbsoluteSize.X/count))
+		if width<=0 then return end
+		local small=width<88
+		local height=small and 65 or 50
+		local offset=input.TouchEnabled and math.min(160,gui.AbsoluteSize.Y*.30) or 14
+		host.Position=UDim2.new(1,-12,1,-offset)
+		host.Size=UDim2.new(1,-24,0,height)
+		local slot=0
+		for i=1,5 do
+			local row=rows[i]
+			if row and row.on then
+				local group=row.group
+				group.Size=UDim2.fromOffset(width,height)
+				local pos=UDim2.new(1,-width*slot,1,0)
+				if row.pos~=pos or not group.Visible then
+					row.pos=pos
+					if not group.Visible then group.Position=pos+UDim2.fromOffset(0,6) end
+					smooth(group,.22,{Position=pos})
+				end
+				group.Visible=true
+				row.pic.Position=small and UDim2.fromScale(.25,0) or UDim2.fromScale(.015,.12)
+				row.pic.Size=small and UDim2.fromScale(.5,.4) or UDim2.fromScale(.33,.76)
+				local x,w=small and .045 or .35,small and .91 or .62
+				row.value.Position=UDim2.fromScale(x,small and .41 or .06)
+				row.value.Size=UDim2.fromScale(w,small and .29 or .48)
+				row.time.Position=UDim2.fromScale(x,small and .72 or .57)
+				row.time.Size=UDim2.fromScale(w,small and .23 or .34)
+				row.border.Thickness=small and 1.65 or 2.5
+				row.left.Thickness=small and 1.35 or 1.8
+				slot=slot+1
+			end
+		end
+	end
+	local function refresh(hidden)
+		local ready=not hidden and player:GetAttribute("EconomyReady") and player:GetAttribute("ProfileMode")=="main" and not player:GetAttribute("BoostsOff")
+		local now=math.floor(workspace:GetServerTimeNow())
+		local count=0
+		for i=1,5 do
+			local factor=player:GetAttribute("TimedFactor"..i) or 1
+			local deadline=player:GetAttribute("TimedEnd"..i) or 0
+			local on=ready and factor>1 and deadline>now
+			local row=rows[i]
+			if on then
+				count=count+1
+				row=row or add(i)
+				row.value.Text="×"..(string.format("%.4f",factor):gsub("0+$",""):gsub("%.$",""))
+				row.time.Text=timer(deadline-now)
+				if not row.on then
+					row.on=true
+					smooth(row.group,.19,{GroupTransparency=0})
+				end
+			elseif row and row.on then
+				row.on=false
+				local fade=smooth(row.group,.14,{GroupTransparency=1})
+				fade.Completed:Once(function()
+					if not row.on then row.group.Visible=false end
+				end)
+			end
+		end
+		if count>0 then host.Visible=true layout()
+		elseif hidden then host.Visible=false end
+	end
+	host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	return refresh,host
+end
+
+return view
+
+end)()
 local refreshBoosts,boostPanel=harborView.mount(gui,Player,source)
 local function updateTotal()
     refreshBoosts(page~=nil)
@@ -1009,7 +1281,182 @@ dispatch=(function()
     return {start=start,finish=finish}
 end)()
 local speechGui=make("BillboardGui",playerGui,{Name="CaptainDialogue",Active=true,Enabled=false,AlwaysOnTop=true,LightInfluence=0,ClipsDescendants=false,MaxDistance=90,Size=UDim2.fromOffset(390,164),ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
-local dialogue=require(H:WaitForChild("HarborDialogue"))(Player,speechGui,make,ease,bind,play,typing)
+local dialogue=(function()
+-- Bundled HarborDialogue
+local run=game:GetService("RunService")
+local input=game:GetService("UserInputService")
+local divider="rbxassetid://101922221375672"
+local cream=Color3.new(1,1,1)
+local mint=Color3.fromRGB(83,255,216)
+local font=Enum.Font.FredokaOne
+local metrics=game:GetService("TextService")
+
+return function(player,gui,make,ease,bind,play,typing)
+    local connections={}
+    local generation=0
+    local function stop()
+        generation=generation+1
+        for _,link in ipairs(connections) do link:Disconnect() end
+        table.clear(connections)
+        typing:Stop()
+        gui.Enabled=false
+        gui:ClearAllChildren()
+        gui.Adornee=nil
+        player:SetAttribute("HarborTalking",false)
+    end
+    local function plate(y,height,text,color,choice)
+        local frame=make("Frame",gui,{BackgroundTransparency=1,Position=UDim2.fromScale(0,y),Size=UDim2.fromScale(1,height)})
+        local hit=make("TextButton",frame,{Name="Reply",Text="",Active=choice,Selectable=choice,AutoButtonColor=false,BackgroundTransparency=1,Size=UDim2.fromScale(1,1)})
+        local words=make("TextLabel",hit,{Name="Words",Text=text,Font=font,TextScaled=not choice,
+            TextWrapped=not choice,AutoLocalize=false,MaxVisibleGraphemes=choice and -1 or 0,
+            TextColor3=color,BackgroundTransparency=1,AnchorPoint=Vector2.new(.5,.5),
+            Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(.93,.90),TextSize=32})
+        local edge=make("UIStroke",words,{Color=Color3.fromRGB(18,10,25),Thickness=3.5,Transparency=0,
+            ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,LineJoinMode=Enum.LineJoinMode.Round})
+        if choice then
+            local scale=make("UIScale",words,{Scale=1})
+            local measured=metrics:GetTextSize(text,40,font,Vector2.new(4096,256)).X
+            local function fit()
+                local size=hit.AbsoluteSize
+                if size.X<1 or size.Y<1 then return end
+                local px=math.clamp(math.floor(math.min(42,size.Y*.58,(size.X*.86-6)*40/math.max(1,measured))),10,42)
+                words.TextSize=px
+                edge.Thickness=math.clamp(px*.112,1.85,4.7)
+            end
+            hit:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+            fit()
+            return {frame=frame,hit=hit,words=words,scale=scale}
+        end
+        make("UITextSizeConstraint",words,{MaxTextSize=35,MinTextSize=9})
+        local times={}
+        local duration=0
+        for i,j in utf8.graphemes(text) do
+            table.insert(times,duration)
+            local char=text:sub(i,j)
+            duration=duration+.014+(char:match("[,%.!?]") and .065 or 0)
+        end
+        return {frame=frame,words=words,edge=edge,times=times,at=0}
+    end
+    local function show(face,lines,answers,close)
+        stop()
+        local token=generation
+        local skip=0
+        local function valid() return token==generation end
+        local function watch(signal,fn) table.insert(connections,signal:Connect(fn)) end
+        if not face or not face.Parent then close() return end
+        player:SetAttribute("HarborTalking",true)
+        gui.Adornee=face
+        gui.Enabled=true
+        local count=#answers
+        local choosing=false
+        local lastW,lastH
+        local function align()
+            local camera=workspace.CurrentCamera
+            local anchor=gui.Adornee
+            if not camera or not anchor or not anchor.Parent then close() return end
+            local v=camera.ViewportSize
+            if v.X<90 or v.Y<110 then return end
+            local pt,visible=camera:WorldToViewportPoint(anchor.Position)
+            if not visible then
+                if anchor==face then close() end
+                return
+            end
+            local w=math.min(560,v.X-24)
+            local h=math.min(choosing and count*82 or 122,v.Y-68)
+            local gap=math.clamp(900/math.max(1,pt.Z),34,84)
+            local x,y=pt.X-gap-w/2,pt.Y
+            if x<w/2+10 then
+                x=pt.X+gap+w/2
+                if x+w/2>v.X-10 then
+                    x=v.X/2
+                    y=pt.Y+(pt.Y<v.Y*.5 and 1 or -1)*(h/2+55)
+                end
+            end
+            x=math.clamp(x,w/2+8,v.X-w/2-8)
+            y=math.clamp(y,h/2+48,v.Y-h/2-10)
+            if w~=lastW or h~=lastH then
+                lastW,lastH=w,h
+                gui.Size=UDim2.fromOffset(w,h)
+            end
+            gui.SizeOffset=Vector2.new((x-pt.X)/w,(pt.Y-y)/h)
+        end
+        watch(run.RenderStepped,align)
+        watch(input.InputBegan,function(event)
+            local key=event.KeyCode
+            local kind=event.UserInputType
+            if input:GetFocusedTextBox() then return end
+            if key==Enum.KeyCode.Space or key==Enum.KeyCode.ButtonA or kind==Enum.UserInputType.Touch or kind==Enum.UserInputType.MouseButton1 then skip=skip+1 end
+        end)
+        align()
+        if not valid() then return end
+        local function reveal(rows,hold)
+            local start=time()
+            local cycle=generation
+            local mark=skip
+            play(typing)
+            repeat
+                run.RenderStepped:Wait()
+                if not valid() or cycle~=generation then return false end
+                local done=true
+                for i,row in ipairs(rows) do
+                    local age=skip~=mark and math.huge or time()-start-(i-1)*.095
+                    if age>=0 then
+                        while row.at<#row.times and row.times[row.at+1]<=age do row.at=row.at+1 end
+                        if row.words.MaxVisibleGraphemes~=row.at then row.words.MaxVisibleGraphemes=row.at end
+                    end
+                    if row.at<#row.times then done=false end
+                end
+            until done
+            typing:Stop()
+            local untilTime=time()+hold
+            while valid() and skip==mark and time()<untilTime do run.RenderStepped:Wait() end
+            return valid()
+        end
+        local function say(text,color,hold)
+            local cycle=generation
+            local row=plate(0,1,text,color,false)
+            if not reveal({row},hold) then return false end
+            ease(row.words,.12,{TextTransparency=1})
+            ease(row.edge,.12,{Transparency=1})
+            task.wait(.13)
+            if not valid() or cycle~=generation then return false end
+            row.frame:Destroy()
+            return true
+        end
+        task.spawn(function()
+            for _,line in ipairs(lines) do
+                if not valid() or not say(line,cream,math.clamp(#line*.017,.32,1.1)) then return end
+            end
+            if not valid() then return end
+            if count==0 then close() return end
+            choosing=true
+            align()
+            if not valid() then return end
+            for i,answer in ipairs(answers) do
+                if i>1 then
+                    make("ImageLabel",gui,{Name="Divider"..i,Image=divider,
+                        BackgroundTransparency=1,BorderSizePixel=0,Active=false,
+                        ScaleType=Enum.ScaleType.Stretch,AnchorPoint=Vector2.new(.5,.5),
+                        Position=UDim2.fromScale(.5,(i-1)/count),Size=UDim2.new(.92,0,0,3)})
+                end
+                local row=plate((i-1+.04)/count,.92/count,answer[1],cream,true)
+                bind(row.hit,function()
+                    if not valid() or not choosing then return end
+                    choosing=false
+                    stop()
+                    answer[2]()
+                end,function(hot,down)
+                    if not valid() or not choosing then return end
+                    ease(row.scale,down and .05 or .12,{Scale=down and .97 or hot and 1.055 or 1})
+                    ease(row.words,.10,{TextColor3=(hot or down) and mint or cream})
+                end)
+            end
+        end)
+    end
+    return {show=show,stop=stop}
+end
+
+end)()(Player,speechGui,make,ease,bind,play,typing)
 local function silence()
     serial=serial+1
     dialogue.stop()
@@ -1137,7 +1584,12 @@ local function routes()
     fitCaption(text(chanceCard,(5+4*d.levels[4]).."% double catch",.242,.055,.715,.89,white,30,left,heavy),30)
     local update={}
     local info=text(bar,"",0,.015,.574,.97,soft,24,left)
-    local gained,boost,kind,loot
+    local gained,boost,kind,loot,durationLabel
+    local function travelTime(seconds)
+        if seconds%3600==0 then return math.floor(seconds/3600).." hr" end
+        if seconds<3600 and seconds%60==0 then return math.floor(seconds/60).." min" end
+        return duration(seconds)
+    end
     if not trip then
         info.Visible=false
         local function stat(x,w,key,caption,color)
@@ -1148,8 +1600,7 @@ local function routes()
         end
         gained=stat(.003,.163,"TideCharge","Charge",gold)
         boost,kind,loot=stat(.172,.214,"TideCash","Cash",mint)
-        local durationLabel=stat(.386,.203,"Time","Duration",white)
-        durationLabel.Text="10 min"
+        durationLabel=stat(.386,.203,"Time","Duration",white)
     end
     if trip and not ready then
         info.Visible=false
@@ -1166,9 +1617,14 @@ local function routes()
     local function selectRoute(i)
         if i>boat then play(fx.Error) notify("You need a better boat. Open the chest and choose Shipyard.") return end
         if trip then notify(progress()) return end
-        if chosen~=i then play(fx.Select) end
+        local previous=chosen
         chosen=i
-        for _,refresh in ipairs(update) do refresh() end
+        if previous~=i then
+            play(fx.Select)
+            if update[previous] then update[previous]() end
+            update[i]()
+        end
+        durationLabel.Text=travelTime(C.duration(d,i))
         local r=C.routes[i]
         gained.Text="+"..r[6]
         boost.Text="×"..r[8]
@@ -1187,7 +1643,7 @@ local function routes()
         local short=stage.AbsoluteSize.X<535
         text(line,r[1],.133,.04,short and .56 or .36,.42,white,31,left,heavy)
         local seconds=locked and math.floor(r[2]*(1-.06*d.levels[2])+.5) or C.duration(d,i)
-        local stamp=seconds%3600==0 and (seconds/3600).." hr" or seconds%60==0 and (seconds/60).." min" or duration(seconds)
+        local stamp=travelTime(seconds)
         dial(line,.131,.47,.053,.423,false)
         text(line,stamp,.19,.46,.127,.45,soft,29,left,heavy)
         icon(line,"SurfTarget",.321,.47,.052,.423)
@@ -1205,7 +1661,9 @@ local function routes()
         local badge=icon(chip,locked and "Lock" or "TideTick",.012,.156,.208,.688)
         local caption=text(chip,"",.2,.08,.77,.84,white,24,nil,heavy)
         fitCaption(caption,24)
+        local motion
         update[i]=function()
+            if motion then motion:Cancel() motion=nil end
             local picked=chosen==i
             paint(line,locked and "CardLocked" or picked and "CardSelected" or "Card")
             paint(chip,locked and "Locked" or "Secondary",locked or picked or trip~=nil)
@@ -1220,7 +1678,7 @@ local function routes()
         update[i]()
         bind(hit,function() selectRoute(i) end,function(hot,down)
             if locked or trip or chosen==i then return end
-            ease(size,.1,{Scale=down and .94 or hot and 1.068 or 1})
+            motion=ease(size,.09,{Scale=down and .94 or hot and 1.05 or 1})
         end)
     end
     if ready then
@@ -1309,6 +1767,18 @@ local function upgrades(ship)
     end
 end
 local prices,fetching={},{}
+local function fetchPrice(id)
+    if id<=0 or prices[id] or fetching[id] then return end
+    fetching[id]=true
+    task.spawn(function()
+        local ok,data=pcall(function() return Market:GetProductInfoAsync(id,Enum.InfoType.Product) end)
+        fetching[id]=nil
+        if ok and data and data.PriceInRobux then
+            prices[id]=data.PriceInRobux
+            if page=="Shop" and redraw then redraw() end
+        end
+    end)
+end
 local pendingProduct
 Market.PromptProductPurchaseFinished:Connect(function(userId,id)
     if userId==Player.UserId and pendingProduct==id then pendingProduct=nil end
@@ -1328,17 +1798,7 @@ local function shop()
         end)
         if on then
             captions[id]=harborView.price(caption)
-            if not prices[id] and not fetching[id] then
-                fetching[id]=true
-                task.spawn(function()
-                    local ok,data=pcall(function() return Market:GetProductInfoAsync(id,Enum.InfoType.Product) end)
-                    fetching[id]=nil
-                    if ok and data and data.PriceInRobux then
-                        prices[id]=data.PriceInRobux
-                        if page=="Shop" and redraw then redraw() end
-                    end
-                end)
-            end
+            fetchPrice(id)
         end
     end
     redraw=function()
@@ -1540,6 +2000,7 @@ local function open(kind)
     station=kind
     focus=stationParts[kind]
     if kind=="Treasury" then
+        if not temporary then for _,pack in ipairs(C.shop) do fetchPrice(pack[1]) end end
         if not lidControl then close() return end
         page="Opening"
         boostPanel.Visible=false
@@ -1564,7 +2025,7 @@ local function attach(site)
         stationParts[kind]=p
         local holder=p:FindFirstChild(key) or p
         local o=own(make("ProximityPrompt",holder,{ActionText=text,ObjectText=kind=="Talk" and "Captain 4rwzk" or kind=="Bless" and "Ocean Blessing" or "Shell Treasury",HoldDuration=0,MaxActivationDistance=11,RequiresLineOfSight=false,Enabled=false}))
-        adoptPrompt(o)
+        o.Style=Enum.ProximityPromptStyle.Default
         o.Triggered:Connect(function() open(kind) end)
         return o
     end

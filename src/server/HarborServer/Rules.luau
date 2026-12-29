@@ -12,9 +12,9 @@ function R.view(d)
     end
     return v
 end
-local function buy(d,cost)
-    if d.shells+d.paid<cost then return false end
-    local spent=math.min(d.paid,cost)
+local function buy(d,cost,regular)
+    if d.shells+(regular and d.paid or 0)<cost then return false end
+    local spent=regular and math.min(d.paid,cost) or 0
     d.paid=d.paid-spent
     d.shells=d.shells-(cost-spent)
     return true
@@ -44,7 +44,7 @@ function R.apply(d,action,i,t,roll)
         d.charge=math.min(200,d.charge+C.routes[n][6])
         d.boosts[n]=math.max(d.boosts[n],t)+600
         d.trip=nil
-        return true,(trip.rare and "Golden catch!  " or "")..C.routes[n][1].."   +"..trip.amount.." shells    "..C.lanes[n].." ×"..C.routes[n][8].." for 10 min"
+        return true,(trip.rare and "Golden catch!  " or "")..C.routes[n][1].."   +"..trip.amount.." shells   •   "..C.lanes[n].." ×"..C.routes[n][8].." for 10 min"
     elseif action=="Bless" then
         if d.charge<100 or d.bless>t then return false,"Blessing unavailable." end
         d.charge=d.charge-100
@@ -54,13 +54,13 @@ function R.apply(d,action,i,t,roll)
         if trip then return false,"Collect your voyage before changing boats." end
         local cost=C.boatCosts[d.boat]
         if not cost or i~=d.boat then return false,"Check your boat level." end
-        if not buy(d,cost) then return false,"Not enough shells." end
+        if not buy(d,cost,false) then return false,"Earn more shells from voyages." end
         d.boat=d.boat+1
         return true,C.boats[d.boat].." unlocked!"
     elseif action=="Upgrade" then
         local u=C.upgrades[i]
         if not u or d.levels[i]>=u[3] then return false,"Upgrade unavailable." end
-        if not buy(d,C.price(i,d.levels[i])) then return false,"Not enough shells." end
+        if not buy(d,C.price(i,d.levels[i]),i>=5) then return false,i>=5 and "Not enough shells." or "Use earned shells for ship upgrades." end
         d.levels[i]=d.levels[i]+1
         return true,u[1].." upgraded to level "..d.levels[i].."."
     end

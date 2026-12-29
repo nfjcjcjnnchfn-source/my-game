@@ -135,14 +135,12 @@ return function()
 		end
 	end
 	local signKeys = {"Prestige","MegaPrestige","SuperPrestige","UltraPrestige"}
-	local previousPass,revision,factors,seaRevision,lastCashBonus = 0,0
+	local previousPass,revision,factors,seaRevision = 0,0
 	local function updateSigns(data,position)
 		if not data then return end
 		local pass = balance.pass(player)
 		local nextSea=player:GetAttribute('OceanRevision')
-		local cashBonus = balance.cashBonus(player)
-		local dirty = pass ~= previousPass or not factors or seaRevision~=nextSea or cashBonus ~= lastCashBonus
-		lastCashBonus = cashBonus
+		local dirty = pass ~= previousPass or not factors or seaRevision~=nextSea
 		for _,key in ipairs(signKeys) do
 			local stat = data:FindFirstChild(key)
 			local value = stat and stat:GetAttribute("Exact")
